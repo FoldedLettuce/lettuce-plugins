@@ -89,7 +89,15 @@ public class GameListener implements Listener {
         if (!p.isOnGround() || p.isFlying()) return;
         org.bukkit.Location to = e.getTo();
         if (!to.getWorld().equals(plugin.lobby().getWorld())) return;
-        if (to.getY() >= plugin.getConfig().getDouble("lobby-damage-below-y", 80)) dropEntrance.put(p.getUniqueId(), to.clone());
+        if (to.getY() < plugin.getConfig().getDouble("lobby-damage-below-y", 80)) return;
+        // the client still says "on ground" on the tick it walks off an edge, so check there's really a block
+        // under them, and save its middle so they don't come back teetering over the hole
+        org.bukkit.block.Block under = to.clone().subtract(0, 0.1, 0).getBlock();
+        if (!under.getType().isSolid()) return;
+        org.bukkit.Location spot = to.clone();
+        spot.setX(under.getX() + 0.5);
+        spot.setZ(under.getZ() + 0.5);
+        dropEntrance.put(p.getUniqueId(), spot);
     }
 
     private void retryOrLobby(Player p) {
