@@ -324,17 +324,25 @@ public class Match {
         double reach = 8;
         for (Location l : pads) reach = Math.max(reach, Math.max(Math.abs(l.getX() - center.getX()), Math.abs(l.getZ() - center.getZ())));
         double size = (reach + 12) * 2;
-        int i = 0;
+        List<Player> back = new ArrayList<>();
         for (UUID id : alive) {
             Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            p.leaveVehicle();
-            p.teleport(pads.get((i++ * Math.max(1, pads.size() / Math.max(1, alive.size()))) % pads.size()));
+            if (p != null) back.add(p);
+        }
+        int start = ThreadLocalRandom.current().nextInt(pads.size());
+        for (int i = 0; i < back.size(); i++) {
+            back.get(i).leaveVehicle();
+            back.get(i).teleport(pads.get(spreadPad(start, i, back.size(), pads.size())));
         }
         world.getWorldBorder().setSize(size);
         world.getWorldBorder().setSize(MIN_BORDER, 120L);
         broadcast(tag() + "§4§lDEATHMATCH! §7The border is closing.");
         for (Player p : viewers()) p.playSound(p.getLocation(), "minecraft:entity.wither.spawn", 0.5f, 1.2f);
+    }
+
+    /** Which pad player i of n gets: evenly spaced around the ring from a random start. */
+    private static int spreadPad(int start, int i, int n, int pads) {
+        return (start + (int) ((long) i * pads / n)) % pads;
     }
 
     /** chests that already have this round's loot */
@@ -450,14 +458,21 @@ public class Match {
         Map<String, Integer> sideCount = new HashMap<>();
         for (String k : sides.keySet()) sideIndex.put(k, sideIndex.size());
         Map<TeamColor, Integer> roleIdx = new HashMap<>();
-        List<Location> pads = mode == Mode.SURVIVALGAMES ? new ArrayList<>(plugin.sg().spawns(world)) : new ArrayList<>();
-        java.util.Collections.shuffle(pads);
+        List<Location> pads = mode == Mode.SURVIVALGAMES ? plugin.sg().spawns(world) : new ArrayList<>();
+        if (!pads.isEmpty()) {
+            // random sides in random order, teammates still next to each other
+            List<List<Player>> mixed = new ArrayList<>(sides.values());
+            java.util.Collections.shuffle(mixed);
+            order.clear();
+            for (List<Player> side : mixed) order.addAll(side);
+        }
+        int padStart = pads.isEmpty() ? 0 : ThreadLocalRandom.current().nextInt(pads.size());
         for (int i = 0; i < n; i++) {
             Player p = order.get(i);
             Location spot;
             if (!pads.isEmpty()) {
-                // spread evenly if there are more pads than players
-                spot = pads.get(i % pads.size()).clone();
+                // pads are saved in order around the circle, so even steps spread everyone out
+                spot = pads.get(spreadPad(padStart, i, n, pads.size())).clone();
                 spot.setYaw((float) Math.toDegrees(Math.atan2(spot.getX() - center.getX(), center.getZ() - spot.getZ())));
             } else if (mode == Mode.HITMAN && n > 1) {
                 TeamColor tc = teams.get(p.getUniqueId());
