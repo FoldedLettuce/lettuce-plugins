@@ -19,7 +19,9 @@ public enum Mode {
     BINGO("Bingo", "Bingo", "bingo", Material.PAPER, "§e§lBINGO",
             "Race to complete a card of random tasks.", "First to a line (or most tiles) wins."),
     DEATHSHUFFLE("Death Shuffle", "Death Shuffle", "deathshuffle", Material.SKELETON_SKULL, "§4§lDEATH SHUFFLE",
-            "Every round you get a way to die.", "Pull it off before time runs out or you're out.");
+            "Every round you get a way to die.", "Pull it off before time runs out or you're out."),
+    SURVIVALGAMES("Survival Games", "Survival Games", "survivalgames", Material.STONE_SWORD, "§6§lSURVIVAL GAMES",
+            "Loot chests on a classic arena map.", "No grace period. Last one alive wins.");
 
     public final String display;
     public final String shortName;

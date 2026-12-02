@@ -163,6 +163,15 @@ public enum Setting {
             new String[]{"Everyone gets the same one each round."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
+    // ---------- survival games ----------
+    SG_REFILL(Cat.SETTINGS, "Chest Refill", Material.CHEST,
+            new String[]{"When every chest gets fresh loot."},
+            new String[]{"Off", "3m", "4m", "5m", "7m"}, new int[]{0, 180, 240, 300, 420}, 2),
+    SG_DEATHMATCH(Cat.SETTINGS, "Deathmatch", Material.IRON_SWORD,
+            new String[]{"Everyone gets pulled back to the middle", "and the border closes in. Starts early",
+                    "once only 3 players are left."},
+            new String[]{"5m", "8m", "10m", "15m"}, new int[]{300, 480, 600, 900}, 1),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -435,7 +444,10 @@ public enum Setting {
         only(java.util.EnumSet.of(DSH), MORE_DEATHS);
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH)), MAP_SIZE);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES)), MAP_SIZE);
+        // survival games: its own timers, never a grace period, nothing that edits the map
+        only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_REFILL, SG_DEATHMATCH);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES)), GRACE, STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
         only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
         only(mh, HEAD_START);
@@ -458,6 +470,8 @@ public enum Setting {
             defaults(m, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
                     MAP_SIZE, 1, GRACE, 0, TIME_LIMIT, 2, BORDER_CLOSE, 5, THROWN_ITEMS, 2);
         }
+        defaults(Mode.SURVIVALGAMES, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
+                GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
         defaults(Mode.MANHUNT, MAP_SIZE, 4, NETHER, 1);
         defaults(Mode.HITMAN, MAP_SIZE, 0, NETHER, 0);
         defaults(Mode.SPEEDRUN, MAP_SIZE, 3, NETHER, 1, TIME_LIMIT, 5);

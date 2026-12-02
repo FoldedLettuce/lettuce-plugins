@@ -43,6 +43,8 @@ public class LettuceGames extends JavaPlugin {
         worldWatch.start();
         Bukkit.getPluginManager().registerEvents(new WorldGuardCleanup(this), this);
         maps = new MapPool(this);
+        sg = new SurvivalGames(this);
+        Bukkit.getPluginManager().registerEvents(sg, this);
         cleanupOldWorlds(maps.savedNames());
         // after the server's up: load saved maps one at a time, then top up
         Bukkit.getScheduler().runTaskLater(this, maps::loadSaved, 40L);
@@ -131,6 +133,8 @@ public class LettuceGames extends JavaPlugin {
     public List<Match> matches() { return matches; }
     public Presets presets() { return presets; }
     public MapPool maps() { return maps; }
+    private SurvivalGames sg;
+    public SurvivalGames sg() { return sg; }
     public Stats stats() { return stats; }
 
     public String worldPrefix() {
@@ -497,6 +501,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
                         : "§a" + t.getName() + " is back in.");
             }
+            case "sg" -> sg.command(s, args);
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
@@ -540,6 +545,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
+                s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 s.sendMessage("§f/lg hologram <wins|kills|kd|...> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");

@@ -680,3 +680,7 @@ combat:
   commands:
     - "ocm mode {mode} {player}"
     - "ocm modeset {mode} {player}"
+
+survivalgames:
+  # chests this close to the middle get the better loot
+  middle-radius: 20

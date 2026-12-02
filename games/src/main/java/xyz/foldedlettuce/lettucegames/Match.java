@@ -117,7 +117,7 @@ public class Match {
         opActive.addAll(s.opLoot);
         this.id = Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         this.seed = ThreadLocalRandom.current().nextLong();
-        this.radius = s.get(Setting.MAP_SIZE);
+        this.radius = mode == Mode.SURVIVALGAMES ? plugin.sg().radius() : s.get(Setting.MAP_SIZE);
     }
 
     public String worldName() {
@@ -179,6 +179,7 @@ public class Match {
     /** Creates the world, finds dry land, then pre-generates the area around spawn before anyone goes in. */
     public boolean start() {
         if (roster.isEmpty()) return false;
+        if (mode == Mode.SURVIVALGAMES) return startArena();
 
         MapPool.Ready readyMap = plugin.maps().take();
         if (readyMap != null) {
@@ -265,6 +266,82 @@ public class Match {
                 spreadThenBegin();
             }
         }, 2L, 5L);
+    }
+
+    // ------------------------------------------------------------------ survival games
+
+    private int dmAt = -1;
+    private boolean deathmatch = false;
+
+    /** Copies the saved arena into a throwaway world, loads it, then drops everyone on the pads. */
+    private boolean startArena() {
+        SurvivalGames sg = plugin.sg();
+        String problem = sg.problem();
+        if (problem != null) {
+            party.broadcast("§cSurvival Games isn't set up yet: " + problem);
+            return false;
+        }
+        party.broadcast("§eSetting up the arena...");
+        sg.copyArena(worldName(), ok -> {
+            if (ended) {
+                sg.discard(worldName());
+                return;
+            }
+            if (ok) world = Bukkit.createWorld(new WorldCreator(worldName()));
+            if (world == null) {
+                end(null, "Couldn't load the arena. Check the console.");
+                return;
+            }
+            afterLand(sg.middle(world), false);
+        });
+        return true;
+    }
+
+    private void tickArena() {
+        int free = SurvivalGames.COUNTDOWN;
+        if (elapsed <= free) {
+            for (Player p : viewers()) {
+                if (elapsed < free) p.sendTitle("§e§l" + (free - elapsed), "§7Get ready", 0, 25, 0);
+                else p.sendTitle("§c§lGO!", "§7No grace period", 0, 30, 10);
+                p.playSound(p.getLocation(), "minecraft:block.note_block.pling", 1f, elapsed < free ? 1f : 2f);
+            }
+        }
+        int refill = s.get(Setting.SG_REFILL);
+        if (refill > 0 && elapsed == refill && !deathmatch) {
+            filledChests.clear();
+            broadcast(tag() + "§a§lChests refilled!");
+        }
+        if (deathmatch) return;
+        if (dmAt < 0) dmAt = s.get(Setting.SG_DEATHMATCH);
+        if (initialSides > 3 && alive.size() <= 3 && elapsed > 60 && dmAt - elapsed > 30) dmAt = elapsed + 30;
+        if (dmAt - elapsed == 30) broadcast(tag() + "§c§lDeathmatch in 30 seconds!");
+        if (elapsed >= dmAt) startDeathmatch();
+    }
+
+    private void startDeathmatch() {
+        deathmatch = true;
+        List<Location> pads = plugin.sg().spawns(world);
+        double reach = 8;
+        for (Location l : pads) reach = Math.max(reach, Math.max(Math.abs(l.getX() - center.getX()), Math.abs(l.getZ() - center.getZ())));
+        double size = (reach + 12) * 2;
+        int i = 0;
+        for (UUID id : alive) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            p.leaveVehicle();
+            p.teleport(pads.get((i++ * Math.max(1, pads.size() / Math.max(1, alive.size()))) % pads.size()));
+        }
+        world.getWorldBorder().setSize(size);
+        world.getWorldBorder().setSize(MIN_BORDER, 120L);
+        broadcast(tag() + "§4§lDEATHMATCH! §7The border is closing.");
+        for (Player p : viewers()) p.playSound(p.getLocation(), "minecraft:entity.wither.spawn", 0.5f, 1.2f);
+    }
+
+    /** chests that already have this round's loot */
+    public final Set<String> filledChests = new HashSet<>();
+
+    public Location middle() {
+        return center;
     }
 
     // ------------------------------------------------------------------ death swap spread spawns
@@ -373,10 +450,16 @@ public class Match {
         Map<String, Integer> sideCount = new HashMap<>();
         for (String k : sides.keySet()) sideIndex.put(k, sideIndex.size());
         Map<TeamColor, Integer> roleIdx = new HashMap<>();
+        List<Location> pads = mode == Mode.SURVIVALGAMES ? new ArrayList<>(plugin.sg().spawns(world)) : new ArrayList<>();
+        java.util.Collections.shuffle(pads);
         for (int i = 0; i < n; i++) {
             Player p = order.get(i);
             Location spot;
-            if (mode == Mode.HITMAN && n > 1) {
+            if (!pads.isEmpty()) {
+                // spread evenly if there are more pads than players
+                spot = pads.get(i % pads.size()).clone();
+                spot.setYaw((float) Math.toDegrees(Math.atan2(spot.getX() - center.getX(), center.getZ() - spot.getZ())));
+            } else if (mode == Mode.HITMAN && n > 1) {
                 TeamColor tc = teams.get(p.getUniqueId());
                 int k = roleIdx.merge(tc, 1, Integer::sum) - 1;
                 spot = hitmanSpot(p, k, sides.get(tc.name()).size());
@@ -444,6 +527,8 @@ public class Match {
             sub = "§bKill the Ender Dragon, fast!";
         } else if (mode == Mode.BINGO) {
             sub = s.get(Setting.PREVIEW) > 0 ? "§eStudy the card!" : "§eRight-click the card to see your tasks";
+        } else if (mode == Mode.SURVIVALGAMES) {
+            sub = "§eStay on your spot...";
         } else if (mode == Mode.DEATHSHUFFLE) {
             sub = "§eFirst death in 3 seconds...";
         } else if (mode == Mode.BLOCKSHUFFLE) {
@@ -492,6 +577,7 @@ public class Match {
             case HITMAN -> "§7 Survivors win if anyone's alive when the timer ends. Hitmen respawn and hunt them. §c/leave §7to quit.";
             case SPEEDRUN -> "§7 Work together and kill the Ender Dragon. Dying just sends you back. §c/leave §7to quit.";
             case BINGO -> "§7 Right-click the card (or §e/bingocard§7) to see your tasks. Dying just sends you back. §c/leave §7to quit.";
+            case SURVIVALGAMES -> "§7 Loot chests, fight, be the last one alive. Blocks can't be broken. §c/leave §7to quit.";
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
         });
         broadcast(" ");
@@ -683,6 +769,8 @@ public class Match {
         } else if (mode == Mode.BINGO) {
             tickBingo();
             if (ended) return;
+        } else if (mode == Mode.SURVIVALGAMES) {
+            tickArena();
         }
         tickRandomOp();
         tickTwists();
@@ -827,6 +915,7 @@ public class Match {
             case SPEEDRUN -> "§b§lSPEEDRUN §8» §7";
             case BINGO -> "§e§lBINGO §8» §7";
             case DEATHSHUFFLE -> "§4§lDEATH §8» §7";
+            case SURVIVALGAMES -> "§6§lSG §8» §7";
         };
     }
 
@@ -2588,7 +2677,7 @@ public class Match {
     }
 
     private void tickBorder() {
-        if (this.mode == Mode.MANHUNT || this.mode == Mode.DEATHSHUFFLE || borderShrinkEnd >= 0) return;
+        if (this.mode == Mode.MANHUNT || this.mode == Mode.DEATHSHUFFLE || this.mode == Mode.SURVIVALGAMES || borderShrinkEnd >= 0) return;
         int mode = s.get(Setting.SHRINKING_BORDER);
         if (mode == 3 && Setting.SHRINKING_BORDER.in(this.mode)) {
             tickZones();
@@ -2954,6 +3043,9 @@ public class Match {
     }
 
     private String timeLine() {
+        if (mode == Mode.SURVIVALGAMES) {
+            return deathmatch ? "§4§lDEATHMATCH" : "§fDeathmatch: §a" + Msg.time(Math.max(0, (dmAt < 0 ? s.get(Setting.SG_DEATHMATCH) : dmAt) - elapsed));
+        }
         if (mode == Mode.MANHUNT || mode == Mode.BINGO) return "§fTime: §a" + Msg.time(elapsed);
         if (mode == Mode.SPEEDRUN) return "§fTime: §a" + Msg.time(elapsed) + " §8(" + Msg.time(Math.max(0, s.get(Setting.TIME_LIMIT) - elapsed)) + " left)";
         return "§fTime Left: §a" + Msg.time(s.get(Setting.TIME_LIMIT) - elapsed);

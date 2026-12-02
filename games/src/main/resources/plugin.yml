@@ -1,8 +1,8 @@
 name: LettuceGames
-version: 2.29.0
+version: 2.30.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
-description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo and Death Shuffle
+description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle and Survival Games
 author: FoldedLettuce
 softdepend: [OldCombatMechanics, WorldGuard]
 commands:
