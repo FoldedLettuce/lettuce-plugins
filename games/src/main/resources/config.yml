@@ -138,9 +138,9 @@ item-pool:
       - DIAMOND_PICKAXE
       - MAGMA_BLOCK:64
       - ANVIL:16
-      - RESPAWN_ANCHOR:8
+      - RESPAWN_ANCHOR:16
       # refill, only for players with an elytra
-      - FIREWORK_ROCKET:32
+      - FIREWORK_ROCKET:64
     weapons:
       weight: 40
       items:
@@ -163,7 +163,7 @@ item-pool:
       - TRIDENT
       - SHIELD
       # refill, only for players already holding a bow or crossbow
-      - ARROW:32
+      - ARROW:64
     better:
       weight: 12
       items:

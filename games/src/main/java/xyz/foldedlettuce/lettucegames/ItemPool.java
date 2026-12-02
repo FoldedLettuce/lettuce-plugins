@@ -181,12 +181,12 @@ public class ItemPool {
 
     /** What an item needs to be any use, handed out with it. */
     private static final Map<Material, Map.Entry<Material, Integer>> PARTNERS = Map.of(
-            Material.BOW, Map.entry(Material.ARROW, 32),
-            Material.CROSSBOW, Map.entry(Material.ARROW, 32),
-            Material.ELYTRA, Map.entry(Material.FIREWORK_ROCKET, 32),
+            Material.BOW, Map.entry(Material.ARROW, 64),
+            Material.CROSSBOW, Map.entry(Material.ARROW, 64),
+            Material.ELYTRA, Map.entry(Material.FIREWORK_ROCKET, 64),
             Material.TNT, Map.entry(Material.FLINT_AND_STEEL, 1),
             Material.END_CRYSTAL, Map.entry(Material.OBSIDIAN, 8),
-            Material.RESPAWN_ANCHOR, Map.entry(Material.GLOWSTONE, 32),
+            Material.RESPAWN_ANCHOR, Map.entry(Material.GLOWSTONE, 64),
             Material.MACE, Map.entry(Material.WIND_CHARGE, 16));
 
     public ItemStack partner(Material m, GameSettings s) {
