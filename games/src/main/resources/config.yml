@@ -83,7 +83,7 @@ zones:
 item-pool:
   # Bumped when the built-in pool gets reworked. An older live config gets groups and potions replaced
   # (your ITEM:amount counts are kept, and the old file is saved next to it as a backup).
-  version: 2
+  version: 3
   # Chance a drop (after the first) is a splash potion instead of an item
   potion-chance: 0.08
   # Never more than this many drops in a row without a weapon or armor (0 = off)
@@ -100,9 +100,8 @@ item-pool:
   # Every drop picks a group by weight, then an item from that group.
   # The first drop of a game only uses blocks and utility.
   # Only put things here that do something with drops alone (no crafting, no mining the world).
-  # Things that need a partner bring it along: bow/crossbow + arrows, elytra + rockets, TNT + flint and steel,
-  # end crystals + obsidian, respawn anchor + glowstone, mace + wind charges.
-  # Arrows and rockets on their own are refills, only given to someone who can fire them.
+  # Bows and crossbows come with arrows, TNT comes with flint and steel.
+  # Arrows, rockets and glowstone on their own only go to someone with a bow, elytra or anchor.
   # Armor, swords, axes and one-off gear you already have (or have better) are skipped.
   # "requires" groups only count when that setting is on: eat-effect (or hunger), spawn-eggs, crafting-loot
   # (crafting, weapon crafting and world loot all on). "stack-size" caps how many of an item come per stack.
@@ -122,6 +121,8 @@ item-pool:
     utility:
       weight: 26
       items:
+      - OAK_BOAT
+      - STONE_PICKAXE
       - WATER_BUCKET
       - LAVA_BUCKET
       - POWDER_SNOW_BUCKET
@@ -139,11 +140,35 @@ item-pool:
       - MAGMA_BLOCK:64
       - ANVIL:16
       - RESPAWN_ANCHOR:16
-      # refill, only for players with an elytra
+      # only for players with an elytra / respawn anchor
       - FIREWORK_ROCKET:64
+      - GLOWSTONE:64
     weapons:
       weight: 40
       items:
+      - WOODEN_SWORD
+      - GOLDEN_SWORD
+      - COPPER_SWORD
+      - WOODEN_AXE
+      - GOLDEN_AXE
+      - COPPER_AXE
+      - LEATHER_HELMET
+      - LEATHER_CHESTPLATE
+      - LEATHER_LEGGINGS
+      - LEATHER_BOOTS
+      - CHAINMAIL_HELMET
+      - CHAINMAIL_CHESTPLATE
+      - CHAINMAIL_LEGGINGS
+      - CHAINMAIL_BOOTS
+      - COPPER_HELMET
+      - COPPER_CHESTPLATE
+      - COPPER_LEGGINGS
+      - COPPER_BOOTS
+      - GOLDEN_HELMET
+      - GOLDEN_CHESTPLATE
+      - GOLDEN_LEGGINGS
+      - GOLDEN_BOOTS
+      - TURTLE_HELMET
       - STONE_SWORD
       - IRON_SWORD
       - DIAMOND_SWORD

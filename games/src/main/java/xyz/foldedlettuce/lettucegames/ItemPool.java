@@ -142,7 +142,7 @@ public class ItemPool {
         buildOpLoot();
     }
 
-    private static final int POOL_VERSION = 2;
+    private static final int POOL_VERSION = 3;
 
     /** saveDefaultConfig never touches an existing file, so a reworked pool has to be pushed into the live one. */
     private void upgradeConfig() {
@@ -183,11 +183,7 @@ public class ItemPool {
     private static final Map<Material, Map.Entry<Material, Integer>> PARTNERS = Map.of(
             Material.BOW, Map.entry(Material.ARROW, 64),
             Material.CROSSBOW, Map.entry(Material.ARROW, 64),
-            Material.ELYTRA, Map.entry(Material.FIREWORK_ROCKET, 64),
-            Material.TNT, Map.entry(Material.FLINT_AND_STEEL, 1),
-            Material.END_CRYSTAL, Map.entry(Material.OBSIDIAN, 8),
-            Material.RESPAWN_ANCHOR, Map.entry(Material.GLOWSTONE, 64),
-            Material.MACE, Map.entry(Material.WIND_CHARGE, 16));
+            Material.TNT, Map.entry(Material.FLINT_AND_STEEL, 1));
 
     public ItemStack partner(Material m, GameSettings s) {
         var e = PARTNERS.get(m);
@@ -213,6 +209,7 @@ public class ItemPool {
     private static boolean useful(PlayerInventory inv, Material m, boolean enchants) {
         if (m == Material.ARROW || m == Material.SPECTRAL_ARROW) return wearing(inv, Material.BOW) || wearing(inv, Material.CROSSBOW);
         if (m == Material.FIREWORK_ROCKET) return wearing(inv, Material.ELYTRA);
+        if (m == Material.GLOWSTONE) return wearing(inv, Material.RESPAWN_ANCHOR);
         if (ONE_IS_ENOUGH.contains(m)) return enchants || !inv.contains(m) && !wearing(inv, m);
         for (String suffix : TIERED) {
             if (!m.name().endsWith(suffix)) continue;
@@ -239,7 +236,7 @@ public class ItemPool {
     private static final Set<Material> NEEDS_CRAFTING = Set.of(Material.DIAMOND, Material.IRON_INGOT, Material.NETHERITE_INGOT,
             Material.EXPERIENCE_BOTTLE, Material.ENCHANTING_TABLE, Material.BOOKSHELF, Material.LAPIS_LAZULI);
     /** never rolled alone, they come with the thing that uses them */
-    private static final Set<Material> PARTNER_ONLY = Set.of(Material.ARROW, Material.FIREWORK_ROCKET, Material.GLOWSTONE);
+    private static final Set<Material> PARTNER_ONLY = Set.of(Material.ARROW);
 
     /** An OP loot roll that's worth something in this game, plus whatever it needs to work. */
     public List<ItemStack> usableOpLoot(GameSettings s) {
