@@ -6,6 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -16,6 +17,8 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -38,6 +41,32 @@ public class AdminMenu implements Listener, CommandExecutor {
 
     public AdminMenu(LettuceGames plugin) {
         this.plugin = plugin;
+        loadLocks();
+    }
+
+    private File locksFile() {
+        return new File(plugin.getDataFolder(), "locks.yml");
+    }
+
+    private void loadLocks() {
+        Party.ADMIN_LOCKED.clear();
+        for (String s : YamlConfiguration.loadConfiguration(locksFile()).getStringList("settings-locked")) {
+            try {
+                Party.ADMIN_LOCKED.add(UUID.fromString(s));
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("Bad UUID in locks.yml: " + s);
+            }
+        }
+    }
+
+    private void saveLocks() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("settings-locked", Party.ADMIN_LOCKED.stream().map(UUID::toString).toList());
+        try {
+            y.save(locksFile());
+        } catch (IOException e) {
+            plugin.getLogger().warning("Couldn't save locks.yml: " + e.getMessage());
+        }
     }
 
     public static boolean isAdmin(Player p) {
@@ -65,7 +94,7 @@ public class AdminMenu implements Listener, CommandExecutor {
         h.inv.setItem(0, Menus.item(Material.LIME_CONCRETE, "§a§lStart Game Now", "§7Readies everyone not sitting out", "§7and starts in 3 seconds."));
         h.inv.setItem(1, Menus.item(Material.YELLOW_CONCRETE, "§e§lStop Countdown", "§7Also unreadies everyone."));
         h.inv.setItem(2, Menus.item(Material.RED_CONCRETE, "§c§lEnd All Games", "§7Shift-click to confirm."));
-        h.inv.setItem(4, Menus.item(Material.IRON_BARS, "§c§lLock Settings For Everyone", "§7Everyone here but admins.", "§7Rejoining unlocks that player."));
+        h.inv.setItem(4, Menus.item(Material.IRON_BARS, "§c§lLock Settings For Everyone", "§7Everyone here but admins.", "§7Permanent until you unlock them.", "§7Shift-click to confirm."));
         h.inv.setItem(5, Menus.item(Material.TRIPWIRE_HOOK, "§a§lUnlock Settings For Everyone"));
         h.inv.setItem(7, Menus.item(Material.COMPARATOR, "§6§lGame Settings", "§7You can always change them."));
         h.inv.setItem(8, Menus.item(Material.GRASS_BLOCK, "§b§lToggle Build Mode", "§7Creative in the waiting area."));
@@ -73,14 +102,15 @@ public class AdminMenu implements Listener, CommandExecutor {
         for (Player t : Bukkit.getOnlinePlayers()) {
             if (slot >= 54) break;
             UUID id = t.getUniqueId();
-            boolean locked = Party.SETTINGS_LOCKED.contains(id);
+            String lockState = Party.ADMIN_LOCKED.contains(id) ? "§clocked by admin"
+                    : Party.VOTE_LOCKED.contains(id) ? "§evote locked until they leave" : "§aallowed";
             Match m = plugin.matchFor(t.getWorld());
             ItemStack head = Menus.item(Material.PLAYER_HEAD, "§f§l" + t.getName(),
-                    "§7Settings: " + (isAdmin(t) ? "§6admin" : locked ? "§clocked" : "§aallowed"),
+                    "§7Settings: " + (isAdmin(t) ? "§6admin" : lockState),
                     "§7Sitting out: " + (Party.FORCED.contains(id) ? "§cforced by admin" : Party.sittingOut(id) ? "§eyes" : "§ano"),
                     "§7Where: §f" + (m == null ? "waiting area" : m.alive.contains(id) ? "playing" : "spectating"),
                     "",
-                    "§eLeft-click §7lock/unlock settings",
+                    "§eLeft-click §7perm lock/unlock settings",
                     "§eRight-click §7force sit out (again to undo)",
                     "§eShift-left §7teleport to them",
                     "§eShift-right §7send to waiting area");
@@ -129,6 +159,7 @@ public class AdminMenu implements Listener, CommandExecutor {
                 }
                 case 4, 5 -> {
                     boolean lock = raw == 4;
+                    if (lock && !e.isShiftClick()) return;
                     for (Player t : Bukkit.getOnlinePlayers()) if (!isAdmin(t)) setLocked(t, lock);
                     say(p, lock ? "§eSettings locked for everyone here." : "§aSettings unlocked for everyone.");
                 }
@@ -173,15 +204,18 @@ public class AdminMenu implements Listener, CommandExecutor {
         } else if (isAdmin(t)) {
             say(p, "§cAdmins can't be locked.");
         } else {
-            boolean lock = !Party.SETTINGS_LOCKED.contains(t.getUniqueId());
+            boolean lock = !Party.ADMIN_LOCKED.contains(t.getUniqueId());
             setLocked(t, lock);
             say(p, "§e" + t.getName() + (lock ? " can't change settings now." : " can change settings again."));
         }
     }
 
     private void setLocked(Player t, boolean lock) {
-        boolean changed = lock ? Party.SETTINGS_LOCKED.add(t.getUniqueId()) : Party.SETTINGS_LOCKED.remove(t.getUniqueId());
+        UUID id = t.getUniqueId();
+        boolean changed = lock ? Party.ADMIN_LOCKED.add(id) : Party.ADMIN_LOCKED.remove(id);
+        if (!lock) changed |= Party.VOTE_LOCKED.remove(id);
         if (!changed) return;
+        saveLocks();
         say(t, lock ? "§cAn admin turned off game settings changes for you." : "§aYou can change game settings again.");
         t.closeInventory();
     }

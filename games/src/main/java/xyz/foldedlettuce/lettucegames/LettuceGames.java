@@ -69,6 +69,12 @@ public class LettuceGames extends JavaPlugin {
         AfkWatch afk = new AfkWatch(this);
         Bukkit.getPluginManager().registerEvents(afk, this);
         afk.start();
+        PlayerVotes votes = new PlayerVotes(this);
+        Bukkit.getPluginManager().registerEvents(votes, this);
+        for (String c : new String[]{"voteafk", "votelock"}) {
+            PluginCommand pc = getCommand(c);
+            if (pc != null) pc.setExecutor(votes);
+        }
 
         bind("party", parties);
         for (String c : new String[]{"stats", "leaderboard"}) {

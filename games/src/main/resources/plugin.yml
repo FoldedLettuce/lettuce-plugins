@@ -1,5 +1,5 @@
 name: LettuceGames
-version: 2.26.1
+version: 2.27.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
 description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo and Death Shuffle
@@ -42,6 +42,12 @@ commands:
   leaderboard:
     description: Open the leaderboards
     aliases: [lb, top, leaderboards]
+  voteafk:
+    description: Vote to sit out someone who's AFK
+    usage: /voteafk <player>
+  votelock:
+    description: Vote to stop someone changing game settings until they disconnect
+    usage: /votelock <player>
   gadmin:
     description: Open the owner admin menu
     permission: lettucegames.superadmin

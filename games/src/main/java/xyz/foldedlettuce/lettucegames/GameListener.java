@@ -123,7 +123,6 @@ public class GameListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        Party.SETTINGS_LOCKED.remove(p.getUniqueId());
         plugin.parties().onJoin(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.sendToLobby(p);

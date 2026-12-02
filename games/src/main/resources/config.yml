@@ -49,6 +49,11 @@ afk:
   # idle seconds while alive in a game, which knocks you out of it (0 = never)
   game-seconds: 180
 
+# /voteafk and /votelock. A vote needs more than half of the other non-AFK players, and never fewer than min-yes.
+votes:
+  min-yes: 2
+  expire-seconds: 60
+
 # Set with /lg setlobby (defaults to the main world spawn)
 lobby:
   world: ""
