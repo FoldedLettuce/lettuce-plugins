@@ -164,6 +164,9 @@ public enum Setting {
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
     // ---------- survival games ----------
+    SG_MAP(Cat.SETTINGS, "Arena", Material.FILLED_MAP,
+            new String[]{"Which map to play."},
+            new String[]{"Random"}, new int[]{0}, 0),
     SG_REFILL(Cat.SETTINGS, "Chest Refill", Material.CHEST,
             new String[]{"When every chest gets fresh loot."},
             new String[]{"Off", "3m", "4m", "5m", "7m"}, new int[]{0, 180, 240, 300, 420}, 2),
@@ -390,8 +393,8 @@ public enum Setting {
     public final String display;
     public final Material icon;
     public final String[] desc;
-    public final String[] labels;
-    public final int[] values;
+    public String[] labels;
+    public int[] values;
     public final int def;
 
     Setting(Cat cat, String display, Material icon, String[] desc, String[] labels, int[] values, int def) {
@@ -402,6 +405,13 @@ public enum Setting {
         this.labels = labels;
         this.values = values;
         this.def = def;
+    }
+
+    /** For settings whose choices are only known while running (the Survival Games map list). */
+    void options(String[] names) {
+        labels = names;
+        values = new int[names.length];
+        for (int i = 0; i < names.length; i++) values[i] = i;
     }
 
     // ---------- which modes each setting belongs to ----------
@@ -446,7 +456,7 @@ public enum Setting {
         // death shuffle has no world border
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES)), MAP_SIZE);
         // survival games: its own timers, never a grace period, nothing that edits the map
-        only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_REFILL, SG_DEATHMATCH);
+        only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES)), GRACE, STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
         only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);

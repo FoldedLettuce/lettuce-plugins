@@ -11,6 +11,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Switch;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
@@ -62,22 +63,68 @@ public class SurvivalGames implements Listener {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "survivalgames.yml");
         this.data = YamlConfiguration.loadConfiguration(file);
+        migrate();
+        refreshMenu();
     }
 
-    // ------------------------------------------------------------------ arena
+    // ------------------------------------------------------------------ arenas
 
-    /** What's still missing before a game can start, or null if it's ready. */
-    public String problem() {
-        if (editing() != null) return "the arena is open for editing (/lg sg save).";
-        String folder = data.getString("folder", "");
-        if (folder.isEmpty() || !new File(folder).isDirectory()) return "no arena saved (/lg sg edit, then /lg sg save).";
-        if (data.getStringList("spawns").size() < 2) return "it needs at least 2 spawn spots (/lg sg spawn).";
-        if (!data.contains("middle")) return "no middle set (/lg sg middle).";
+    /** most maps the settings menu can list */
+    private static final int MAX_MAPS = 16;
+
+    /** Every map that's been set up or opened, by folder name. */
+    public List<String> names() {
+        ConfigurationSection sec = data.getConfigurationSection("maps");
+        return sec == null ? new ArrayList<>() : new ArrayList<>(sec.getKeys(false));
+    }
+
+    private static String key(String map, String what) {
+        return "maps." + map + "." + what;
+    }
+
+    /** What's still missing before this map can be played, or null if it's ready. */
+    public String problem(String map) {
+        if (map == null) return "no map is ready (/lg sg list).";
+        if (map.equals(data.getString("editing", "")) && editing() != null) return map + " is open for editing (/lg sg save).";
+        String folder = data.getString(key(map, "folder"), "");
+        if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (/lg sg save).";
+        if (data.getStringList(key(map, "spawns")).size() < 2) return map + " needs at least 2 spawn spots (/lg sg spawn).";
+        if (!data.contains(key(map, "middle"))) return map + " has no middle (/lg sg middle).";
         return null;
     }
 
-    public int radius() {
-        return Math.max(50, data.getInt("size", 600) / 2);
+    /** The map for a new game: the one asked for if it's ready, otherwise any ready one. Null if none are. */
+    public String pick(String wanted) {
+        List<String> ready = new ArrayList<>(names());
+        ready.removeIf(n -> problem(n) != null);
+        if (ready.isEmpty()) return null;
+        if (ready.contains(wanted)) return wanted;
+        return ready.get(ThreadLocalRandom.current().nextInt(ready.size()));
+    }
+
+    public int radius(String map) {
+        return Math.max(50, data.getInt(key(map, "size"), 600) / 2);
+    }
+
+    /** Puts the map names into the Map setting. */
+    private void refreshMenu() {
+        List<String> labels = new ArrayList<>();
+        labels.add("Random");
+        for (String n : names()) if (labels.size() <= MAX_MAPS) labels.add(n);
+        Setting.SG_MAP.options(labels.toArray(new String[0]));
+    }
+
+    /** The old single-map layout becomes the first map in the list. */
+    private void migrate() {
+        if (!data.contains("folder") && !data.contains("spawns") && !data.contains("middle")) return;
+        String folder = data.getString("folder", "");
+        String name = !folder.isEmpty() ? new File(folder).getName() : data.getString("editing", "sg_original");
+        for (String k : new String[]{"folder", "middle", "spawns", "size", "lever"}) {
+            if (data.contains(k)) data.set(key(name, k), data.get(k));
+            data.set(k, null);
+        }
+        persist();
+        plugin.getLogger().info("Survival Games: moved your map setup to the map list as " + name);
     }
 
     private static Location read(World w, String s) {
@@ -89,19 +136,19 @@ public class SurvivalGames implements Listener {
         return (l.getBlockX() + 0.5) + "," + l.getY() + "," + (l.getBlockZ() + 0.5);
     }
 
-    public Location middle(World w) {
-        return read(w, data.getString("middle", "0.5,70,0.5"));
+    public Location middle(String map, World w) {
+        return read(w, data.getString(key(map, "middle"), "0.5,70,0.5"));
     }
 
-    public List<Location> spawns(World w) {
+    public List<Location> spawns(String map, World w) {
         List<Location> out = new ArrayList<>();
-        for (String s : data.getStringList("spawns")) out.add(read(w, s));
+        for (String s : data.getStringList(key(map, "spawns"))) out.add(read(w, s));
         return out;
     }
 
     /** Copies the saved arena next to itself under the game's world name, off the main thread. */
-    public void copyArena(String name, Consumer<Boolean> done) {
-        Path from = new File(data.getString("folder", "")).toPath().toAbsolutePath();
+    public void copyArena(String map, String name, Consumer<Boolean> done) {
+        Path from = new File(data.getString(key(map, "folder"), "")).toPath().toAbsolutePath();
         Path to = from.resolveSibling(name);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             boolean ok = true;
@@ -125,23 +172,23 @@ public class SurvivalGames implements Listener {
     }
 
     /** Throws away a copy that never got loaded. */
-    public void discard(String name) {
-        File from = new File(data.getString("folder", "")).getAbsoluteFile();
+    public void discard(String map, String name) {
+        File from = new File(data.getString(key(map, "folder"), "")).getAbsoluteFile();
         plugin.deleteFolder(new File(from.getParentFile(), name));
     }
 
     // ------------------------------------------------------------------ lift
 
-    private Block lever(World w) {
-        String s = data.getString("lever", "");
+    private Block lever(String map, World w) {
+        String s = data.getString(key(map, "lever"), "");
         if (s.isEmpty()) return null;
         Location l = read(w, s);
         return w.getBlockAt(l.getBlockX(), l.getBlockY(), l.getBlockZ());
     }
 
     /** Flips the map's own lift lever, same as a host pushing it. */
-    public void fireLift(World w) {
-        Block b = lever(w);
+    public void fireLift(String map, World w) {
+        Block b = lever(map, w);
         if (b == null) return;
         if (!(b.getBlockData() instanceof Switch sw)) {
             plugin.getLogger().warning("Survival Games: no lever where /lg sg lever was set.");
@@ -187,62 +234,58 @@ public class SurvivalGames implements Listener {
         }
     }
 
+    private static final String HELP = "§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save";
+
     public void command(CommandSender s, String[] args) {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
-        if (sub.equals("info")) {
-            String problem = problem();
-            s.sendMessage("§7Spawns: §f" + data.getStringList("spawns").size() + " §7size: §f" + radius() * 2
-                    + " §7lift: §f" + (data.contains("lever") ? "set" : "not set"));
-            s.sendMessage(problem == null ? "§aReady to play." : "§eNot ready: " + problem);
+        if (sub.equals("info") || sub.equals("list")) {
+            if (names().isEmpty()) s.sendMessage("§eNo maps yet. /lg sg edit <folder>");
+            for (String n : names()) {
+                String problem = problem(n);
+                s.sendMessage("§f" + n + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
+                        + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
+                        + (problem == null ? " §aready" : " §enot ready: " + problem));
+            }
+            return;
+        }
+        if (sub.equals("remove")) {
+            String n = args.length > 2 ? args[2] : "";
+            if (!names().contains(n) || n.equals(data.getString("editing", ""))) {
+                s.sendMessage("§c/lg sg remove <map> §7(see /lg sg list, save it first if it's open)");
+                return;
+            }
+            data.set("maps." + n, null);
+            persist();
+            refreshMenu();
+            s.sendMessage("§eRemoved " + n + " from the list. Its world folder is still on the server.");
             return;
         }
         if (!(s instanceof Player p)) {
-            s.sendMessage("Run this in game (or use /lg sg info).");
+            s.sendMessage("Run this in game (or use /lg sg list).");
             return;
         }
         if (sub.equals("edit")) {
-            String name = args.length > 2 ? args[2] : "sg_original";
-            if (name.startsWith(plugin.worldPrefix()) || !name.matches("[a-z0-9_\\-]+")) {
-                p.sendMessage("§cUse a lowercase folder name that doesn't start with " + plugin.worldPrefix());
-                return;
-            }
-            String saved = data.getString("folder", "");
-            boolean known = Bukkit.getWorld(name) != null || new File(Bukkit.getWorldContainer(), name).isDirectory()
-                    || (new File(saved).getName().equals(name) && new File(saved).isDirectory());
-            if (!known) {
-                p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
-                return;
-            }
-            World w = Bukkit.createWorld(new WorldCreator(name));
-            if (w == null) {
-                p.sendMessage("§cCouldn't load it. Check the console.");
-                return;
-            }
-            w.setAutoSave(true);
-            data.set("editing", name);
-            persist();
-            p.teleport(data.contains("middle") ? middle(w) : w.getSpawnLocation());
-            p.setGameMode(GameMode.CREATIVE);
-            p.sendMessage("§aEditing the arena. Stand in the middle: §f/lg sg middle§a. Stand on each spot: §f/lg sg spawn§a. Then §f/lg sg save§a.");
+            edit(p, args.length > 2 ? args[2] : null);
             return;
         }
         World w = editing();
         if (w == null || !p.getWorld().equals(w)) {
-            p.sendMessage("§e/lg sg edit [folder] §7- open the arena");
-            p.sendMessage("§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save");
-            p.sendMessage("§e/lg sg info §7- is it ready?");
+            p.sendMessage("§e/lg sg edit <map> §7- open a map (a new folder name adds a map)");
+            p.sendMessage(HELP);
+            p.sendMessage("§e/lg sg list | remove <map>");
             return;
         }
-        List<String> spawns = new ArrayList<>(data.getStringList("spawns"));
+        String map = data.getString("editing", "");
+        List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
         switch (sub) {
             case "middle" -> {
-                data.set("middle", write(p.getLocation()));
+                data.set(key(map, "middle"), write(p.getLocation()));
                 w.setSpawnLocation(p.getLocation());
-                p.sendMessage("§aMiddle set.");
+                p.sendMessage("§aMiddle set for " + map + ".");
             }
             case "spawn" -> {
                 spawns.add(write(p.getLocation()));
-                data.set("spawns", spawns);
+                data.set(key(map, "spawns"), spawns);
                 p.sendMessage("§aSpot #" + spawns.size() + " added.");
             }
             case "lever" -> {
@@ -251,38 +294,79 @@ public class SurvivalGames implements Listener {
                     p.sendMessage("§cLook right at the lift lever and run it again.");
                     return;
                 }
-                data.set("lever", b.getX() + "," + b.getY() + "," + b.getZ());
+                data.set(key(map, "lever"), b.getX() + "," + b.getY() + "," + b.getZ());
                 p.sendMessage("§aLift lever set. Leave it in the lowered position when you save.");
             }
             case "undo" -> {
                 if (!spawns.isEmpty()) spawns.remove(spawns.size() - 1);
-                data.set("spawns", spawns);
+                data.set(key(map, "spawns"), spawns);
                 p.sendMessage("§e" + spawns.size() + " spots left.");
             }
             case "clear" -> {
-                data.set("spawns", new ArrayList<String>());
+                data.set(key(map, "spawns"), new ArrayList<String>());
                 p.sendMessage("§eAll spots cleared.");
             }
             case "size" -> {
                 try {
-                    data.set("size", Math.max(100, Integer.parseInt(args[2])));
-                    p.sendMessage("§aBorder size is " + radius() * 2 + " blocks across.");
+                    data.set(key(map, "size"), Math.max(100, Integer.parseInt(args[2])));
+                    p.sendMessage("§aBorder size is " + radius(map) * 2 + " blocks across.");
                 } catch (RuntimeException e) {
                     p.sendMessage("§c/lg sg size <blocks across>");
                 }
             }
             case "save" -> {
                 w.save();
-                data.set("folder", w.getWorldFolder().getAbsolutePath());
+                data.set(key(map, "folder"), w.getWorldFolder().getAbsolutePath());
                 data.set("editing", null);
                 for (Player other : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(other);
                 boolean unloaded = Bukkit.unloadWorld(w, true);
                 if (!unloaded) data.set("editing", w.getName());
-                p.sendMessage(unloaded ? "§aArena saved." : "§cCouldn't unload the arena, try save again.");
+                p.sendMessage(unloaded ? "§aSaved " + map + "." : "§cCouldn't unload the map, try save again.");
             }
-            default -> p.sendMessage("§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save");
+            default -> p.sendMessage(HELP);
         }
         persist();
+        refreshMenu();
+    }
+
+    private void edit(Player p, String name) {
+        if (name == null && names().size() == 1) name = names().get(0);
+        if (name == null) {
+            p.sendMessage("§c/lg sg edit <map> §7Maps: " + String.join(", ", names()));
+            return;
+        }
+        if (editing() != null && !editing().getName().equals(name)) {
+            p.sendMessage("§cSave " + editing().getName() + " first (stand in it, /lg sg save).");
+            return;
+        }
+        if (name.startsWith(plugin.worldPrefix()) || !name.matches("[a-z0-9_\\-]+") || name.equals("random")) {
+            p.sendMessage("§cUse a lowercase folder name that doesn't start with " + plugin.worldPrefix());
+            return;
+        }
+        if (!names().contains(name) && names().size() >= MAX_MAPS) {
+            p.sendMessage("§cThat's the most maps the menu holds. Remove one first.");
+            return;
+        }
+        String saved = data.getString(key(name, "folder"), "");
+        boolean known = Bukkit.getWorld(name) != null || new File(Bukkit.getWorldContainer(), name).isDirectory()
+                || (!saved.isEmpty() && new File(saved).isDirectory());
+        if (!known) {
+            p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
+            return;
+        }
+        World w = Bukkit.createWorld(new WorldCreator(name));
+        if (w == null) {
+            p.sendMessage("§cCouldn't load it. Check the console.");
+            return;
+        }
+        w.setAutoSave(true);
+        data.set("editing", name);
+        if (!names().contains(name)) data.set(key(name, "size"), 600);
+        persist();
+        refreshMenu();
+        p.teleport(data.contains(key(name, "middle")) ? middle(name, w) : w.getSpawnLocation());
+        p.setGameMode(GameMode.CREATIVE);
+        p.sendMessage("§aEditing " + name + ". Set §f/lg sg middle§a, §fspawn§a, §fsize§a (and §flever§a if it has a lift), then §fsave§a.");
     }
 
     // ------------------------------------------------------------------ loot
@@ -434,7 +518,7 @@ public class SurvivalGames implements Listener {
     public void onLever(PlayerInteractEvent e) {
         Block b = e.getClickedBlock();
         if (b == null || e.getAction() != Action.RIGHT_CLICK_BLOCK || match(b.getWorld()) == null) return;
-        if (b.equals(lever(b.getWorld()))) e.setCancelled(true);
+        if (b.equals(lever(match(b.getWorld()).arena, b.getWorld()))) e.setCancelled(true);
     }
 
     @EventHandler

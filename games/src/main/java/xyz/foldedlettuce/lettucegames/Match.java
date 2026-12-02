@@ -48,6 +48,8 @@ public class Match {
     public final String id;
     public final long seed;
     public final int radius;
+    /** Survival Games map being played, null in other modes */
+    public final String arena;
 
     public World world;
     public World nether;
@@ -117,7 +119,8 @@ public class Match {
         opActive.addAll(s.opLoot);
         this.id = Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         this.seed = ThreadLocalRandom.current().nextLong();
-        this.radius = mode == Mode.SURVIVALGAMES ? plugin.sg().radius() : s.get(Setting.MAP_SIZE);
+        this.arena = mode == Mode.SURVIVALGAMES ? plugin.sg().pick(s.label(Setting.SG_MAP)) : null;
+        this.radius = mode == Mode.SURVIVALGAMES ? (arena == null ? 300 : plugin.sg().radius(arena)) : s.get(Setting.MAP_SIZE);
     }
 
     public String worldName() {
@@ -276,15 +279,15 @@ public class Match {
     /** Copies the saved arena into a throwaway world, loads it, then drops everyone on the pads. */
     private boolean startArena() {
         SurvivalGames sg = plugin.sg();
-        String problem = sg.problem();
+        String problem = sg.problem(arena);
         if (problem != null) {
             party.broadcast("§cSurvival Games isn't set up yet: " + problem);
             return false;
         }
-        party.broadcast("§eSetting up the arena...");
-        sg.copyArena(worldName(), ok -> {
+        party.broadcast("§eSetting up the arena: §f" + arena);
+        sg.copyArena(arena, worldName(), ok -> {
             if (ended) {
-                sg.discard(worldName());
+                sg.discard(arena, worldName());
                 return;
             }
             if (ok) world = Bukkit.createWorld(new WorldCreator(worldName()));
@@ -292,14 +295,14 @@ public class Match {
                 end(null, "Couldn't load the arena. Check the console.");
                 return;
             }
-            afterLand(sg.middle(world), false);
+            afterLand(sg.middle(arena, world), false);
         });
         return true;
     }
 
     private void tickArena() {
         int free = SurvivalGames.COUNTDOWN;
-        if (elapsed == free) plugin.sg().fireLift(world);
+        if (elapsed == free) plugin.sg().fireLift(arena, world);
         if (elapsed <= free) {
             for (Player p : viewers()) {
                 if (elapsed < free) p.sendTitle("§e§l" + (free - elapsed), "§7Get ready", 0, 25, 0);
@@ -321,7 +324,7 @@ public class Match {
 
     private void startDeathmatch() {
         deathmatch = true;
-        List<Location> pads = plugin.sg().spawns(world);
+        List<Location> pads = plugin.sg().spawns(arena, world);
         double reach = 8;
         for (Location l : pads) reach = Math.max(reach, Math.max(Math.abs(l.getX() - center.getX()), Math.abs(l.getZ() - center.getZ())));
         double size = (reach + 12) * 2;
@@ -459,7 +462,7 @@ public class Match {
         Map<String, Integer> sideCount = new HashMap<>();
         for (String k : sides.keySet()) sideIndex.put(k, sideIndex.size());
         Map<TeamColor, Integer> roleIdx = new HashMap<>();
-        List<Location> pads = mode == Mode.SURVIVALGAMES ? plugin.sg().spawns(world) : new ArrayList<>();
+        List<Location> pads = mode == Mode.SURVIVALGAMES ? plugin.sg().spawns(arena, world) : new ArrayList<>();
         if (!pads.isEmpty()) {
             // random sides in random order, teammates still next to each other
             List<List<Player>> mixed = new ArrayList<>(sides.values());

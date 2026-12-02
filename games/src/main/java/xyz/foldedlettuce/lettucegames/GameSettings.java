@@ -27,7 +27,8 @@ public class GameSettings {
 
     public int index(Setting s) {
         Integer i = idx.get(s);
-        return i == null ? s.def(mode) : i;
+        // the map list can shrink, so an old choice falls back to the default
+        return i == null || i >= s.labels.length ? s.def(mode) : i;
     }
 
     public int get(Setting s) {
