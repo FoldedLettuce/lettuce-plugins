@@ -299,6 +299,7 @@ public class Match {
 
     private void tickArena() {
         int free = SurvivalGames.COUNTDOWN;
+        if (elapsed == free) plugin.sg().fireLift(world);
         if (elapsed <= free) {
             for (Player p : viewers()) {
                 if (elapsed < free) p.sendTitle("§e§l" + (free - elapsed), "§7Get ready", 0, 25, 0);
@@ -332,7 +333,7 @@ public class Match {
         int start = ThreadLocalRandom.current().nextInt(pads.size());
         for (int i = 0; i < back.size(); i++) {
             back.get(i).leaveVehicle();
-            back.get(i).teleport(pads.get(spreadPad(start, i, back.size(), pads.size())));
+            back.get(i).teleport(SurvivalGames.clearOf(pads.get(spreadPad(start, i, back.size(), pads.size()))));
         }
         world.getWorldBorder().setSize(size);
         world.getWorldBorder().setSize(MIN_BORDER, 120L);

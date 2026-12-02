@@ -7,6 +7,9 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Switch;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Hanging;
@@ -127,6 +130,48 @@ public class SurvivalGames implements Listener {
         plugin.deleteFolder(new File(from.getParentFile(), name));
     }
 
+    // ------------------------------------------------------------------ lift
+
+    private Block lever(World w) {
+        String s = data.getString("lever", "");
+        if (s.isEmpty()) return null;
+        Location l = read(w, s);
+        return w.getBlockAt(l.getBlockX(), l.getBlockY(), l.getBlockZ());
+    }
+
+    /** Flips the map's own lift lever, same as a host pushing it. */
+    public void fireLift(World w) {
+        Block b = lever(w);
+        if (b == null) return;
+        if (!(b.getBlockData() instanceof Switch sw)) {
+            plugin.getLogger().warning("Survival Games: no lever where /lg sg lever was set.");
+            return;
+        }
+        sw.setPowered(!sw.isPowered());
+        b.setBlockData(sw, true);
+        // the wiring hangs off the block the lever sits on, so that block's neighbors need an update too
+        BlockFace toSupport = switch (sw.getAttachedFace()) {
+            case FLOOR -> BlockFace.DOWN;
+            case CEILING -> BlockFace.UP;
+            case WALL -> sw.getFacing().getOppositeFace();
+        };
+        Block support = b.getRelative(toSupport);
+        if (support.getState() instanceof org.bukkit.block.TileState) return;
+        BlockData original = support.getBlockData();
+        support.setType(Material.AIR, false);
+        support.setBlockData(original, true);
+    }
+
+    /** A pad spot, moved up out of any floor the lift has since raised into it. */
+    public static Location clearOf(Location pad) {
+        Location l = pad.clone();
+        for (int i = 0; i < 8; i++) {
+            if (l.getBlock().isPassable() && l.clone().add(0, 1, 0).getBlock().isPassable()) return l;
+            l.add(0, 1, 0);
+        }
+        return pad;
+    }
+
     // ------------------------------------------------------------------ setup commands
 
     private World editing() {
@@ -146,7 +191,8 @@ public class SurvivalGames implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         if (sub.equals("info")) {
             String problem = problem();
-            s.sendMessage("§7Spawns: §f" + data.getStringList("spawns").size() + " §7size: §f" + radius() * 2);
+            s.sendMessage("§7Spawns: §f" + data.getStringList("spawns").size() + " §7size: §f" + radius() * 2
+                    + " §7lift: §f" + (data.contains("lever") ? "set" : "not set"));
             s.sendMessage(problem == null ? "§aReady to play." : "§eNot ready: " + problem);
             return;
         }
@@ -183,7 +229,7 @@ public class SurvivalGames implements Listener {
         World w = editing();
         if (w == null || !p.getWorld().equals(w)) {
             p.sendMessage("§e/lg sg edit [folder] §7- open the arena");
-            p.sendMessage("§e/lg sg middle | spawn | undo | clear | size <blocks> | save");
+            p.sendMessage("§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save");
             p.sendMessage("§e/lg sg info §7- is it ready?");
             return;
         }
@@ -198,6 +244,15 @@ public class SurvivalGames implements Listener {
                 spawns.add(write(p.getLocation()));
                 data.set("spawns", spawns);
                 p.sendMessage("§aSpot #" + spawns.size() + " added.");
+            }
+            case "lever" -> {
+                Block b = p.getTargetBlockExact(6);
+                if (b == null || b.getType() != Material.LEVER) {
+                    p.sendMessage("§cLook right at the lift lever and run it again.");
+                    return;
+                }
+                data.set("lever", b.getX() + "," + b.getY() + "," + b.getZ());
+                p.sendMessage("§aLift lever set. Leave it in the lowered position when you save.");
             }
             case "undo" -> {
                 if (!spawns.isEmpty()) spawns.remove(spawns.size() - 1);
@@ -225,7 +280,7 @@ public class SurvivalGames implements Listener {
                 if (!unloaded) data.set("editing", w.getName());
                 p.sendMessage(unloaded ? "§aArena saved." : "§cCouldn't unload the arena, try save again.");
             }
-            default -> p.sendMessage("§e/lg sg middle | spawn | undo | clear | size <blocks> | save");
+            default -> p.sendMessage("§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save");
         }
         persist();
     }
@@ -372,6 +427,14 @@ public class SurvivalGames implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onBucketFill(PlayerBucketFillEvent e) {
         if (match(e.getPlayer().getWorld()) != null) e.setCancelled(true);
+    }
+
+    /** only the game pulls the lift lever */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onLever(PlayerInteractEvent e) {
+        Block b = e.getClickedBlock();
+        if (b == null || e.getAction() != Action.RIGHT_CLICK_BLOCK || match(b.getWorld()) == null) return;
+        if (b.equals(lever(b.getWorld()))) e.setCancelled(true);
     }
 
     @EventHandler
