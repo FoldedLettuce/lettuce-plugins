@@ -209,7 +209,7 @@ public enum Setting {
             new String[]{"Normal", "Always Day"}, new int[]{0, 1}, 0),
     VOTE_SKIP(Cat.SETTINGS, "Vote Skip", Material.ARROW,
             new String[]{"Players can type §e/skip §7to vote to", "reroll this round's blocks or deaths.",
-                    "Passes with more than half the players."},
+                    "Passes only when every player still in votes."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
 
     // ---------- death shuffle

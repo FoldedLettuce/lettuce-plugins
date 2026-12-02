@@ -520,8 +520,8 @@ public class Match {
         return best;
     }
 
-    /** Vanilla's smallest possible world border (1x1). Every shrink ends here, which is as good as 0x0. */
-    private static final double MIN_BORDER = 1.0;
+    /** Every border/zone shrink ends at 5x5 so there's still a little room for PvP. */
+    private static final double MIN_BORDER = 5.0;
 
     private void setupBorder(World w, double size) {
         WorldBorder b = w.getWorldBorder();
@@ -529,7 +529,10 @@ public class Match {
         double scale = w.equals(nether) ? 8.0 : 1.0;
         b.setCenter(center.getX() / scale, center.getZ() / scale);
         b.setSize(size);
-        b.setDamageAmount(1.0);
+        // Vanilla border damage scales with how far outside you are, which kills anyone the border catches up to.
+        // A tiny amount makes it a flat 1 HP per hit however deep you are (vanilla floors it but never goes under 1),
+        // and there's no slowness/jump block, so you can always run back in.
+        b.setDamageAmount(0.0001);
         b.setDamageBuffer(0);
         b.setWarningDistance(16);
     }
@@ -2202,7 +2205,8 @@ public class Match {
         if (!roundRunning()) { p.sendMessage(Msg.GAME + "§cWait for the round to start."); return; }
         boolean on = skipVotes.add(id);
         if (!on) skipVotes.remove(id);
-        int need = alive.size() / 2 + 1;
+        skipVotes.retainAll(alive); // votes from players who've since died don't count
+        int need = alive.size(); // everyone still in has to agree
         String what = mode == Mode.BLOCKSHUFFLE ? "blocks" : "deaths";
         broadcast(tag() + "§e" + p.getName() + (on ? " §7voted to skip this round's " : " §7took back their skip vote ") + "§8(§f" + skipVotes.size() + "§7/" + need + "§8) §7Type §e/skip §7to vote.");
         if (skipVotes.size() < need) return;
