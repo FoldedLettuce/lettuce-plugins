@@ -37,6 +37,14 @@ lobby-always-day: true
 party:
   invite-expire-seconds: 60
 
+# Sit out players who aren't doing anything (looking, moving keys, clicking, chatting). Moving again undoes it.
+afk:
+  enabled: true
+  # idle seconds in the waiting area / spectating (0 = never)
+  lobby-seconds: 180
+  # idle seconds while alive in a game, which knocks you out of it (0 = never)
+  game-seconds: 180
+
 # Set with /lg setlobby (defaults to the main world spawn)
 lobby:
   world: ""

@@ -61,6 +61,9 @@ public class LettuceGames extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new TwistListener(this), this);
         Bukkit.getPluginManager().registerEvents(new BingoListener(this), this);
         new OldCombat(this).start();
+        AfkWatch afk = new AfkWatch(this);
+        Bukkit.getPluginManager().registerEvents(afk, this);
+        afk.start();
 
         bind("party", parties);
         for (String c : new String[]{"stats", "leaderboard"}) {
@@ -467,6 +470,17 @@ public class LettuceGames extends JavaPlugin {
                     s.sendMessage("§cUnknown leaderboard " + args[1]);
                 }
             }
+            case "sitout" -> {
+                if (args.length < 2) { s.sendMessage("§c/lg sitout <player> §7(run again to put them back in)"); return true; }
+                Player t = Bukkit.getPlayerExact(args[1]);
+                if (t == null) { s.sendMessage("§c" + args[1] + " isn't online here."); return true; }
+                boolean forced = !Party.FORCED.contains(t.getUniqueId());
+                Match m = matchFor(t.getWorld());
+                if (forced && m != null) m.benchPlayer(t, "was sat out by an admin");
+                parties.toggleForcedSitOut(t);
+                s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
+                        : "§a" + t.getName() + " is back in.");
+            }
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
@@ -506,6 +520,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg setlobby §7- set the waiting area spawn to where you stand");
                 s.sendMessage("§f/lg list §7- running games");
                 s.sendMessage("§f/lg end <id|leader> §7- force end a game");
+                s.sendMessage("§f/lg sitout <player> §7- make someone sit out (again to undo)");
                 s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");

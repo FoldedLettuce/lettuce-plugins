@@ -418,9 +418,10 @@ public class Match {
                 }
             }
         }
-        // anyone sitting out drops in as a spectator
+        // anyone sitting out drops in as a spectator (AFK people stay in the waiting area)
         for (Player p : party.online()) {
-            if (Party.sittingOut(p.getUniqueId()) && plugin.matchFor(p.getWorld()) == null) addSpectator(p);
+            if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
+                    && plugin.matchFor(p.getWorld()) == null) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (world != null) world.removePluginChunkTickets(plugin);
@@ -3197,6 +3198,12 @@ public class Match {
     }
 
     // ------------------------------------------------------------------ joining / leaving
+
+    /** Takes a living player out of the game (AFK or sat out by an admin). They stay on as a spectator. */
+    public void benchPlayer(Player p, String why) {
+        if (ended || loading || !alive.contains(p.getUniqueId())) return;
+        eliminate(p, colored(p.getUniqueId()) + " §7" + why, true);
+    }
 
     public void addSpectator(Player p) {
         UUID id = p.getUniqueId();

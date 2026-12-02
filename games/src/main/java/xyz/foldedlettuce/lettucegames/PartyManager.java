@@ -373,19 +373,61 @@ public class PartyManager implements CommandExecutor, TabCompleter {
 
     /** Sit out of games (you join as a spectator when everyone readies up) until you toggle it off. Sticks across games. */
     public void toggleSitOut(Player p) {
+        UUID id = p.getUniqueId();
+        if (Party.FORCED.contains(id)) {
+            Msg.send(p, Msg.SYS, "§cAn admin sat you out. Only an admin can put you back in.");
+            return;
+        }
+        Party.AFK.remove(id);
+        boolean nowOut = !Party.sittingOut(id);
+        setSitOut(p, nowOut, nowOut
+                ? "§e" + p.getName() + " is sitting out. §7They'll spectate until they stop sitting out."
+                : "§a" + p.getName() + " stopped sitting out, ready up to play!");
+    }
+
+    /** Auto AFK: sit them out until they move again. */
+    public void markAfk(Player p) {
+        UUID id = p.getUniqueId();
+        if (Party.sittingOut(id)) return;
+        Party.AFK.add(id);
+        setSitOut(p, true, "§e" + p.getName() + " is AFK and sitting out.");
+    }
+
+    /** They moved again: undo an automatic sit out (never a manual or admin one). */
+    public void returnFromAfk(Player p) {
+        if (!Party.AFK.remove(p.getUniqueId())) return;
+        setSitOut(p, false, "§a" + p.getName() + " is back, ready up to play!");
+    }
+
+    /** Admin toggle. @return true if the player is now forced to sit out */
+    public boolean toggleForcedSitOut(Player p) {
+        UUID id = p.getUniqueId();
+        Party.AFK.remove(id);
+        boolean force = !Party.FORCED.remove(id);
+        if (force) Party.FORCED.add(id);
+        setSitOut(p, force, force
+                ? "§e" + p.getName() + " was sat out by an admin."
+                : "§a" + p.getName() + " was put back in by an admin, ready up to play!");
+        // someone who was already sitting out, or not in a party, may not see the broadcast
+        Msg.send(p, Msg.SYS, force ? "§eAn admin sat you out. §7You'll spectate until an admin puts you back in."
+                : "§aAn admin put you back in.");
+        return force;
+    }
+
+    private void setSitOut(Player p, boolean nowOut, String announcement) {
         Party party = get(p);
         if (party == null) party = create(p);
         UUID id = p.getUniqueId();
-        boolean nowOut = Party.SIT_OUT.add(id);
-        if (!nowOut) Party.SIT_OUT.remove(id);
+        if (nowOut) Party.SIT_OUT.add(id);
+        else Party.SIT_OUT.remove(id);
         p.playSound(p.getLocation(), "minecraft:ui.button.click", 0.6f, nowOut ? 0.8f : 1.6f);
 
         if (nowOut) {
             party.ready.remove(id);
-            party.broadcast("§e" + p.getName() + " is sitting out. §7They'll spectate until they stop sitting out.");
+            party.broadcast(announcement);
             if (party.inGame()) Msg.send(p, Msg.PARTY, "§7A game is running, use §e/spec §7to watch it.");
         } else {
-            party.broadcast("§a" + p.getName() + " stopped sitting out, ready up to play!");
+            party.broadcast(announcement);
         }
         for (Player m : party.online()) plugin.lobbyItems(m);
         plugin.menus().refreshParty(party);

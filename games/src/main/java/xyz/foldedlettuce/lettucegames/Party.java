@@ -80,6 +80,11 @@ public class Party {
      */
     public static final Set<UUID> SIT_OUT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** Put in SIT_OUT automatically for being AFK, undone as soon as they move again. */
+    public static final Set<UUID> AFK = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Put in SIT_OUT by an admin, only an admin can undo it. */
+    public static final Set<UUID> FORCED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public static boolean sittingOut(UUID id) {
         return SIT_OUT.contains(id);
     }
