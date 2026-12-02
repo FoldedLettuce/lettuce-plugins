@@ -79,6 +79,33 @@ public class GameListener implements Listener {
                 && p.getLocation().getY() < plugin.getConfig().getDouble("lobby-damage-below-y", 80);
     }
 
+    /** last spot each player stood on in the waiting area above the damage height, i.e. the edge they dropped from */
+    private final Map<UUID, org.bukkit.Location> dropEntrance = new HashMap<>();
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @SuppressWarnings("deprecation") // client-reported on-ground is plenty for this
+    public void onEntranceTrack(org.bukkit.event.player.PlayerMoveEvent e) {
+        Player p = e.getPlayer();
+        if (!p.isOnGround() || p.isFlying()) return;
+        org.bukkit.Location to = e.getTo();
+        if (!to.getWorld().equals(plugin.lobby().getWorld())) return;
+        if (to.getY() >= plugin.getConfig().getDouble("lobby-damage-below-y", 80)) dropEntrance.put(p.getUniqueId(), to.clone());
+    }
+
+    private void retryOrLobby(Player p) {
+        p.setVelocity(new org.bukkit.util.Vector());
+        org.bukkit.Location back = dropEntrance.get(p.getUniqueId());
+        if (back == null || !back.getWorld().equals(p.getWorld())) {
+            plugin.sendToLobby(p);
+            return;
+        }
+        p.setHealth(20.0);
+        p.setFireTicks(0);
+        p.setRemainingAir(p.getMaximumAir());
+        p.teleport(back);
+        p.setFallDistance(0f);
+    }
+
     private boolean canBuild(Player p) {
         return p.getGameMode() == GameMode.CREATIVE && (p.hasPermission("lettucegames.build") || AdminMenu.isAdmin(p));
     }
@@ -106,6 +133,7 @@ public class GameListener implements Listener {
             if (m != null) m.removePlayer(p, true);
         }
         pendingSpectate.remove(p.getUniqueId());
+        dropEntrance.remove(p.getUniqueId());
     }
 
     // ------------------------------------------------------------------ hotbar items
@@ -610,14 +638,13 @@ public class GameListener implements Listener {
         if (m == null) {
             if (e.getCause().name().equals("VOID")) {
                 e.setCancelled(true);
-                plugin.sendToLobby(p);
+                retryOrLobby(p);
             } else if (!lobbyDamageApplies(p)) {
                 e.setCancelled(true);
             } else if (e.getFinalDamage() >= p.getHealth()) {
-                // no death screen in the waiting area, just back to spawn fully healed
+                // no death screen in the waiting area, just back up for another try
                 e.setCancelled(true);
-                p.setVelocity(new org.bukkit.util.Vector());
-                plugin.sendToLobby(p);
+                retryOrLobby(p);
             }
             return;
         }

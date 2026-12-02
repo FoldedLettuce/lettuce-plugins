@@ -34,8 +34,8 @@ world-prefix: "lg_"
 # Keep the waiting area at noon with no rain
 lobby-always-day: true
 
-# Players in the waiting area take damage (falls, lava etc, not PvP) only below this height. Dying sends them
-# back to the waiting area spawn. Set it to -2048 to turn waiting area damage off.
+# Players in the waiting area take damage (falls, lava etc, not PvP) only below this height. Dying puts them back
+# where they last stood above this height (spawn if they haven't). Set it to -2048 to turn waiting area damage off.
 lobby-damage-below-y: 80
 
 party:
