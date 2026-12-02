@@ -73,6 +73,12 @@ public class GameListener implements Listener {
         return plugin.matchFor(w) == null && !w.getName().startsWith(plugin.worldPrefix());
     }
 
+    /** Waiting area damage (dropper maps): only below the configured height, everything above stays safe. */
+    private boolean lobbyDamageApplies(Player p) {
+        return p.getWorld().equals(plugin.lobby().getWorld())
+                && p.getLocation().getY() < plugin.getConfig().getDouble("lobby-damage-below-y", 80);
+    }
+
     private boolean canBuild(Player p) {
         return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("lettucegames.build");
     }
@@ -600,8 +606,17 @@ public class GameListener implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         Match m = plugin.matchFor(p.getWorld());
         if (m == null) {
-            e.setCancelled(true);
-            if (e.getCause().name().equals("VOID")) plugin.sendToLobby(p);
+            if (e.getCause().name().equals("VOID")) {
+                e.setCancelled(true);
+                plugin.sendToLobby(p);
+            } else if (!lobbyDamageApplies(p)) {
+                e.setCancelled(true);
+            } else if (e.getFinalDamage() >= p.getHealth()) {
+                // no death screen in the waiting area, just back to spawn fully healed
+                e.setCancelled(true);
+                p.setVelocity(new org.bukkit.util.Vector());
+                plugin.sendToLobby(p);
+            }
             return;
         }
         if (m.ended || !m.alive.contains(p.getUniqueId())) {
