@@ -251,7 +251,7 @@ public class Menus implements Listener {
             if (!o.in(md)) continue;
             boolean on = m.party.settings.opLoot.contains(o);
             set(m, i++, glow(item(o.icon, (on ? "§a" : "§f") + md.words(o.display) + " Drop OP Loot §8[" + (on ? "§aON" : "§cOFF") + "§8]",
-                    "§7" + md.words(o.desc), "", leader ? "§eClick to toggle" : "§7Only the leader can change this"), on), "op:" + o.name());
+                    "§7" + md.words(o.desc), "", leader ? "§eClick to toggle" : "§7You can't change this right now"), on), "op:" + o.name());
         }
         set(m, 45, item(Material.ARROW, "§7« Back"), "back");
         set(m, 49, item(Material.BOOK, "§e§lWhat's OP Loot?", "§7A random roll from the OP loot table:",
@@ -368,7 +368,7 @@ public class Menus implements Listener {
         set(m, 47, item(party.open ? Material.OAK_DOOR : Material.IRON_DOOR,
                 party.open ? "§a§lPublic Party" : "§e§lInvite Only",
                 party.open ? "§7Anyone can join from their party menu" : "§7Only invited players can join",
-                "", leader ? "§eClick to toggle" : "§7Only the leader can change this"), "open");
+                "", leader ? "§eClick to toggle" : "§7You can't change this right now"), "open");
         if (party.inGame()) {
             set(m, 49, item(Material.ENDER_EYE, "§b§lSpectate", "§7Your party's game is running.", "", "§eClick to watch"), "spectate");
         } else {
@@ -395,7 +395,7 @@ public class Menus implements Listener {
         modeLore.add("");
         for (Mode md : Mode.values()) modeLore.add((md == party.mode ? "§a➜ §f" : "§8  §7") + md.display);
         modeLore.add("");
-        modeLore.add(leader ? "§eClick to switch game mode" : "§7Only the leader can change this");
+        modeLore.add(leader ? "§eClick to switch game mode" : "§7You can't change this right now");
         set(m, 0, glow(item(party.mode.icon, "§b§lMode: §f" + party.mode.display, modeLore), true), "mode");
         String setLore = switch (party.mode) {
             case RIC -> "§7Drops, timers, crafting, border.";
@@ -439,7 +439,7 @@ public class Menus implements Listener {
             mapLore.add((on ? "§a➜ §f" : "§8  §7") + ms.labels[o] + (o == ms.def(party.mode) ? " §8(default)" : ""));
         }
         mapLore.add("");
-        mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7Only the leader can change this");
+        mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7You can't change this right now");
         set(m, 45, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
         set(m, 47, item(Material.BOOKSHELF, "§a§lPresets", "§7Save & load your settings.", "", "§eClick to open"), "presets");
         if (party.inGame()) {
@@ -983,6 +983,10 @@ public class Menus implements Listener {
     }
 
     private void notLeader(Player p, Party party) {
+        if (party != null && party.everyone) {
+            Msg.send(p, Msg.SYS, "§cAn admin turned off game settings changes for you.");
+            return;
+        }
         Msg.send(p, Msg.PARTY, "§cOnly the party leader (§e" + (party == null ? "?" : party.leaderName()) + "§c) can change that.");
     }
 

@@ -1,5 +1,5 @@
 name: LettuceGames
-version: 2.24.0
+version: 2.25.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
 description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo and Death Shuffle
@@ -42,6 +42,9 @@ commands:
   leaderboard:
     description: Open the leaderboards
     aliases: [lb, top, leaderboards]
+  gadmin:
+    description: Open the owner admin menu
+    permission: lettucegames.superadmin
   lettucegames:
     description: LettuceGames admin
     aliases: [lg]
@@ -50,6 +53,9 @@ permissions:
   lettucegames.admin:
     description: Admin commands
     default: op
+  lettucegames.superadmin:
+    description: Admin menu and settings locking. Not given to ops, grant it by hand
+    default: false
   lettucegames.build:
     description: Build in the waiting area while in creative
     default: op

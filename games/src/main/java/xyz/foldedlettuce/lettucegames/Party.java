@@ -51,8 +51,12 @@ public class Party {
     public boolean forced = false;
 
     public boolean isLeader(UUID id) {
-        return everyone || leader.equals(id);
+        if (AdminMenu.isAdmin(Bukkit.getPlayer(id))) return true;
+        return everyone ? !SETTINGS_LOCKED.contains(id) : leader.equals(id);
     }
+
+    /** Players an admin has stopped from changing game settings. Cleared when they rejoin or on restart. */
+    public static final Set<UUID> SETTINGS_LOCKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public String leaderName() {
         Player p = Bukkit.getPlayer(leader);

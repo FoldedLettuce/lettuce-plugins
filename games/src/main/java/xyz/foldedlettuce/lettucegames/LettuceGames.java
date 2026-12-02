@@ -25,6 +25,7 @@ public class LettuceGames extends JavaPlugin {
     private ItemPool pool;
     private PartyManager parties;
     private Menus menus;
+    private AdminMenu adminMenu;
     private Presets presets;
     private final List<Match> matches = new ArrayList<>();
     private MapPool maps;
@@ -55,6 +56,10 @@ public class LettuceGames extends JavaPlugin {
         stats = new Stats(this);
 
         Bukkit.getPluginManager().registerEvents(menus, this);
+        adminMenu = new AdminMenu(this);
+        Bukkit.getPluginManager().registerEvents(adminMenu, this);
+        PluginCommand gadmin = getCommand("gadmin");
+        if (gadmin != null) gadmin.setExecutor(adminMenu);
         Bukkit.getPluginManager().registerEvents(new GameListener(this), this);
         Bukkit.getPluginManager().registerEvents(new DeathSwapListener(this), this);
         Bukkit.getPluginManager().registerEvents(new HuntListener(this), this);
@@ -116,6 +121,8 @@ public class LettuceGames extends JavaPlugin {
     public ItemPool pool() { return pool; }
     public PartyManager parties() { return parties; }
     public Menus menus() { return menus; }
+    public AdminMenu adminMenu() { return adminMenu; }
+    public List<Match> matches() { return matches; }
     public Presets presets() { return presets; }
     public MapPool maps() { return maps; }
     public Stats stats() { return stats; }
@@ -274,6 +281,7 @@ public class LettuceGames extends JavaPlugin {
             case ENDER_EYE -> "spectate";
             case RED_BED, WHITE_BED -> "sitout";
             case GOLD_INGOT -> "leaderboard";
+            case COMMAND_BLOCK -> "admin";
             default -> null;
         };
     }
@@ -284,7 +292,7 @@ public class LettuceGames extends JavaPlugin {
         // only touch slots that need it so the hotbar doesn't flicker
         int lbSlot = parties.enabled() ? 1 : 0;
         for (int i = 0; i < inv.getSize(); i++) {
-            if (i == 0 || i == 4 || i == 5 || i == 8 || i == lbSlot) continue;
+            if (i == 0 || i == 4 || i == 5 || i == 7 || i == 8 || i == lbSlot) continue;
             ItemStack it = inv.getItem(i);
             if (it != null && it.getType() != Material.AIR) inv.setItem(i, null);
         }
@@ -312,6 +320,8 @@ public class LettuceGames extends JavaPlugin {
         inv.setItem(5, Menus.item(out ? Material.RED_BED : Material.WHITE_BED,
                 out ? "§e§lSitting Out §7(Right-click to rejoin)" : "§f§lSit Out §7(Right-click)",
                 "§7Spectate games instead of playing.", "§7Stays on until you turn it off."));
+        inv.setItem(7, AdminMenu.isAdmin(p) ? Menus.item(Material.COMMAND_BLOCK, "§c§lAdmin §7(Right-click)",
+                "§7Game and player controls.", "§e/gadmin §7works anywhere") : null);
         inv.setItem(lbSlot, Menus.item(Material.GOLD_INGOT, "§6§lLeaderboards §7(Right-click)",
                 "§7Top players by wins, kills and more.", "§e/stats §7for your own."));
         inv.setItem(8, Menus.item(Material.COMPARATOR, "§6§lGame Settings §7(Right-click)",

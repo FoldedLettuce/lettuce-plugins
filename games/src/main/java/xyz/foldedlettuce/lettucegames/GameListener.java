@@ -80,7 +80,7 @@ public class GameListener implements Listener {
     }
 
     private boolean canBuild(Player p) {
-        return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("lettucegames.build");
+        return p.getGameMode() == GameMode.CREATIVE && (p.hasPermission("lettucegames.build") || AdminMenu.isAdmin(p));
     }
 
     // ------------------------------------------------------------------ join / quit
@@ -88,6 +88,7 @@ public class GameListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
+        Party.SETTINGS_LOCKED.remove(p.getUniqueId());
         plugin.parties().onJoin(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.sendToLobby(p);
@@ -208,6 +209,7 @@ public class GameListener implements Listener {
                 else plugin.menus().openGame(p, Menus.Tab.SETTINGS);
             }
             case "ready" -> plugin.parties().toggleReady(p);
+            case "admin" -> plugin.adminMenu().open(p);
             case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
             case "spectate" -> plugin.spectate(p);
             case "sitout" -> plugin.parties().toggleSitOut(p);

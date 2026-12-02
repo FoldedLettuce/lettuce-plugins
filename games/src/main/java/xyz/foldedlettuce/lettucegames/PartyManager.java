@@ -485,6 +485,27 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         startCountdown(party);
     }
 
+    /** Admin menu: ready up everyone who isn't sitting out and start in 3. @return false if nobody can play */
+    public boolean adminStart(Party party) {
+        for (Player m : party.online()) if (!Party.sittingOut(m.getUniqueId())) party.ready.add(m.getUniqueId());
+        if (party.ready.isEmpty()) return false;
+        party.forced = party.ready.size() < plugin.minPlayers();
+        party.broadcast("§eAn admin started the game.");
+        if (party.countdown != null) party.countdownLeft = Math.min(party.countdownLeft, 3);
+        else startCountdown(party, 3);
+        for (Player m : party.online()) plugin.lobbyItems(m);
+        plugin.menus().refreshParty(party);
+        return true;
+    }
+
+    /** Admin menu: stop the countdown and unready everyone. */
+    public void adminCancel(Party party) {
+        cancelCountdown(party, "§cAn admin stopped the countdown.");
+        party.ready.clear();
+        for (Player m : party.online()) plugin.lobbyItems(m);
+        plugin.menus().refreshParty(party);
+    }
+
     private void startCountdown(Party party) {
         party.broadcast("§aGame starting...");
         startCountdown(party, plugin.getConfig().getInt("start-countdown-seconds", 5));
@@ -511,6 +532,11 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 party.forced = false;
                 plugin.startMatch(party);
                 return;
+            }
+            // everyone's ready (however that happened): no reason to sit through the long countdown
+            if (party.everyone && party.countdownLeft > 5 && party.allReady() && party.ready.size() >= plugin.minPlayers()) {
+                party.countdownLeft = 5;
+                party.broadcast("§aEveryone's ready, starting in 5!");
             }
             int left = party.countdownLeft;
             for (Player m : party.online()) {
