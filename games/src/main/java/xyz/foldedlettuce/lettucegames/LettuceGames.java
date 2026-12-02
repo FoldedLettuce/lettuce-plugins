@@ -40,6 +40,7 @@ public class LettuceGames extends JavaPlugin {
         // registered first so it sees every world unload, including ones during startup
         worldWatch = new WorldWatch(this);
         worldWatch.start();
+        Bukkit.getPluginManager().registerEvents(new WorldGuardCleanup(this), this);
         maps = new MapPool(this);
         cleanupOldWorlds(maps.savedNames());
         // after the server's up: load saved maps one at a time, then top up
