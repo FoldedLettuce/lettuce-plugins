@@ -52,10 +52,13 @@ public class DeathSwapListener implements Listener {
     }
 
     private void dropOp(Location l, Player notify) {
-        ItemStack it = plugin.pool().opLoot();
+        Match m = plugin.matchFor(l.getWorld());
+        if (m == null) return;
+        java.util.List<ItemStack> loot = plugin.pool().usableOpLoot(m.s);
+        ItemStack it = loot.get(0);
         plugin.allowItemSpawn = true;
         try {
-            l.getWorld().dropItemNaturally(l, it);
+            for (ItemStack drop : loot) l.getWorld().dropItemNaturally(l, drop);
         } finally {
             plugin.allowItemSpawn = false;
         }
@@ -266,7 +269,7 @@ public class DeathSwapListener implements Listener {
         for (OpSource o : m.opActive) {
             if (o.matchesEntity(type)) {
                 e.getDrops().clear();
-                e.getDrops().add(plugin.pool().opLoot());
+                e.getDrops().addAll(plugin.pool().usableOpLoot(m.s));
                 killer.playSound(killer.getLocation(), "minecraft:entity.player.levelup", 0.6f, 1.6f);
                 return;
             }
@@ -308,8 +311,11 @@ public class DeathSwapListener implements Listener {
         Match m = ds(p.getWorld());
         if (m == null || !m.opActive.contains(OpSource.FISHING)) return;
         if (!e.getState().name().equals("CAUGHT_FISH") || !(e.getCaught() instanceof Item caught)) return;
-        ItemStack it = plugin.pool().opLoot();
+        java.util.List<ItemStack> loot = plugin.pool().usableOpLoot(m.s);
+        ItemStack it = loot.get(0);
         caught.setItemStack(it);
+        for (int i = 1; i < loot.size(); i++) p.getInventory().addItem(loot.get(i))
+                .values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
         p.sendActionBar("§6✦ OP Loot: §e" + Msg.pretty(it.getType()));
     }
 }

@@ -1169,7 +1169,7 @@ public class Match {
         if (loc.getY() < loc.getWorld().getMinHeight()) loc = null;
         int ops = plugin.getConfig().getInt("hunt.op-loot-on-death", 3);
         if (loc != null && opActive.contains(runner ? OpSource.RUNNER_DEATHS : OpSource.HUNTER_DEATHS)) {
-            for (int i = 0; i < ops; i++) dropAt(loc, plugin.pool().opLoot(), null);
+            for (int i = 0; i < ops; i++) for (ItemStack loot : plugin.pool().usableOpLoot(s)) dropAt(loc, loot, null);
         }
         if (loc != null && !runner && s.on(Setting.UHC)) {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
@@ -1673,19 +1673,31 @@ public class Match {
         switch (roll) {
             case 0, 1, 2 -> {
                 int n = r.nextInt(1, 4);
-                for (int i = 0; i < n; i++) dropAt(c, plugin.pool().opLoot(), null);
+                for (int i = 0; i < n; i++) for (ItemStack it : plugin.pool().usableOpLoot(s)) dropAt(c, it, null);
                 what = "§6OP Loot x" + n;
             }
-            case 3 -> { dropAt(c, new ItemStack(Material.DIAMOND, r.nextInt(3, 9)), null); what = "§bDiamonds!"; }
-            case 4 -> { dropAt(c, new ItemStack(Material.IRON_INGOT, 16), null); what = "§fIron"; }
+            case 3 -> {
+                if (ItemPool.materialsUsable(this.s)) { dropAt(c, new ItemStack(Material.DIAMOND, r.nextInt(3, 9)), null); what = "§bDiamonds!"; }
+                else { dropAt(c, new ItemStack(Material.DIAMOND_SWORD), null); what = "§bA diamond sword!"; }
+            }
+            case 4 -> {
+                if (ItemPool.materialsUsable(this.s)) { dropAt(c, new ItemStack(Material.IRON_INGOT, 16), null); what = "§fIron"; }
+                else { dropAt(c, new ItemStack(Material.CROSSBOW), null); dropAt(c, new ItemStack(Material.ARROW, 32), null); what = "§fCrossbow kit"; }
+            }
             case 5 -> { dropAt(c, new ItemStack(Material.GOLDEN_APPLE, 3), null); what = "§6Golden apples"; }
             case 6 -> { dropAt(c, new ItemStack(Material.ENDER_PEARL, 8), null); what = "§5Ender pearls"; }
             case 7 -> {
                 for (Material m : new Material[]{Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS}) dropAt(c, new ItemStack(m), null);
                 what = "§fIron armor";
             }
-            case 8 -> { dropAt(c, new ItemStack(Material.BLAZE_ROD, 6), null); dropAt(c, new ItemStack(Material.ENDER_EYE, 3), null); what = "§eSpeedrun kit"; }
-            case 9 -> { p.giveExp(500); what = "§aXP"; }
+            case 8 -> {
+                if (mode.hasEnd()) { dropAt(c, new ItemStack(Material.BLAZE_ROD, 6), null); dropAt(c, new ItemStack(Material.ENDER_EYE, 3), null); what = "§eSpeedrun kit"; }
+                else { dropAt(c, new ItemStack(Material.TNT, 16), null); dropAt(c, new ItemStack(Material.FLINT_AND_STEEL), null); what = "§cDemolition kit"; }
+            }
+            case 9 -> {
+                if (ItemPool.materialsUsable(this.s)) { p.giveExp(500); what = "§aXP"; }
+                else { p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 600, 1)); what = "§aResistance"; }
+            }
             case 10 -> {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 1200, 1));
                 p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 1200, 0));
@@ -1717,7 +1729,10 @@ public class Match {
                 what = "§fWheee";
             }
             case 20 -> { w.spawnEntity(c, org.bukkit.entity.EntityType.WITCH); what = "§5A witch"; }
-            default -> { dropAt(c, new ItemStack(Material.CAKE), null); what = "§dCake :)"; }
+            default -> {
+                if (this.s.on(Setting.HUNGER) || this.s.on(Setting.EAT_EFFECT)) { dropAt(c, new ItemStack(Material.CAKE), null); what = "§dCake :)"; }
+                else { dropAt(c, new ItemStack(Material.GOLDEN_APPLE), null); what = "§6A golden apple"; }
+            }
         }
         p.sendTitle("", "§e§lLucky Block: " + what, 0, 40, 10);
         p.playSound(l, "minecraft:entity.player.levelup", 0.6f, roll <= 11 ? 1.6f : 0.6f);
@@ -2511,9 +2526,10 @@ public class Match {
         for (UUID id : new ArrayList<>(alive)) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
-            ItemPool.Roll roll = plugin.pool().roll(id, first, s, dropHistory);
+            ItemPool.Roll roll = plugin.pool().roll(id, first, s, dropHistory, p.getInventory());
             PlayerInventory inv = p.getInventory();
             for (ItemStack it : roll.stacks) {
+                if (equipIfBetter(inv, it)) continue;
                 Map<Integer, ItemStack> left = inv.addItem(it);
                 for (ItemStack over : left.values()) {
                     plugin.allowItemSpawn = true;
@@ -2547,6 +2563,23 @@ public class Match {
                 }
             }
         }
+    }
+
+    /** Puts a dropped armor piece straight on if the slot is empty or weaker. The old piece goes to the inventory. */
+    private boolean equipIfBetter(PlayerInventory inv, ItemStack it) {
+        org.bukkit.inventory.EquipmentSlot slot = it.getType().getEquipmentSlot();
+        String n = it.getType().name();
+        if (!(n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS"))) return false;
+        ItemStack worn = inv.getItem(slot);
+        if (!empty(worn)) {
+            // never pull off an elytra, and curse of binding stays put
+            if (worn.getType() == Material.ELYTRA || worn.containsEnchantment(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) return false;
+            if (worn.getType().getMaxDurability() >= it.getType().getMaxDurability()) return false;
+            if (inv.firstEmpty() < 0) return false;
+            inv.addItem(worn);
+        }
+        inv.setItem(slot, it);
+        return true;
     }
 
     private void sweep(World w) {

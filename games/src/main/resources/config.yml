@@ -81,6 +81,9 @@ zones:
   shrink-speed: 1.5
 
 item-pool:
+  # Bumped when the built-in pool gets reworked. An older live config gets groups and potions replaced
+  # (your ITEM:amount counts are kept, and the old file is saved next to it as a backup).
+  version: 2
   # Chance a drop (after the first) is a splash potion instead of an item
   potion-chance: 0.08
   # Never more than this many drops in a row without a weapon or armor (0 = off)
@@ -88,7 +91,7 @@ item-pool:
   # Which splash potions can show up (no night vision, water breathing, luck and other junk)
   potions: [HEALING, STRONG_HEALING, HARMING, STRONG_HARMING, REGENERATION, STRONG_REGENERATION,
             STRENGTH, STRONG_STRENGTH, SWIFTNESS, STRONG_SWIFTNESS, POISON, STRONG_POISON,
-            SLOWNESS, STRONG_SLOWNESS, WEAKNESS, INVISIBILITY, FIRE_RESISTANCE, TURTLE_MASTER, LEAPING, SLOW_FALLING]
+            SLOWNESS, STRONG_SLOWNESS, WEAKNESS, INVISIBILITY, FIRE_RESISTANCE]
   # Edible items only show up when the "Eating Gives a Random Effect" twist is on.
   # List anything here that should show up anyway (like GOLDEN_APPLE).
   edible-exceptions:
@@ -96,133 +99,73 @@ item-pool:
   - ENCHANTED_GOLDEN_APPLE
   # Every drop picks a group by weight, then an item from that group.
   # The first drop of a game only uses blocks and utility.
-  # "requires" groups only count when that setting is on: crafting, eat-effect, spawn-eggs
-  # "stack-size" caps how many of an item come per stack
-  # A drop is one random item: gear is a single piece, blocks come as Drop Size full stacks. Items written ITEM:amount
-  # (TNT:64) always come as one stack of exactly that many, for things you do not want 3 stacks of.
+  # Only put things here that do something with drops alone (no crafting, no mining the world).
+  # Things that need a partner bring it along: bow/crossbow + arrows, elytra + rockets, TNT + flint and steel,
+  # end crystals + obsidian, respawn anchor + glowstone, mace + wind charges.
+  # Arrows and rockets on their own are refills, only given to someone who can fire them.
+  # Armor, swords, axes and one-off gear you already have (or have better) are skipped.
+  # "requires" groups only count when that setting is on: eat-effect (or hunger), spawn-eggs, crafting-loot
+  # (crafting, weapon crafting and world loot all on). "stack-size" caps how many of an item come per stack.
+  # Gear is a single piece, blocks come as Drop Size full stacks. ITEM:amount is always one stack of exactly that many.
   groups:
     blocks:
-      weight: 20
+      weight: 16
       items:
       - COBBLESTONE
-      - STONE
-      - ANDESITE
-      - TUFF
-      - BLACKSTONE
-      - STONE_BRICKS
-      - DEEPSLATE
-      - COBBLED_DEEPSLATE
-      - DEEPSLATE_BRICKS
-      - MUD_BRICKS
-      - BRICKS
-      - TERRACOTTA
       - OAK_PLANKS
-      - SPRUCE_PLANKS
-      - OAK_LOG
-      - GLASS
-      - SAND
-      - GRAVEL
-      - SANDSTONE
-      - NETHERRACK
       - END_STONE
+      - WHITE_WOOL
       - OBSIDIAN:64
       - SCAFFOLDING
       - LADDER
-      - IRON_BARS
-      - OAK_TRAPDOOR
-      - OAK_DOOR
-      - COBBLESTONE_STAIRS
-      - WHITE_WOOL
-      - WHITE_CONCRETE_POWDER
-      - SLIME_BLOCK
-      - HONEY_BLOCK
-      - HAY_BLOCK
-      - SOUL_SAND
-      - MAGMA_BLOCK:64
-      - ICE
-      - PACKED_ICE
-      - BLUE_ICE
-      - SNOW_BLOCK
-      - ANVIL:16
-      - POINTED_DRIPSTONE:64
-      - DRIPSTONE_BLOCK
-      - CAMPFIRE:16
-      - PISTON:32
-      - STICKY_PISTON:32
-      - CHEST:16
+      - SLIME_BLOCK:32
     utility:
-      weight: 24
+      weight: 26
       items:
       - WATER_BUCKET
       - LAVA_BUCKET
-      - BUCKET
       - POWDER_SNOW_BUCKET
-      - MILK_BUCKET
       - ENDER_PEARL:16
       - WIND_CHARGE:64
-      - FLINT_AND_STEEL
       - FIRE_CHARGE:64
       - SNOWBALL:16
       - TNT:64
       - COBWEB:64
-      - FIREWORK_ROCKET:64
-      - ELYTRA
+      - FLINT_AND_STEEL
       - FISHING_ROD
-      - OAK_BOAT
-      - SHEARS
-      - RESPAWN_ANCHOR:16
-      - GLOWSTONE:64
+      - ELYTRA
+      - IRON_PICKAXE
+      - DIAMOND_PICKAXE
+      - MAGMA_BLOCK:64
+      - ANVIL:16
+      - RESPAWN_ANCHOR:8
+      # refill, only for players with an elytra
+      - FIREWORK_ROCKET:32
     weapons:
-      weight: 38
+      weight: 40
       items:
       - STONE_SWORD
       - IRON_SWORD
-      - GOLDEN_SWORD
       - DIAMOND_SWORD
-      - COPPER_SWORD
-      - WOODEN_SWORD
-      - WOODEN_AXE
       - STONE_AXE
       - IRON_AXE
-      - GOLDEN_AXE
       - DIAMOND_AXE
-      - COPPER_AXE
-      - STONE_PICKAXE
-      - IRON_PICKAXE
-      - DIAMOND_PICKAXE
-      - LEATHER_HELMET
-      - LEATHER_CHESTPLATE
-      - LEATHER_LEGGINGS
-      - LEATHER_BOOTS
-      - CHAINMAIL_HELMET
-      - CHAINMAIL_CHESTPLATE
-      - CHAINMAIL_LEGGINGS
-      - CHAINMAIL_BOOTS
-      - COPPER_HELMET
-      - COPPER_CHESTPLATE
-      - COPPER_LEGGINGS
-      - COPPER_BOOTS
       - IRON_HELMET
       - IRON_CHESTPLATE
       - IRON_LEGGINGS
       - IRON_BOOTS
-      - GOLDEN_HELMET
-      - GOLDEN_CHESTPLATE
-      - GOLDEN_LEGGINGS
-      - GOLDEN_BOOTS
       - DIAMOND_HELMET
       - DIAMOND_CHESTPLATE
       - DIAMOND_LEGGINGS
       - DIAMOND_BOOTS
-      - TURTLE_HELMET
       - BOW
       - CROSSBOW
       - TRIDENT
       - SHIELD
-      - ARROW:64
-      - SPECTRAL_ARROW:32
+      # refill, only for players already holding a bow or crossbow
+      - ARROW:32
     better:
-      weight: 10
+      weight: 12
       items:
       - NETHERITE_SWORD
       - NETHERITE_AXE
@@ -233,23 +176,20 @@ item-pool:
       - MACE
       - TOTEM_OF_UNDYING
       - END_CRYSTAL:8
-      - TNT_MINECART
       - GOLDEN_APPLE:8
       - ENCHANTED_GOLDEN_APPLE:4
     eggs:
       weight: 4
       requires: spawn-eggs
       stack-size: 16
-      items: [ZOMBIE_SPAWN_EGG, SKELETON_SPAWN_EGG, CREEPER_SPAWN_EGG, SPIDER_SPAWN_EGG, CAVE_SPIDER_SPAWN_EGG,
-              BLAZE_SPAWN_EGG, WITCH_SPAWN_EGG, IRON_GOLEM_SPAWN_EGG, PHANTOM_SPAWN_EGG, EVOKER_SPAWN_EGG,
-              VINDICATOR_SPAWN_EGG, PILLAGER_SPAWN_EGG, RAVAGER_SPAWN_EGG, HOGLIN_SPAWN_EGG, PIGLIN_BRUTE_SPAWN_EGG,
-              SLIME_SPAWN_EGG, MAGMA_CUBE_SPAWN_EGG, GHAST_SPAWN_EGG, BREEZE_SPAWN_EGG, BOGGED_SPAWN_EGG,
-              STRAY_SPAWN_EGG, HUSK_SPAWN_EGG, BEE_SPAWN_EGG, GOAT_SPAWN_EGG,
-              WITHER_SKELETON_SPAWN_EGG, GUARDIAN_SPAWN_EGG, DROWNED_SPAWN_EGG,
-              HORSE_SPAWN_EGG, WARDEN_SPAWN_EGG]
+      # nothing that burns in daylight, turns passive or won't go after players
+      items: [CREEPER_SPAWN_EGG, SPIDER_SPAWN_EGG, CAVE_SPIDER_SPAWN_EGG, BLAZE_SPAWN_EGG, WITCH_SPAWN_EGG,
+              EVOKER_SPAWN_EGG, VINDICATOR_SPAWN_EGG, PILLAGER_SPAWN_EGG, RAVAGER_SPAWN_EGG, HOGLIN_SPAWN_EGG,
+              SLIME_SPAWN_EGG, MAGMA_CUBE_SPAWN_EGG, GHAST_SPAWN_EGG, BREEZE_SPAWN_EGG, HUSK_SPAWN_EGG,
+              WITHER_SKELETON_SPAWN_EGG, WARDEN_SPAWN_EGG]
     materials:
       weight: 3
-      requires: crafting
+      requires: crafting-loot
       stack-size: 8
       items: [IRON_INGOT, DIAMOND, NETHERITE_INGOT, CRAFTING_TABLE]
     food:

@@ -5,11 +5,16 @@ import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -70,6 +75,7 @@ public class ItemPool {
     }
 
     public void build() {
+        upgradeConfig();
         everyItem = null;
         groups.clear(); eggs.clear(); all.clear(); potions.clear(); effects.clear(); enchants.clear(); edibleExceptions.clear();
 
@@ -136,6 +142,120 @@ public class ItemPool {
         buildOpLoot();
     }
 
+    private static final int POOL_VERSION = 2;
+
+    /** saveDefaultConfig never touches an existing file, so a reworked pool has to be pushed into the live one. */
+    private void upgradeConfig() {
+        var live = plugin.getConfig();
+        if (live.contains("item-pool.version", true) && live.getInt("item-pool.version") >= POOL_VERSION) return;
+        var bundled = live.getDefaults();
+        if (bundled == null || bundled.getConfigurationSection("item-pool.groups") == null) return;
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        try {
+            Files.copy(file.toPath(), new File(plugin.getDataFolder(), "config-before-pool-v" + POOL_VERSION + ".yml").toPath(),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Couldn't back up config.yml, keeping the old item pool: " + e.getMessage());
+            return;
+        }
+        // keep any amounts already set in the live file
+        Map<String, String> mine = new java.util.HashMap<>();
+        ConfigurationSection old = live.getConfigurationSection("item-pool.groups");
+        if (old != null) for (String key : old.getKeys(false))
+            for (String e : live.getStringList("item-pool.groups." + key + ".items"))
+                if (e.contains(":")) mine.put(e.substring(0, e.indexOf(':')).trim(), e.trim());
+        live.set("item-pool.groups", null);
+        ConfigurationSection fresh = bundled.getConfigurationSection("item-pool.groups");
+        for (String key : fresh.getKeys(false)) {
+            ConfigurationSection g = fresh.getConfigurationSection(key);
+            ConfigurationSection to = live.createSection("item-pool.groups." + key);
+            for (String k : g.getKeys(false)) to.set(k, g.get(k));
+            to.set("items", g.getStringList("items").stream()
+                    .map(e -> mine.getOrDefault(e.split(":")[0], e)).toList());
+        }
+        live.set("item-pool.potions", bundled.getStringList("item-pool.potions"));
+        live.set("item-pool.version", POOL_VERSION);
+        plugin.saveConfig();
+        plugin.getLogger().info("Item pool updated to v" + POOL_VERSION + " (old config backed up).");
+    }
+
+    /** What an item needs to be any use, handed out with it. */
+    private static final Map<Material, Map.Entry<Material, Integer>> PARTNERS = Map.of(
+            Material.BOW, Map.entry(Material.ARROW, 32),
+            Material.CROSSBOW, Map.entry(Material.ARROW, 32),
+            Material.ELYTRA, Map.entry(Material.FIREWORK_ROCKET, 32),
+            Material.TNT, Map.entry(Material.FLINT_AND_STEEL, 1),
+            Material.END_CRYSTAL, Map.entry(Material.OBSIDIAN, 8),
+            Material.RESPAWN_ANCHOR, Map.entry(Material.GLOWSTONE, 32),
+            Material.MACE, Map.entry(Material.WIND_CHARGE, 16));
+
+    public ItemStack partner(Material m, GameSettings s) {
+        var e = PARTNERS.get(m);
+        if (e == null || s.itemBlacklist.contains(e.getKey().name())) return null;
+        return new ItemStack(e.getKey(), e.getValue());
+    }
+
+    private static int tier(Material m) {
+        String n = m.name();
+        if (n.startsWith("NETHERITE_")) return 6;
+        if (n.startsWith("DIAMOND_")) return 5;
+        if (n.startsWith("IRON_")) return 4;
+        if (n.startsWith("COPPER_") || n.startsWith("CHAINMAIL_") || n.startsWith("TURTLE_")) return 3;
+        if (n.startsWith("STONE_")) return 2;
+        return 1;
+    }
+
+    private static final String[] TIERED = {"_SWORD", "_AXE", "_PICKAXE", "_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"};
+    private static final Set<Material> ONE_IS_ENOUGH = Set.of(Material.BOW, Material.CROSSBOW, Material.TRIDENT,
+            Material.SHIELD, Material.MACE, Material.ELYTRA, Material.FLINT_AND_STEEL, Material.FISHING_ROD);
+
+    /** False for gear that would do nothing for this player. With random enchants a same-tier piece still counts. */
+    private static boolean useful(PlayerInventory inv, Material m, boolean enchants) {
+        if (m == Material.ARROW || m == Material.SPECTRAL_ARROW) return wearing(inv, Material.BOW) || wearing(inv, Material.CROSSBOW);
+        if (m == Material.FIREWORK_ROCKET) return wearing(inv, Material.ELYTRA);
+        if (ONE_IS_ENOUGH.contains(m)) return enchants || !inv.contains(m) && !wearing(inv, m);
+        for (String suffix : TIERED) {
+            if (!m.name().endsWith(suffix)) continue;
+            for (ItemStack it : inv.getContents()) {
+                if (it == null || !it.getType().name().endsWith(suffix)) continue;
+                int have = tier(it.getType());
+                if (have > tier(m) || have == tier(m) && !enchants) return false;
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private static boolean wearing(PlayerInventory inv, Material m) {
+        for (ItemStack it : inv.getContents()) if (it != null && it.getType() == m) return true;
+        return false;
+    }
+
+    /** Crafting materials only mean something if you can gather the rest and turn them into gear. */
+    public static boolean materialsUsable(GameSettings s) {
+        return s.on(Setting.CRAFTING) && s.on(Setting.WEAPON_CRAFTING) && s.on(Setting.WORLD_LOOT);
+    }
+
+    private static final Set<Material> NEEDS_CRAFTING = Set.of(Material.DIAMOND, Material.IRON_INGOT, Material.NETHERITE_INGOT,
+            Material.EXPERIENCE_BOTTLE, Material.ENCHANTING_TABLE, Material.BOOKSHELF, Material.LAPIS_LAZULI);
+    /** never rolled alone, they come with the thing that uses them */
+    private static final Set<Material> PARTNER_ONLY = Set.of(Material.ARROW, Material.FIREWORK_ROCKET, Material.GLOWSTONE);
+
+    /** An OP loot roll that's worth something in this game, plus whatever it needs to work. */
+    public List<ItemStack> usableOpLoot(GameSettings s) {
+        ItemStack it = opLoot();
+        for (int i = 0; i < 40; i++) {
+            Material m = it.getType();
+            if (!s.itemBlacklist.contains(m.name()) && !PARTNER_ONLY.contains(m) && (materialsUsable(s) || !NEEDS_CRAFTING.contains(m))) break;
+            it = opLoot();
+        }
+        List<ItemStack> out = new ArrayList<>();
+        out.add(it);
+        ItemStack extra = partner(it.getType(), s);
+        if (extra != null) out.add(extra);
+        return out;
+    }
+
     public static boolean isToolOrGear(Material m) {
         String n = m.name();
         if (TOOL_EXTRA.contains(n)) return true;
@@ -147,7 +267,8 @@ public class ItemPool {
         if (g.weight <= 0) return false;
         return switch (g.requires.toLowerCase(Locale.ROOT)) {
             case "crafting" -> s.on(Setting.CRAFTING);
-            case "eat-effect", "eating" -> s.on(Setting.EAT_EFFECT);
+            case "crafting-loot" -> materialsUsable(s);
+            case "eat-effect", "eating" -> s.on(Setting.EAT_EFFECT) || s.on(Setting.HUNGER);
             case "spawn-eggs", "eggs" -> s.on(Setting.SPAWN_EGGS);
             default -> true;
         };
@@ -156,7 +277,7 @@ public class ItemPool {
     /** No food unless the eating twist is on (or it's listed in edible-exceptions). */
     private boolean allowed(Material m, GameSettings s) {
         if (s.itemBlacklist.contains(m.name())) return false;
-        if (m.isEdible() && !s.on(Setting.EAT_EFFECT) && !edibleExceptions.contains(m.name())) return false;
+        if (m.isEdible() && !s.on(Setting.EAT_EFFECT) && !s.on(Setting.HUNGER) && !edibleExceptions.contains(m.name())) return false;
         return true;
     }
 
@@ -172,7 +293,7 @@ public class ItemPool {
         public String name;
     }
 
-    public Roll roll(UUID player, boolean firstDrop, GameSettings s, Map<UUID, Set<String>> history) {
+    public Roll roll(UUID player, boolean firstDrop, GameSettings s, Map<UUID, Set<String>> history, PlayerInventory inv) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         Set<String> hist = history.computeIfAbsent(player, k -> new HashSet<>());
         int count = s.get(Setting.DROP_SIZE);
@@ -203,6 +324,7 @@ public class ItemPool {
             if (firstDrop && !(g.name.equals("blocks") || g.name.equals("utility"))) continue;
             if (!groupActive(g, s)) continue;
             List<Material> c = candidates(g, s);
+            c.removeIf(x -> !useful(inv, x, s.get(Setting.RANDOM_ENCHANTS) > 0));
             if (c.isEmpty()) continue;
             active.add(g);
             lists.add(c);
@@ -265,6 +387,12 @@ public class ItemPool {
             out.stacks.add(it);
         }
         out.name = Msg.pretty(m);
+        ItemStack extra = partner(m, s);
+        // no second lighter if they've still got one
+        if (extra != null && !(extra.getType() == Material.FLINT_AND_STEEL && inv.contains(Material.FLINT_AND_STEEL))) {
+            out.stacks.add(extra);
+            out.name += " + " + Msg.pretty(extra.getType()) + (extra.getAmount() > 1 ? " x" + extra.getAmount() : "");
+        }
         return out;
     }
 
