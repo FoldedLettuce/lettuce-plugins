@@ -203,7 +203,8 @@ public class MapPool {
                 return;
             }
             w.setSpawnLocation(center);
-            int r = Math.max(2, plugin.getConfig().getInt("ready-map-preload-blocks", 96) / 16);
+            // the whole default (1k) map, so games on it never wait on terrain generation
+            int r = ChunkWork.areaRadius(plugin, 500);
             // gentle: a game is usually running while this happens
             int perTick = Math.max(1, plugin.getConfig().getInt("ready-map-chunks-per-tick", 1));
             int period = plugin.activeMatches() > 0 ? 2 : 1;

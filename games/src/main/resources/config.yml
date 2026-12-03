@@ -11,10 +11,20 @@ ready-countdown-seconds: 60
 # How many maps to keep generated and waiting. Each is used once then deleted.
 # A new one starts generating in the background the moment a game takes one.
 ready-maps: 2
-# How much of each ready map gets pre-generated, and how fast. Lower = lighter on the server.
+# How fast ready maps get pre-generated. Lower = lighter on the server.
 # Chunks are requested this many per tick (every other tick while a game is running).
-ready-map-preload-blocks: 96
 ready-map-chunks-per-tick: 1
+
+# How far players can see in game worlds, in chunks (2-32). 0 = use the server's setting.
+view-distance: 16
+
+# Terrain generated ahead of time: the border plus a margin past it. Borders bigger than
+# max-border-blocks (±) only get this much up front, the rest generates as people explore.
+pregen:
+  max-border-blocks: 500
+  margin-blocks: 64
+  # background speed while a game is running
+  chunks-per-tick: 2
 
 # Most games that can run at once. Each game is its own world, so this is mostly about RAM/CPU.
 max-games: 4

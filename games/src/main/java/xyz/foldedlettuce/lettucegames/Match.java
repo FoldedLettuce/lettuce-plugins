@@ -232,7 +232,9 @@ public class Match {
     /** Spawn is picked: set up the border and pre-load the area, then teleport everyone in. */
     private void afterLand(Location spot, boolean instant) {
         center = spot;
-        world.setAutoSave(false);
+        // a fresh world keeps saving so the terrain generated around it isn't thrown away
+        if (instant) world.setAutoSave(false);
+        ChunkWork.viewDistance(plugin, world);
         borderSize = mode == Mode.DEATHSHUFFLE ? 59_999_968 : radius * 2.0;
         setupBorder(world, borderSize);
         world.setSpawnLocation(center);
@@ -252,8 +254,7 @@ public class Match {
         if (instant) {
             // ready maps keep their spawn loaded the whole time they wait, so go straight in
             // and load the rest of the area in the background
-            ChunkWork.load(plugin, world, ChunkWork.square(center, r), 4, () -> {
-            });
+            pregenRest();
             spreadThenBegin();
             return;
         }
@@ -266,9 +267,19 @@ public class Match {
             for (Player p : party.online()) p.sendActionBar("§eLoading the map... §f" + job.percent() + "%");
             if (job.finished || System.currentTimeMillis() - started > timeout) {
                 loadTask.cancel();
+                pregenRest();
                 spreadThenBegin();
             }
         }, 2L, 5L);
+    }
+
+    /** Generates the rest of the playing area in the background, closest first, while the game runs. */
+    private void pregenRest() {
+        // death shuffle has no border, and arenas are generated when they're saved
+        if (mode == Mode.SURVIVALGAMES) return;
+        int perTick = Math.max(1, plugin.getConfig().getInt("pregen.chunks-per-tick", 2));
+        ChunkWork.load(plugin, world, ChunkWork.square(center, ChunkWork.areaRadius(plugin, radius)), perTick, () -> {
+        });
     }
 
     // ------------------------------------------------------------------ survival games
@@ -3726,6 +3737,7 @@ public class Match {
             nether = Bukkit.createWorld(wc);
             if (nether != null) {
                 nether.setAutoSave(false);
+                ChunkWork.viewDistance(plugin, nether);
                 setupBorder(nether, mode == Mode.DEATHSHUFFLE ? 59_999_968 : Math.max(16, world.getWorldBorder().getSize() / 8));
             }
         }

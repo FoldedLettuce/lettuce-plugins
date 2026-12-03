@@ -315,16 +315,55 @@ public class SurvivalGames implements Listener {
                 }
             }
             case "save" -> {
-                w.save();
-                data.set(key(map, "folder"), w.getWorldFolder().getAbsolutePath());
-                data.set("editing", null);
-                for (Player other : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(other);
-                boolean unloaded = Bukkit.unloadWorld(w, true);
-                if (!unloaded) data.set("editing", w.getName());
-                p.sendMessage(unloaded ? "§aSaved " + map + "." : "§cCouldn't unload the map, try save again.");
+                if (saving) {
+                    p.sendMessage("§eAlready saving, hang on.");
+                    return;
+                }
+                if (!data.contains(key(map, "middle"))) {
+                    p.sendMessage("§cSet the middle first (/lg sg middle).");
+                    return;
+                }
+                pregenThenSave(p, map, w);
+                return;
             }
             default -> p.sendMessage(HELP);
         }
+        persist();
+        refreshMenu();
+    }
+
+    private boolean saving = false;
+
+    /** Loads the whole playing area once (converting old chunks and filling in scenery), then saves the map. */
+    private void pregenThenSave(Player p, String map, World w) {
+        saving = true;
+        int r = (radius(map) + Math.max(0, plugin.getConfig().getInt("pregen.margin-blocks", 64)) + 15) / 16;
+        p.sendMessage("§ePreparing the whole map before saving, this can take a few minutes. Don't restart.");
+        ChunkWork.Job job = ChunkWork.load(plugin, w, ChunkWork.square(middle(map, w), Math.min(r, 80)), 4, () -> {
+            saving = false;
+            finishSave(p, map, w);
+        });
+        new org.bukkit.scheduler.BukkitRunnable() {
+            @Override
+            public void run() {
+                if (job.finished || Bukkit.getWorld(w.getName()) != w) {
+                    saving = false;
+                    cancel();
+                    return;
+                }
+                p.sendActionBar("§ePreparing " + map + "... §f" + job.percent() + "%");
+            }
+        }.runTaskTimer(plugin, 20L, 20L);
+    }
+
+    private void finishSave(Player p, String map, World w) {
+        w.save();
+        data.set(key(map, "folder"), w.getWorldFolder().getAbsolutePath());
+        data.set("editing", null);
+        for (Player other : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(other);
+        boolean unloaded = Bukkit.unloadWorld(w, true);
+        if (!unloaded) data.set("editing", w.getName());
+        p.sendMessage(unloaded ? "§aSaved " + map + "." : "§cCouldn't unload the map, try save again.");
         persist();
         refreshMenu();
     }

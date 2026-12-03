@@ -71,6 +71,19 @@ public final class ChunkWork {
         return job;
     }
 
+    /** Chunk radius worth generating for a border of ±borderBlocks: the border plus some scenery past it, capped. */
+    public static int areaRadius(LettuceGames plugin, int borderBlocks) {
+        int max = Math.max(128, plugin.getConfig().getInt("pregen.max-border-blocks", 500));
+        int margin = Math.max(0, plugin.getConfig().getInt("pregen.margin-blocks", 64));
+        return (Math.min(borderBlocks, max) + margin + 15) / 16;
+    }
+
+    /** Sets how far players can see in a game world. 0 in the config leaves the server's own setting. */
+    public static void viewDistance(LettuceGames plugin, World w) {
+        int v = plugin.getConfig().getInt("view-distance", 16);
+        if (v > 0) w.setViewDistance(Math.max(2, Math.min(32, v)));
+    }
+
     /** Square of chunks around a block position, closest first. */
     public static List<int[]> square(Location center, int radiusChunks) {
         int cx = center.getBlockX() >> 4, cz = center.getBlockZ() >> 4;
