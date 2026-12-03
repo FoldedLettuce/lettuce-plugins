@@ -442,7 +442,8 @@ public class Menus implements Listener {
         }
         mapLore.add("");
         mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7You can't change this right now");
-        set(m, 45, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
+        // survival games maps carry their own size, and death shuffle has no border
+        if (ms.in(party.mode)) set(m, 45, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
         set(m, 47, item(Material.BOOKSHELF, "§a§lPresets", "§7Save & load your settings.", "", "§eClick to open"), "presets");
         if (party.inGame()) {
             set(m, 49, item(Material.ENDER_EYE, "§b§lSpectate", "§7A game is running.", "", "§eClick to watch"), "spectate");
