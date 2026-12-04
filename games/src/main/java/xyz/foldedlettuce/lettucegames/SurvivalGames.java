@@ -60,7 +60,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-/** The Survival Games arena: setup commands, per-game copies, chest loot and map protection. */
+/** Saved maps for every arena mode: setup commands, per-game copies, protection and Survival Games loot. */
 public class SurvivalGames implements Listener {
     /** seconds everyone is held on their spot at the start */
     public static final int COUNTDOWN = 10;
@@ -184,7 +184,7 @@ public class SurvivalGames implements Listener {
         return Mode.SURVIVALGAMES;
     }
 
-    /** Which mode's maps a command works on: /lg sg, /lg cr or /lg oitc. */
+    /** Which mode's maps a command works on, from the word after /lg. */
     private static Mode commandType(String root) {
         return switch (root.toLowerCase(Locale.ROOT)) {
             case "cr" -> Mode.COPSANDROBBERS;
@@ -197,6 +197,11 @@ public class SurvivalGames implements Listener {
         return type == Mode.COPSANDROBBERS ? "cr" : type == Mode.ONEINTHECHAMBER ? "oitc" : "sg";
     }
 
+    /** The command for a mode's maps. Never type it into a message, the build rejects that. */
+    private static String cmd(Mode type) {
+        return "/lg " + commandFor(type);
+    }
+
     private List<String> namesOf(Mode type) {
         List<String> out = new ArrayList<>(names());
         out.removeIf(n -> typeOf(n) != type);
@@ -207,7 +212,7 @@ public class SurvivalGames implements Listener {
     private boolean wrongType(CommandSender s, String map, Mode type) {
         Mode actual = typeOf(map);
         if (actual == type) return false;
-        s.sendMessage("§c" + map + " is a " + actual.display + " map. Use §f/lg " + commandFor(actual) + "§c.");
+        s.sendMessage("§c" + map + " is a " + actual.display + " map. Use §f" + cmd(actual) + "§c.");
         return true;
     }
 
@@ -227,18 +232,19 @@ public class SurvivalGames implements Listener {
 
     /** What's still missing before this map can be played, or null if it's ready. */
     public String problem(String map) {
-        if (map == null) return "no map is ready (/lg sg list).";
-        if (editing() != null && worldOf(map).equals(editing().getName())) return map + " is open for editing (/lg sg save).";
+        if (map == null) return "no map is ready.";
+        String lg = cmd(typeOf(map));
+        if (editing() != null && worldOf(map).equals(editing().getName())) return map + " is open for editing (" + lg + " save).";
         String folder = data.getString(key(map, "folder"), "");
-        if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (/lg sg save).";
+        if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (" + lg + " save).";
         if (typeOf(map) == Mode.COPSANDROBBERS) {
-            if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 cell (/lg cr spawn).";
-            if (data.getStringList(key(map, "cops")).isEmpty()) return map + " needs a cop spot (/lg cr cop).";
-            if (data.getStringList(key(map, "escape")).isEmpty()) return map + " needs an escape point (/lg cr escape).";
+            if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 cell (" + lg + " spawn).";
+            if (data.getStringList(key(map, "cops")).isEmpty()) return map + " needs a cop spot (" + lg + " cop).";
+            if (data.getStringList(key(map, "escape")).isEmpty()) return map + " needs an escape point (" + lg + " escape).";
         } else if (data.getStringList(key(map, "spawns")).size() < 2) {
-            return map + " needs at least 2 spawn spots (/lg sg spawn).";
+            return map + " needs at least 2 spawn spots (" + lg + " spawn).";
         }
-        if (!data.contains(key(map, "middle"))) return map + " has no middle (/lg sg middle).";
+        if (!data.contains(key(map, "middle"))) return map + " has no middle (" + lg + " middle).";
         return null;
     }
 
@@ -270,7 +276,7 @@ public class SurvivalGames implements Listener {
     private void rename(Player p, String map, String[] args) {
         String name = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).replace("§", "").trim();
         if (name.isEmpty()) {
-            p.sendMessage("§c/lg sg name <display name> §7(or §fclear§7). " + map + " shows as: §f" + title(map));
+            p.sendMessage("§c" + cmd(typeOf(map)) + " name <display name> §7(or §fclear§7). " + map + " shows as: §f" + title(map));
             return;
         }
         if (name.equalsIgnoreCase("clear")) {
@@ -350,7 +356,7 @@ public class SurvivalGames implements Listener {
                     else Files.copy(p, target, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
-                plugin.getLogger().warning("Couldn't copy the Survival Games arena: " + e);
+                plugin.getLogger().warning("Couldn't copy the " + typeOf(map).display + " map: " + e);
                 ok = false;
             }
             boolean result = ok;
@@ -378,7 +384,7 @@ public class SurvivalGames implements Listener {
         Block b = lever(map, w);
         if (b == null) return;
         if (!(b.getBlockData() instanceof Switch sw)) {
-            plugin.getLogger().warning("Survival Games: no lever where /lg sg lever was set.");
+            plugin.getLogger().warning(typeOf(map).display + ": no lever where " + cmd(typeOf(map)) + " lever was set.");
             return;
         }
         sw.setPowered(!sw.isPowered());
@@ -421,34 +427,45 @@ public class SurvivalGames implements Listener {
         }
     }
 
-    private static final List<String> HELP = List.of(
-            "§a§lSurvival Games maps",
-            "§f/lg sg list §7- every map and whether it's ready",
-            "§f/lg sg edit <map> §7- open a map (a new folder name adds a map)",
-            "§f/lg sg remove <map> §7- take a map off the list",
-            "§f/lg sg join §7- join the map that's open",
-            "§f/lg sg area <name> §7- add or switch to a smaller map inside the open world",
-            "§f/lg sg invite <player> §7- bring someone in to help edit",
-            "§f/lg sg uninvite <player> §7- remove a helper",
-            "§7While standing in the open map:",
-            "§f/lg sg name <display name> §7- what players see (clear to reset)",
-            "§f/lg sg middle §7- set the middle where you stand",
-            "§f/lg sg spawn §7- add a spawn spot where you stand",
-            "§f/lg sg undo §7- remove the last spawn spot",
-            "§f/lg sg clear §7- remove all spawn spots",
-            "§f/lg sg lever §7- set the lift lever you're looking at",
-            "§7Each map belongs to one mode: §f/lg sg§7, §f/lg cr§7 and §f/lg oitc§7 take the same setup commands.",
-            "§9Cops and Robbers §7(§fspawn§7 marks a cell):",
-            "§f/lg cr cop [undo|clear] §7- add a cop spawn where you stand",
-            "§f/lg cr escape [undo|clear] §7- add an escape point where you stand",
-            "§f/lg sg size <blocks> §7- border width",
-            "§f/lg sg save §7- save and close the map");
-
-    private static void help(CommandSender s) {
-        HELP.forEach(s::sendMessage);
+    /** Help for one mode's maps, with only the commands that mode uses. */
+    private static void help(CommandSender s, Mode type) {
+        String c = "§f" + cmd(type) + " ";
+        List<String> out = new ArrayList<>(List.of(
+                "§a§l" + type.display + " maps",
+                c + "list §7- every map and whether it's ready",
+                c + "edit <map> §7- open a map (a new folder name adds a map)",
+                c + "remove <map> §7- take a map off the list",
+                c + "join §7- join the map that's open",
+                c + "area <name> §7- add or switch to a smaller map inside the open world",
+                c + "invite <player> §7- bring someone in to help edit",
+                c + "uninvite <player> §7- remove a helper",
+                "§7While standing in the open map:",
+                c + "name <display name> §7- what players see (clear to reset)",
+                c + "middle §7- set the middle where you stand",
+                c + "spawn §7- add a " + (type == Mode.COPSANDROBBERS ? "cell" : "spawn spot") + " where you stand",
+                c + "undo §7- remove the last one",
+                c + "clear §7- remove all of them"));
+        if (type == Mode.COPSANDROBBERS) {
+            out.add(c + "cop [undo|clear] §7- add a cop spawn where you stand");
+            out.add(c + "escape [undo|clear] §7- add an escape point where you stand");
+        }
+        if (type == Mode.SURVIVALGAMES) out.add(c + "lever §7- set the lift lever you're looking at");
+        out.add(c + "size <blocks> §7- border width");
+        out.add(c + "save §7- save and close the map");
+        out.forEach(s::sendMessage);
     }
 
-    /** Tab completion for /lg sg ..., args as typed after /lg. */
+    /** What to set up on a fresh map of this mode. */
+    private static String steps(Mode type) {
+        String first = "§f" + cmd(type) + " middle§a, §fspawn§a";
+        return switch (type) {
+            case COPSANDROBBERS -> first + " (cells), §fcop§a, §fescape§a and §fsize";
+            case ONEINTHECHAMBER -> first + " and §fsize";
+            default -> first + ", §fsize§a (and §flever§a if it has a lift)";
+        };
+    }
+
+    /** Tab completion for the map commands, args as typed after /lg. */
     public List<String> complete(String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
@@ -498,7 +515,7 @@ public class SurvivalGames implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         Mode type = commandType(args[0]);
         if (sub.equals("info") || sub.equals("list")) {
-            if (namesOf(type).isEmpty()) s.sendMessage("§eNo " + type.display + " maps yet. /lg " + commandFor(type) + " edit <folder>");
+            if (namesOf(type).isEmpty()) s.sendMessage("§eNo " + type.display + " maps yet. " + cmd(type) + " edit <folder>");
             for (String n : namesOf(type)) {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
@@ -511,7 +528,7 @@ public class SurvivalGames implements Listener {
         if (sub.equals("remove")) {
             String n = args.length > 2 ? args[2] : "";
             if (!names().contains(n) || (editing() != null && n.equals(target()))) {
-                s.sendMessage("§c/lg sg remove <map> §7(see /lg sg list, you can't remove the one being set up)");
+                s.sendMessage("§c" + cmd(type) + " remove <map> §7(see " + cmd(type) + " list, you can't remove the one being set up)");
                 return;
             }
             if (wrongType(s, n, type)) return;
@@ -522,22 +539,22 @@ public class SurvivalGames implements Listener {
             return;
         }
         if (sub.isEmpty() || sub.equals("help")) {
-            help(s);
+            help(s, type);
             return;
         }
         if (sub.equals("invite") || sub.equals("uninvite")) {
             Player t = args.length > 2 ? Bukkit.getPlayerExact(args[2]) : null;
             if (t == null) {
-                s.sendMessage("§c/lg sg " + sub + " <player> §7(they need to be on this server)");
+                s.sendMessage("§c" + cmd(type) + " " + sub + " <player> §7(they need to be on this server)");
             } else if (sub.equals("invite")) {
-                invite(s, t);
+                invite(s, t, type);
             } else {
                 uninvite(s, t);
             }
             return;
         }
         if (!(s instanceof Player p)) {
-            s.sendMessage("Run this in game (or use /lg sg list).");
+            s.sendMessage("Run this in game (or use " + cmd(type) + " list).");
             return;
         }
         if (sub.equals("edit")) {
@@ -545,13 +562,13 @@ public class SurvivalGames implements Listener {
             return;
         }
         if (sub.equals("join")) {
-            join(p);
+            join(p, type);
             return;
         }
         World w = editing();
         if (w == null || !p.getWorld().equals(w)) {
-            p.sendMessage("§e/lg sg edit <map> §7- open a map (a new folder name adds a map)");
-            help(p);
+            p.sendMessage("§e" + cmd(type) + " edit <map> §7- open a map (a new folder name adds a map)");
+            help(p, type);
             return;
         }
         if (sub.equals("area")) {
@@ -560,8 +577,9 @@ public class SurvivalGames implements Listener {
         }
         String map = target();
         if (!sub.equals("save") && wrongType(p, map, type)) return;
-        if ((sub.equals("cop") || sub.equals("escape")) && type != Mode.COPSANDROBBERS) {
-            help(p);
+        if (((sub.equals("cop") || sub.equals("escape")) && type != Mode.COPSANDROBBERS)
+                || (sub.equals("lever") && type != Mode.SURVIVALGAMES)) {
+            help(p, type);
             return;
         }
         List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
@@ -611,7 +629,7 @@ public class SurvivalGames implements Listener {
                     data.set(key(map, "size"), Math.max(30, Integer.parseInt(args[2])));
                     p.sendMessage("§aBorder size for " + map + " is " + radius(map) * 2 + " blocks across.");
                 } catch (RuntimeException e) {
-                    p.sendMessage("§c/lg sg size <blocks across>");
+                    p.sendMessage("§c" + cmd(type) + " size <blocks across>");
                 }
             }
             case "save" -> {
@@ -620,13 +638,13 @@ public class SurvivalGames implements Listener {
                     return;
                 }
                 if (areasIn(w.getName()).stream().noneMatch(n -> data.contains(key(n, "middle")))) {
-                    p.sendMessage("§cSet a middle first (/lg sg middle).");
+                    p.sendMessage("§cSet a middle first (" + cmd(type) + " middle).");
                     return;
                 }
                 pregenThenSave(p, w);
                 return;
             }
-            default -> help(p);
+            default -> help(p, type);
         }
         persist();
         refreshMenu();
@@ -682,13 +700,13 @@ public class SurvivalGames implements Listener {
     private void edit(Player p, String name, Mode type) {
         if (name == null && namesOf(type).size() == 1) name = namesOf(type).get(0);
         if (name == null) {
-            p.sendMessage("§c/lg " + commandFor(type) + " edit <map> §7Maps: " + String.join(", ", namesOf(type)));
+            p.sendMessage("§c" + cmd(type) + " edit <map> §7Maps: " + String.join(", ", namesOf(type)));
             return;
         }
         if (names().contains(name) && wrongType(p, name, type)) return;
         String world = worldOf(name);
         if (editing() != null && !editing().getName().equals(world)) {
-            p.sendMessage("§cSave " + editing().getName() + " first (stand in it, /lg sg save).");
+            p.sendMessage("§cSave " + editing().getName() + " first (stand in it, " + cmd(type) + " save).");
             return;
         }
         if (!validName(name)) {
@@ -723,7 +741,7 @@ public class SurvivalGames implements Listener {
         boolean alreadyHere = p.getWorld().equals(w);
         enter(p, w);
         if (alreadyHere && data.contains(key(name, "middle"))) p.teleport(middle(name, w));
-        p.sendMessage("§aEditing " + name + (world.equals(name) ? "" : " in " + world) + ". Set §f/lg sg middle§a, §fspawn§a, §fsize§a (and §flever§a if it has a lift), then §fsave§a.");
+        p.sendMessage("§aEditing " + name + (world.equals(name) ? "" : " in " + world) + ". Set " + steps(type) + "§a, then §fsave§a.");
     }
 
     private boolean validName(String name) {
@@ -733,7 +751,7 @@ public class SurvivalGames implements Listener {
     /** Adds a new play area inside the open world, or switches setup to one that's already there. */
     private void area(Player p, World w, String name, Mode type) {
         if (name == null) {
-            p.sendMessage("§c/lg sg area <name> §7Setting up: " + target() + ". In this world: " + String.join(", ", areasIn(w.getName())));
+            p.sendMessage("§c" + cmd(type) + " area <name> §7Setting up: " + target() + ". In this world: " + String.join(", ", areasIn(w.getName())));
             return;
         }
         boolean exists = names().contains(name);
@@ -760,7 +778,7 @@ public class SurvivalGames implements Listener {
         refreshMenu();
         if (exists && data.contains(key(name, "middle"))) p.teleport(middle(name, w));
         for (Player other : w.getPlayers()) {
-            other.sendMessage("§aNow setting up " + name + (exists ? "." : " (new). Set its §fmiddle§a, §fspawn§as and §fsize§a."));
+            other.sendMessage("§aNow setting up " + name + (exists ? "." : " (new). Set " + steps(type) + "§a."));
         }
     }
 
@@ -779,10 +797,10 @@ public class SurvivalGames implements Listener {
         syncEditPerms(p); // covers already standing in the map
     }
 
-    private void join(Player p) {
+    private void join(Player p, Mode type) {
         World w = editing();
         if (w == null) {
-            p.sendMessage("§cNo map is open. §7/lg sg edit <map>");
+            p.sendMessage("§cNo map is open. §7" + cmd(type) + " edit <map>");
             return;
         }
         if (plugin.matchFor(p.getWorld()) != null) {
@@ -798,10 +816,10 @@ public class SurvivalGames implements Listener {
         p.sendMessage("§aEditing " + w.getName() + ". §f/leave §ato head back.");
     }
 
-    private void invite(CommandSender s, Player t) {
+    private void invite(CommandSender s, Player t, Mode type) {
         World w = editing();
         if (w == null) {
-            s.sendMessage("§cOpen a map first. §7/lg sg edit <map>");
+            s.sendMessage("§cOpen a map first. §7" + cmd(type) + " edit <map>");
             return;
         }
         if (isEditor(t)) {

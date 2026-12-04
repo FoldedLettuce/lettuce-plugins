@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber
 
-**Current version:** 2.44.0
+**Current version:** 2.44.1
 
 ## Building
 
