@@ -1,0 +1,627 @@
+package xyz.foldedlettuce.lettucegames.football;
+
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.PermissionAttachment;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
+import xyz.foldedlettuce.lettucegames.LettuceGames;
+import xyz.foldedlettuce.lettucegames.Party;
+import xyz.foldedlettuce.lettucegames.Setting;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/** Everything American Football, in its own package with a few hooks into the rest of the plugin. */
+public class FootballManager implements Listener, TabExecutor {
+    private static final String CMD = "/lg football ";
+
+    private final LettuceGames plugin;
+    private final FootballMaps maps;
+    final NamespacedKey actionKey;
+    private final List<FootballGame> games = new ArrayList<>();
+    private final Map<UUID, PermissionAttachment> editPerms = new HashMap<>();
+    private final Map<UUID, Team> picks = new HashMap<>();
+    private final Map<UUID, Long> clicked = new HashMap<>();
+
+    public FootballManager(LettuceGames plugin) {
+        this.plugin = plugin;
+        this.maps = new FootballMaps(plugin);
+        this.actionKey = new NamespacedKey(plugin, "fb_action");
+        refreshMenu();
+        // catches going on or off /duty while standing in the map
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::syncPerms), 40L, 40L);
+    }
+
+    private void refreshMenu() {
+        List<String> labels = new ArrayList<>(List.of("Random"));
+        labels.addAll(maps.names());
+        Setting.FB_MAP.options(labels.toArray(new String[0]));
+    }
+
+    private FootballGame gameIn(World w) {
+        for (FootballGame g : games) if (w != null && w.equals(g.world)) return g;
+        return null;
+    }
+
+    private FootballGame gameOf(Player p) {
+        for (FootballGame g : games) if (g.players.containsKey(p.getUniqueId())) return g;
+        return null;
+    }
+
+    public boolean isGameWorld(World w) {
+        return gameIn(w) != null;
+    }
+
+    public boolean busy(Player p) {
+        return gameOf(p) != null;
+    }
+
+    public boolean playing(Player p) {
+        FootballGame g = gameOf(p);
+        return g != null && !g.ended();
+    }
+
+    public int activeGames() {
+        return games.size();
+    }
+
+    private World editing() {
+        String n = maps.data.getString("editing", "");
+        return n.isEmpty() ? null : Bukkit.getWorld(n);
+    }
+
+    public boolean inEditMap(Player p) {
+        World w = editing();
+        return w != null && p.getWorld().equals(w);
+    }
+
+    public boolean isEditor(Player p) {
+        return inEditMap(p) && p.hasPermission("lettucegames.admin");
+    }
+
+    // ------------------------------------------------------------------ games
+
+    public void start(Party party) {
+        List<Player> joining = new ArrayList<>();
+        for (Player p : party.online()) {
+            if (Party.sittingOut(p.getUniqueId()) || (party.everyone && !party.ready.contains(p.getUniqueId()))) continue;
+            if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
+                    || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) continue;
+            joining.add(p);
+        }
+        party.ready.clear();
+        party.online().forEach(plugin::lobbyItems);
+        int min = Math.max(2, plugin.getConfig().getInt("football.min-players", 4));
+        // admins can start short handed to test, but each team still needs someone
+        boolean admin = joining.stream().anyMatch(p -> p.hasPermission("lettucegames.admin"));
+        if (joining.size() < (admin ? 2 : min)) {
+            party.broadcast("§cFootball needs at least " + min + " players.");
+            return;
+        }
+        String map = maps.pick(party.settings.label(Setting.FB_MAP));
+        if (map == null) {
+            party.broadcast("§cNo football field is ready (" + CMD + "list).");
+            return;
+        }
+        FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60);
+        split(game, joining);
+        for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
+        games.add(game);
+        Path from = new File(maps.folder(map)).toPath().toAbsolutePath();
+        String name = plugin.worldPrefix() + "fb_" + Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
+        Path to = from.resolveSibling(name);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean ok = copy(from, to);
+            Bukkit.getScheduler().runTask(plugin, () -> launch(game, name, to, ok));
+        });
+    }
+
+    /** Honors /football team picks while keeping the sides within one player of each other. */
+    private void split(FootballGame game, List<Player> joining) {
+        List<Player> order = new ArrayList<>(joining);
+        Collections.shuffle(order);
+        order.sort((a, b) -> Boolean.compare(!picks.containsKey(a.getUniqueId()), !picks.containsKey(b.getUniqueId())));
+        int cap = (order.size() + 1) / 2;
+        Map<Team, Integer> size = new HashMap<>();
+        for (Player p : order) {
+            int w = size.getOrDefault(Team.WHIZZERS, 0), c = size.getOrDefault(Team.CLAUDES, 0);
+            Team t = picks.get(p.getUniqueId());
+            if (t == null) t = w <= c ? Team.WHIZZERS : Team.CLAUDES;
+            if (size.getOrDefault(t, 0) >= cap) t = t.other();
+            size.merge(t, 1, Integer::sum);
+            game.players.put(p.getUniqueId(), t);
+        }
+    }
+
+    private boolean copy(Path from, Path to) {
+        try (Stream<Path> walk = Files.walk(from)) {
+            for (Path p : (Iterable<Path>) walk::iterator) {
+                String r = from.relativize(p).toString().replace('\\', '/');
+                // identity files must not be copied or the server thinks it's the same world twice
+                if (r.equals("uid.dat") || r.equals("session.lock") || r.equals("data/paper/metadata.dat")) continue;
+                Path target = to.resolve(from.relativize(p));
+                if (Files.isDirectory(p)) Files.createDirectories(target);
+                else Files.copy(p, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().warning("Couldn't copy the football field: " + e);
+            return false;
+        }
+    }
+
+    private void launch(FootballGame game, String name, Path folder, boolean copied) {
+        List<Player> waiting = new ArrayList<>();
+        for (Player p : game.online()) if (plugin.matchFor(p.getWorld()) == null) waiting.add(p);
+        game.players.keySet().removeIf(id -> waiting.stream().noneMatch(p -> p.getUniqueId().equals(id)));
+        boolean bothTeams = game.players.containsValue(Team.WHIZZERS) && game.players.containsValue(Team.CLAUDES);
+        World w = copied && bothTeams ? Bukkit.createWorld(new WorldCreator(name)) : null;
+        if (w == null) {
+            games.remove(game);
+            plugin.deleteFolder(folder.toFile());
+            waiting.forEach(p -> {
+                p.sendMessage(FootballGame.TAG + "§cCouldn't start the game.");
+                plugin.lobbyItems(p);
+            });
+            return;
+        }
+        w.setAutoSave(false);
+        w.setTime(6000);
+        w.setStorm(false);
+        game.world = w;
+        try {
+            game.begin(maps.field(game.map), waiting);
+        } catch (RuntimeException e) {
+            plugin.getLogger().severe("Football failed to start, check football.yml: " + e);
+            e.printStackTrace();
+            game.stop();
+            close(game);
+        }
+    }
+
+    void close(FootballGame game) {
+        games.remove(game);
+        World w = game.world;
+        if (w == null) return;
+        for (Player p : new ArrayList<>(w.getPlayers())) {
+            game.release(p);
+            plugin.sendToLobby(p);
+        }
+        game.players.clear();
+        File folder = w.getWorldFolder();
+        if (Bukkit.unloadWorld(w, false)) {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.deleteFolder(folder));
+        } else {
+            plugin.getLogger().warning("Couldn't unload " + w.getName());
+        }
+    }
+
+    public void shutdown() {
+        for (FootballGame g : new ArrayList<>(games)) {
+            g.stop();
+            if (g.world == null) continue;
+            for (Player p : new ArrayList<>(g.world.getPlayers())) {
+                g.release(p);
+                p.getInventory().clear();
+                p.teleport(plugin.lobby());
+            }
+            File folder = g.world.getWorldFolder();
+            Bukkit.unloadWorld(g.world, false);
+            plugin.deleteFolder(folder);
+        }
+        games.clear();
+    }
+
+    /** /leave, AFK and admin sit-outs. True if they were in a game or the field editor. */
+    public boolean leave(Player p) {
+        FootballGame g = gameOf(p);
+        if (g == null && !inEditMap(p)) return false;
+        if (g != null) g.remove(p);
+        plugin.sendToLobby(p);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ events
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        syncPerms(p);
+        FootballGame g = gameOf(p);
+        if (g != null && g.world != null && e.getFrom().equals(g.world)) {
+            g.remove(p);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline() && p.getWorld().equals(plugin.lobby().getWorld())) plugin.sendToLobby(p);
+            });
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        FootballGame g = gameOf(p);
+        if (g != null) g.remove(p);
+        picks.remove(p.getUniqueId());
+        clicked.remove(p.getUniqueId());
+        PermissionAttachment a = editPerms.remove(p.getUniqueId());
+        if (a != null) p.removeAttachment(a);
+    }
+
+    private void click(Player p, ItemStack it) {
+        FootballGame g = gameIn(p.getWorld());
+        if (g == null || it == null || !it.hasItemMeta()) return;
+        String action = it.getItemMeta().getPersistentDataContainer().get(actionKey, PersistentDataType.STRING);
+        if (action == null) return;
+        long now = System.currentTimeMillis();
+        if (now - clicked.getOrDefault(p.getUniqueId(), 0L) < 250) return;
+        clicked.put(p.getUniqueId(), now);
+        g.use(p, action);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onInteract(PlayerInteractEvent e) {
+        if (!isGameWorld(e.getPlayer().getWorld()) || e.getAction() == Action.PHYSICAL) return;
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) click(e.getPlayer(), e.getItem());
+    }
+
+    @EventHandler
+    public void onInteractEntity(PlayerInteractEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!isGameWorld(p.getWorld())) return;
+        e.setCancelled(true);
+        if (e.getHand() == EquipmentSlot.HAND) click(p, p.getInventory().getItemInMainHand());
+    }
+
+    @EventHandler
+    public void onSneak(PlayerToggleSneakEvent e) {
+        FootballGame g = gameIn(e.getPlayer().getWorld());
+        if (g != null && e.isSneaking()) g.snap(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onMove(PlayerMoveEvent e) {
+        FootballGame g = gameIn(e.getPlayer().getWorld());
+        if (g == null || !g.frozen()) return;
+        Location from = e.getFrom(), to = e.getTo();
+        if (from.getX() != to.getX() || from.getZ() != to.getZ()) {
+            Location stay = from.clone();
+            stay.setYaw(to.getYaw());
+            stay.setPitch(to.getPitch());
+            e.setTo(stay);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDamage(EntityDamageEvent e) {
+        FootballGame g = gameIn(e.getEntity().getWorld());
+        if (g == null || !(e.getEntity() instanceof Player p)) return;
+        e.setCancelled(true);
+        if (e instanceof EntityDamageByEntityEvent be && be.getDamager() instanceof Player from) g.contact(from, p);
+        else if (e.getCause() == EntityDamageEvent.DamageCause.VOID) p.teleport(g.world.getSpawnLocation());
+    }
+
+    @EventHandler
+    public void onBallHit(ProjectileHitEvent e) {
+        FootballGame g = gameIn(e.getEntity().getWorld());
+        if (g == null || !(e.getEntity() instanceof Snowball s)) return;
+        e.setCancelled(true);
+        g.ballHit(s, e.getHitEntity() instanceof Player p ? p : null, s.getLocation());
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent e) {
+        FootballGame g = gameIn(e.getPlayer().getWorld());
+        if (g == null) return;
+        e.setCancelled(true);
+        Bukkit.getScheduler().runTask(plugin, () -> g.stepDown(e.getPlayer()));
+    }
+
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        if (isGameWorld(e.getPlayer().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventory(InventoryClickEvent e) {
+        if (isGameWorld(e.getWhoClicked().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onFood(FoodLevelChangeEvent e) {
+        if (isGameWorld(e.getEntity().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSpawn(CreatureSpawnEvent e) {
+        if (e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM && isGameWorld(e.getLocation().getWorld())) {
+            e.setCancelled(true);
+        }
+    }
+
+    // ------------------------------------------------------------------ /football
+
+    private static void playerHelp(CommandSender s) {
+        s.sendMessage("§a§lFootball");
+        s.sendMessage("§f/football team <whizzers|claudes|random> §7- pick your side for the next game");
+        s.sendMessage("§f/football score §7- score, clock and down");
+        s.sendMessage("§f/football help §7- this");
+        s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fsneak §7to snap, drop key to step down.");
+        s.sendMessage("§7Right-click the snowball to pass or kick. Hit the ball carrier to bring them down.");
+        s.sendMessage("§7Right-click the clock to call timeout while the game clock is running between plays.");
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command command, String label, String[] args) {
+        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "help";
+        if (!(s instanceof Player p)) {
+            s.sendMessage("Players only.");
+            return true;
+        }
+        if (sub.equals("score")) {
+            FootballGame g = gameOf(p);
+            p.sendMessage(FootballGame.TAG + (g == null || g.world == null ? "§cYou're not in a football game." : g.status()));
+        } else if (sub.equals("team")) {
+            String want = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+            if (want.equals("random")) {
+                picks.remove(p.getUniqueId());
+                p.sendMessage(FootballGame.TAG + "You'll be put on a random team.");
+                return true;
+            }
+            for (Team t : Team.values()) {
+                if (!t.key.equals(want)) continue;
+                picks.put(p.getUniqueId(), t);
+                p.sendMessage(FootballGame.TAG + "You picked the " + t.tag() + " for the next game.");
+                return true;
+            }
+            p.sendMessage("§c/football team <whizzers|claudes|random>");
+        } else {
+            playerHelp(p);
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length == 1) out.addAll(List.of("team", "score", "help"));
+        else if (args.length == 2 && args[0].equalsIgnoreCase("team")) out.addAll(List.of("whizzers", "claudes", "random"));
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.startsWith(typed));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ /lg football
+
+    private void syncPerms(Player p) {
+        boolean should = isEditor(p);
+        PermissionAttachment held = editPerms.get(p.getUniqueId());
+        if (should == (held != null)) return;
+        if (should) {
+            PermissionAttachment a = p.addAttachment(plugin);
+            a.setPermission("worldedit.*", true);
+            editPerms.put(p.getUniqueId(), a);
+            p.sendMessage("§7WorldEdit enabled while you're in this map.");
+        } else {
+            editPerms.remove(p.getUniqueId());
+            p.removeAttachment(held);
+        }
+        p.updateCommands();
+    }
+
+    private static void help(CommandSender s) {
+        String c = "§f" + CMD;
+        s.sendMessage("§a§lFootball field setup");
+        s.sendMessage(c + "edit <map> §7- open a field (folder name starting with fb_)");
+        s.sendMessage(c + "set field §7- WorldEdit selection: goal line to goal line, sideline to sideline");
+        s.sendMessage(c + "set endzone <1|2> §7- WorldEdit selection of that end zone");
+        s.sendMessage(c + "set goal <1|2> §7- WorldEdit selection of the opening between that end's uprights");
+        s.sendMessage(c + "set ten <1|2> §7- stand on the middle of that side's 10 yard line");
+        s.sendMessage(c + "set fifty §7- stand on the middle of the 50");
+        s.sendMessage(c + "check [map] §7- what's still missing");
+        s.sendMessage(c + "list §7- fields and whether they're ready");
+        s.sendMessage(c + "save §7- save and close the field");
+        s.sendMessage(c + "remove <map> §7- take a field off the list");
+        s.sendMessage(c + "end §7- end every football game");
+    }
+
+    /** Tab completion, args as typed after /lg. */
+    public List<String> complete(String[] args) {
+        List<String> out = new ArrayList<>();
+        String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (args.length == 2) {
+            out.addAll(List.of("edit", "set", "check", "list", "save", "remove", "end", "help"));
+        } else if (args.length == 3) {
+            if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "ten", "fifty"));
+            if (sub.equals("check") || sub.equals("remove") || sub.equals("edit")) out.addAll(maps.names());
+            if (sub.equals("edit")) {
+                File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
+                if (folders != null) {
+                    for (File f : folders) if (f.getName().startsWith("fb_") && !out.contains(f.getName())) out.add(f.getName());
+                }
+            }
+        } else if (args.length == 4 && sub.equals("set") && List.of("endzone", "goal", "ten").contains(args[2].toLowerCase(Locale.ROOT))) {
+            out.addAll(List.of("1", "2"));
+        }
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
+        return out;
+    }
+
+    private void describe(CommandSender s, String n) {
+        List<String> missing = maps.problems(n);
+        s.sendMessage("§f" + n + (missing.isEmpty() ? " §aready" : " §enot ready: " + String.join(", ", missing)));
+    }
+
+    public void command(CommandSender s, String[] args) {
+        String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help";
+        String arg = args.length > 2 ? args[2] : "";
+        switch (sub) {
+            case "list" -> {
+                if (maps.names().isEmpty()) s.sendMessage("§eNo fields yet. " + CMD + "edit <fb_folder>");
+                maps.names().forEach(n -> describe(s, n));
+                return;
+            }
+            case "check" -> {
+                String n = !arg.isEmpty() ? arg : maps.data.getString("editing", "");
+                if (maps.names().contains(n)) describe(s, n);
+                else s.sendMessage("§c" + CMD + "check <map>");
+                return;
+            }
+            case "remove" -> {
+                if (!maps.names().contains(arg) || arg.equals(maps.data.getString("editing", ""))) {
+                    s.sendMessage("§c" + CMD + "remove <map> §7(not the one that's open)");
+                    return;
+                }
+                maps.data.set("maps." + arg, null);
+                maps.save();
+                refreshMenu();
+                s.sendMessage("§eRemoved " + arg + " from the list. Its world folder is still on the server.");
+                return;
+            }
+            case "end" -> {
+                s.sendMessage("§aEnding " + games.size() + " game(s).");
+                for (FootballGame g : new ArrayList<>(games)) g.end("Ended by an admin.");
+                return;
+            }
+            case "edit", "set", "save" -> {
+            }
+            default -> {
+                help(s);
+                return;
+            }
+        }
+        if (!(s instanceof Player p)) {
+            s.sendMessage("Run this in game.");
+            return;
+        }
+        if (sub.equals("edit")) {
+            edit(p, arg);
+            return;
+        }
+        World w = editing();
+        if (w == null || !p.getWorld().equals(w)) {
+            p.sendMessage("§cStand in the open field first (" + CMD + "edit <map>).");
+            return;
+        }
+        String map = w.getName();
+        if (sub.equals("save")) {
+            w.save();
+            maps.data.set(FootballMaps.key(map, "folder"), w.getWorldFolder().getAbsolutePath());
+            maps.data.set("editing", null);
+            for (Player o : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(o);
+            if (!Bukkit.unloadWorld(w, true)) {
+                maps.data.set("editing", map);
+                p.sendMessage("§cCouldn't unload the map, try save again.");
+            } else {
+                p.sendMessage("§aSaved " + map + ".");
+                describe(p, map);
+            }
+            maps.save();
+            refreshMenu();
+            return;
+        }
+        String what = arg.toLowerCase(Locale.ROOT);
+        String number = args.length > 3 ? args[3] : "";
+        boolean numbered = number.equals("1") || number.equals("2");
+        String key = what.equals("field") || what.equals("fifty") ? what
+                : numbered && (what.equals("endzone") || what.equals("goal") || what.equals("ten")) ? what + number : null;
+        if (key == null) {
+            help(p);
+            return;
+        }
+        if (FootballMaps.POINTS.contains(key)) {
+            Location l = p.getLocation();
+            maps.data.set(FootballMaps.key(map, key), l.getX() + "," + l.getY() + "," + l.getZ());
+            if (key.equals("fifty")) w.setSpawnLocation(l);
+        } else {
+            BoundingBox b = Selection.of(p);
+            if (b == null) {
+                p.sendMessage("§cMake a WorldEdit selection first (//wand, left and right click two corners).");
+                return;
+            }
+            maps.data.set(FootballMaps.key(map, key), b.getMinX() + "," + b.getMinY() + "," + b.getMinZ() + ","
+                    + b.getMaxX() + "," + b.getMaxY() + "," + b.getMaxZ());
+        }
+        maps.save();
+        p.sendMessage("§aSet " + key + ".");
+        describe(p, map);
+    }
+
+    private void edit(Player p, String name) {
+        if (!name.startsWith("fb_") || !name.matches("[a-z0-9_\\-]+")) {
+            p.sendMessage("§c" + CMD + "edit <map> §7(a lowercase folder name starting with fb_)");
+            return;
+        }
+        if (busy(p) || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) {
+            p.sendMessage("§cLeave your game first.");
+            return;
+        }
+        if (editing() != null && !editing().getName().equals(name)) {
+            p.sendMessage("§cSave " + editing().getName() + " first.");
+            return;
+        }
+        if (Bukkit.getWorld(name) == null && !new File(Bukkit.getWorldContainer(), name).isDirectory()
+                && !new File(maps.folder(name)).isDirectory()) {
+            p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
+            return;
+        }
+        World w = Bukkit.createWorld(new WorldCreator(name));
+        if (w == null) {
+            p.sendMessage("§cCouldn't load it. Check the console.");
+            return;
+        }
+        w.setAutoSave(true);
+        maps.data.set("editing", name);
+        if (!maps.names().contains(name)) maps.data.set(FootballMaps.key(name, "folder"), "");
+        maps.save();
+        refreshMenu();
+        plugin.parties().unready(p);
+        plugin.resetPlayer(p, GameMode.CREATIVE);
+        p.teleport(w.getSpawnLocation());
+        syncPerms(p);
+        p.sendMessage("§aEditing " + name + ". §7See §f" + CMD + "help§7, then §f" + CMD + "save§7.");
+    }
+}

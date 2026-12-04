@@ -211,6 +211,14 @@ public enum Setting {
             new String[]{"Which map to play."},
             new String[]{"Random"}, new int[]{0}, 0),
 
+    // ---------- american football ----------
+    FB_MAP(Cat.SETTINGS, "Football Field", Material.FILLED_MAP,
+            new String[]{"Which field to play on."},
+            new String[]{"Random"}, new int[]{0}, 0),
+    FB_HALF(Cat.SETTINGS, "Half Length", Material.CLOCK,
+            new String[]{"Game clock for each of the two halves."},
+            new String[]{"2m", "3m", "5m", "8m", "10m", "12m", "15m"}, new int[]{2, 3, 5, 8, 10, 12, 15}, 2),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -535,6 +543,9 @@ public enum Setting {
     public boolean in(Mode m) {
         // zombies has its own rules in config.yml, only the map is picked in the menu
         if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
+        // football only has its field and half length
+        boolean football = this == FB_MAP || this == FB_HALF;
+        if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
     }

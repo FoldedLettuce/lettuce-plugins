@@ -414,6 +414,7 @@ public class Menus implements Listener {
             case COPSANDROBBERS -> "§7Prison, cops, timer, respawns.";
             case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
             case ZOMBIES -> "§7Map.";
+            case FOOTBALL -> "§7Field, half length.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
@@ -423,6 +424,7 @@ public class Menus implements Listener {
             case BINGO, DEATHSHUFFLE -> "§7Lucky blocks, structures, random effects.";
             case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
             case ZOMBIES -> "§7Nothing here yet.";
+            case FOOTBALL -> "§7Nothing here. Teams: /football team";
         };
         boolean hunt = party.mode.isHunt();
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",

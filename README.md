@@ -4,7 +4,7 @@ Everything custom on the Lettuce MC network.
 
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
-| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies and more) | Games server (Paper) | Gradle, Java 25 |
+| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies, American Football and more) | Games server (Paper) | Gradle, Java 25 |
 | `core/` | LettuceCore: /lobby, /hub, /help, /servers, /maps, network mutes | Paper backends | Gradle, Java 25 |
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
@@ -26,6 +26,7 @@ Everything custom on the Lettuce MC network.
 | `/lsleep status\|wake\|now\|keepawake\|reload\|help` | Sleep | Server sleep and wake admin |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
+| `/football`, `/fb` | Games | Pick a football team, check the score (`/football help`) |
 | `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |
 
 ## Command standard

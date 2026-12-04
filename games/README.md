@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
 
-**Current version:** 2.48.0
+**Current version:** 2.49.0
 
 ## Building
 
@@ -45,9 +45,9 @@ Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml
 
 ## Commands
 
-`/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
+`/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `memory`, `hologram`
+`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`
 
 ## Permissions
 
@@ -125,3 +125,22 @@ Map setup: put a world folder starting with `zm_` in the server's main directory
 7. `/lg zombies save`
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
+
+## American Football
+
+Whizzers against Claudes, at least 4 players, two halves (Half Length setting). Code is in the `football` package.
+
+Field setup (needs WorldEdit):
+
+1. `/lg football edit fb_<name>`
+2. Select goal line to goal line, sideline to sideline: `/lg football set field`
+3. Select each end zone: `/lg football set endzone 1` and `2`
+4. Select the opening between each end's uprights (make it tall): `/lg football set goal 1` and `2`. Goal 1 is behind end zone 1
+5. Stand on the middle of each 10 and the 50: `/lg football set ten 1`, `ten 2`, `fifty`
+6. `/lg football save`
+
+Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. 10 second play clock, right-click the
+gold helmet to be quarterback, sneak to snap. Punts give the other team the ball at their own 30. Field goals are
+thrown through the uprights. 10 seconds of sack protection while the quarterback is behind the line. Touchdown 7,
+field goal 3, safety 2. A pass that hits a defender is intercepted. Flags: false start, offside, delay of game (5),
+pass interference (spot), roughing the passer or kicker (15). 3 timeouts per half. Tied games go to one overtime.
