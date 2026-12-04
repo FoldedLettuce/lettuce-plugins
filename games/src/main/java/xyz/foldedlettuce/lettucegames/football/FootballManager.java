@@ -21,6 +21,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -52,7 +54,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Everything American Football, in its own package with a few hooks into the rest of the plugin. */
+/** Everything Football, in its own package with a few hooks into the rest of the plugin. */
 public class FootballManager implements Listener, TabExecutor {
     private static final String CMD = "/lg football ";
 
@@ -145,7 +147,8 @@ public class FootballManager implements Listener, TabExecutor {
             return;
         }
         FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60,
-                party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK));
+                party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK),
+                party.settings.get(Setting.FB_PI) == 1);
         split(game, joining);
         for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         games.add(game);
@@ -163,7 +166,7 @@ public class FootballManager implements Listener, TabExecutor {
         List<Player> order = new ArrayList<>(joining);
         Collections.shuffle(order);
         order.sort((a, b) -> Boolean.compare(!picks.containsKey(a.getUniqueId()), !picks.containsKey(b.getUniqueId())));
-        // an odd number: someone without a team pick, if there is one, plays defense for both sides
+        // an odd number: someone without a team pick, if there is one, plays offense for both sides
         Player extra = order.size() >= 3 && order.size() % 2 == 1 ? order.remove(order.size() - 1) : null;
         int cap = (order.size() + 1) / 2;
         Map<Team, Integer> size = new HashMap<>();
@@ -294,6 +297,7 @@ public class FootballManager implements Listener, TabExecutor {
         Player p = e.getPlayer();
         FootballGame g = gameOf(p);
         if (g != null) g.remove(p);
+        otherSwing.remove(p.getUniqueId());
         picks.remove(p.getUniqueId());
         clicked.remove(p.getUniqueId());
         PermissionAttachment a = editPerms.remove(p.getUniqueId());
@@ -316,7 +320,10 @@ public class FootballManager implements Listener, TabExecutor {
         if (!isGameWorld(e.getPlayer().getWorld()) || e.getAction() == Action.PHYSICAL) return;
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
-        if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) click(e.getPlayer(), e.getItem());
+        if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            otherSwing.put(e.getPlayer().getUniqueId(), System.currentTimeMillis());
+            click(e.getPlayer(), e.getItem());
+        }
     }
 
     @EventHandler
@@ -324,7 +331,10 @@ public class FootballManager implements Listener, TabExecutor {
         Player p = e.getPlayer();
         if (!isGameWorld(p.getWorld())) return;
         e.setCancelled(true);
-        if (e.getHand() == EquipmentSlot.HAND) click(p, p.getInventory().getItemInMainHand());
+        if (e.getHand() == EquipmentSlot.HAND) {
+            otherSwing.put(p.getUniqueId(), System.currentTimeMillis());
+            click(p, p.getInventory().getItemInMainHand());
+        }
     }
 
     @EventHandler
@@ -333,11 +343,38 @@ public class FootballManager implements Listener, TabExecutor {
         if (g != null && e.isSneaking()) g.sneak(e.getPlayer());
     }
 
+    /** Left clicks arrive as arm swings, which dropping and right-clicking also cause, so look a tick later. */
+    @EventHandler
+    public void onSwing(PlayerAnimationEvent e) {
+        Player p = e.getPlayer();
+        FootballGame g = gameIn(p.getWorld());
+        if (g == null || e.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+        if (g.phase == FootballGame.Phase.LIVE) {
+            // catching can't wait a tick
+            if (!recent(otherSwing, p)) g.swing(p);
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && gameOf(p) == g && !recent(otherSwing, p)) g.swing(p);
+        });
+    }
+
+    private final Map<UUID, Long> otherSwing = new HashMap<>();
+
+    private static boolean recent(Map<UUID, Long> when, Player p) {
+        return System.currentTimeMillis() - when.getOrDefault(p.getUniqueId(), 0L) < 200;
+    }
+
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
         FootballGame g = gameIn(e.getPlayer().getWorld());
-        if (g == null || !g.frozen()) return;
+        if (g == null) return;
         Location from = e.getFrom(), to = e.getTo();
+        if (!g.frozen()) {
+            Location held = g.hold(e.getPlayer(), from, to);
+            if (held != null) e.setTo(held);
+            return;
+        }
         if (from.getX() != to.getX() || from.getZ() != to.getZ()) {
             Location stay = from.clone();
             stay.setYaw(to.getYaw());
@@ -368,6 +405,7 @@ public class FootballManager implements Listener, TabExecutor {
         FootballGame g = gameIn(e.getPlayer().getWorld());
         if (g == null) return;
         e.setCancelled(true);
+        otherSwing.put(e.getPlayer().getUniqueId(), System.currentTimeMillis());
         Bukkit.getScheduler().runTask(plugin, () -> g.stepDown(e.getPlayer()));
     }
 
@@ -400,13 +438,15 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§f/football team <whizzers|claudes|random> §7- pick your side for the next game");
         s.sendMessage("§f/football score §7- score, clock and down");
         s.sendMessage("§f/football help §7- this");
-        s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fsneak §7to snap, drop key to step down.");
-        s.sendMessage("§7Right-click the snowball to pass or kick. Hit the ball carrier to bring them down.");
+        s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fleft-click the ball §7to snap, drop key to step down.");
+        s.sendMessage("§7Right-click the snowball to pass or kick. Left-click a flying ball to catch it.");
         s.sendMessage("§7The blue line is the line of scrimmage, yellow is the first down.");
-        s.sendMessage("§7Be behind the line at the snap. Sack protection ends early if the quarterback crosses it.");
+        s.sendMessage("§7Nobody can cross the line before the snap. Sack protection ends if the quarterback crosses it.");
+        s.sendMessage("§7Regular play: punch a teammate behind the line to hand off (once per play).");
+        s.sendMessage("§7Defense: hit the ball carrier to down them. Get a pass or kick to take it the other way.");
         s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");
         s.sendMessage("§7Touchdown 6, then kick the extra point for 1 (run it in for 2). Field goal 3, safety 2.");
-        s.sendMessage("§7With an odd number of players, one is all-time defense for both teams.");
+        s.sendMessage("§7With an odd number of players, one is all-time offense for both teams.");
         s.sendMessage("§7Right-click the clock to call timeout while the game clock is running between plays.");
     }
 

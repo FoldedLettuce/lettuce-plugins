@@ -2,7 +2,7 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football
 
 **Current version:** 2.51.2
 
@@ -129,9 +129,9 @@ Map setup: put a world folder starting with `zm_` in the server's main directory
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
 
-## American Football
+## Football
 
-Whizzers against Claudes, at least 3 players (an odd number makes one player all-time defense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost setting. A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
+Whizzers against Claudes, at least 3 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
 
 Field setup (needs WorldEdit):
 
@@ -143,7 +143,6 @@ Field setup (needs WorldEdit):
 6. `/lg football save`
 
 Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. play clock set by the Play Clock setting (Off or 10 to 40s, default 20), right-click the
-gold helmet to be quarterback, sneak to snap. Punts give the other team the ball at their own 30. Field goals are
-thrown through the uprights. 10 seconds of sack protection, over for good once the quarterback crosses the line (then it's a run, no throwing). False start and offside are checked at the snap. Touchdown 6,
-extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits a defender is intercepted (the all-time defender only bats it down). Flags: false start, offside, delay of game (5),
-pass interference (spot), roughing the passer or kicker (15). 3 timeouts per half. Tied games go to one overtime.
+gold helmet to be quarterback, left-click the ball to snap. Nobody can cross the line of scrimmage before the snap. Punts give the other team the ball at their own 30. Field goals are
+thrown through the uprights. 10 seconds of sack protection, over for good once the quarterback crosses the line (then it's a run, no throwing). On a regular play the quarterback can punch a teammate behind the line to hand off, once per play. A flying ball can also be caught by left-clicking it. Touchdown 6,
+extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5), roughing the passer (15), and pass interference (spot) if turned on. 3 timeouts per half. Tied games go to one overtime.

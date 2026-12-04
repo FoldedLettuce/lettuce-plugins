@@ -208,7 +208,7 @@ public enum Setting {
             new String[]{"Which map to play."},
             new String[]{"Random"}, new int[]{0}, 0),
 
-    // ---------- american football ----------
+    // ---------- football ----------
     FB_MAP(Cat.SETTINGS, "Football Field", Material.FILLED_MAP,
             new String[]{"Which field to play on."},
             new String[]{"Random"}, new int[]{0}, 0),
@@ -218,6 +218,9 @@ public enum Setting {
     FB_CLOCK(Cat.SETTINGS, "Play Clock", Material.REPEATER,
             new String[]{"Time to snap the ball before it's", "delay of game. Off: take your time."},
             new String[]{"Off", "10s", "15s", "20s", "25s", "30s", "40s"}, new int[]{0, 10, 15, 20, 25, 30, 40}, 3),
+    FB_PI(Cat.SETTINGS, "Pass Interference", Material.YELLOW_BANNER,
+            new String[]{"On: hitting a receiver before the", "catch is a penalty."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 0),
     FB_SPEED(Cat.SETTINGS, "Defense Speed Boost", Material.SUGAR,
             new String[]{"On: whoever is on defense", "runs a little faster."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
@@ -547,7 +550,7 @@ public enum Setting {
         // zombies has its own rules in config.yml, only the map is picked in the menu
         if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
         // football only has its own settings
-        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK;
+        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);

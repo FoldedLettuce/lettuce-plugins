@@ -35,6 +35,17 @@ class Field {
         return 50 + l.toVector().subtract(mid).setY(0).dot(axis) / blocksPerYard;
     }
 
+    /** How many yards a distance in blocks is. */
+    double yards(double blocks) {
+        return blocks / blocksPerYard;
+    }
+
+    /** The same spot moved along the field to another yard. */
+    Location withYard(Location l, double yard) {
+        Vector v = l.toVector().add(axis.clone().multiply((yard - yard(l)) * blocksPerYard));
+        return new Location(l.getWorld(), v.getX(), v.getY(), v.getZ(), l.getYaw(), l.getPitch());
+    }
+
     /** A spot on the field. across runs -1 (one sideline) to 1 (the other). dir is the way the player should face. */
     Location at(World w, double yard, double across, int dir) {
         Vector v = mid.clone().add(axis.clone().multiply((yard - 50) * blocksPerYard))
