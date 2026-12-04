@@ -58,6 +58,7 @@ public class Stats implements CommandExecutor {
         MODES.put("bingo", "Bingo");
         MODES.put("deathshuffle", "Death Shuffle");
         MODES.put("survivalgames", "Survival Games");
+        MODES.put("copsandrobbers", "Cops and Robbers");
     }
 
     public static class Entry {

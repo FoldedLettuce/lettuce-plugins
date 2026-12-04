@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers
 
-**Current version:** 2.38.0
+**Current version:** 2.42.0
 
 ## Building
 
@@ -37,7 +37,7 @@ Advancements earned during a game are announced to that game's chat only. To kee
 
 `/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `memory`, `hologram`
+`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `memory`, `hologram`
 
 ## Permissions
 
@@ -49,6 +49,22 @@ Advancements earned during a game are announced to that game's chat only. To kee
 
 Admins (`admin` or `superadmin`) and invited helpers temporarily get `worldedit.*` and can build while inside the Survival
 Games map open for editing. An invite lasts until they're uninvited, disconnect or the map is saved. `/leave` exits the map.
+
+## Cops and Robbers
+
+One robber reaching an escape point wins for the robbers. Cops win if time runs out or every robber is eliminated.
+Pick the Blue team to volunteer as cop. Chests keep whatever the map put in them.
+
+Prisons are set up with the Survival Games map tools, and `/lg cr` is the same command as `/lg sg`:
+
+1. Put the world folder in the server's main directory, then `/lg cr edit <folder>`
+2. `/lg cr middle` and `/lg cr size <blocks>`
+3. `/lg cr spawn` in each cell
+4. `/lg cr cop` where cops start (`undo` / `clear` to fix mistakes)
+5. `/lg cr escape` at each way out (`undo` / `clear`)
+6. `/lg cr save`
+
+A map with a cop spot or escape point is only offered in Cops and Robbers.
 
 ## Survival Games maps
 

@@ -489,8 +489,8 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "memory", "hologram", "help"));
-        } else if (sub.equals("sg")) {
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "memory", "hologram", "help"));
+        } else if (sub.equals("sg") || sub.equals("cr")) {
             options.addAll(sg.complete(args));
         } else if (args.length == 2) {
             switch (sub) {
@@ -562,7 +562,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
                         : "§a" + t.getName() + " is back in.");
             }
-            case "sg" -> sg.command(s, args);
+            case "sg", "cr" -> sg.command(s, args);
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
@@ -607,6 +607,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
+                s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 s.sendMessage("§f/lg hologram <wins|kills|kd|...> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");

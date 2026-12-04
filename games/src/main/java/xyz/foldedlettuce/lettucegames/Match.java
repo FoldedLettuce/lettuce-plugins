@@ -119,8 +119,12 @@ public class Match {
         opActive.addAll(s.opLoot);
         this.id = Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         this.seed = ThreadLocalRandom.current().nextLong();
-        this.arena = mode == Mode.SURVIVALGAMES ? plugin.sg().pick(s.label(Setting.SG_MAP)) : null;
-        this.radius = mode == Mode.SURVIVALGAMES ? (arena == null ? 300 : plugin.sg().radius(arena)) : s.get(Setting.MAP_SIZE);
+        this.arena = mode.isArena() ? plugin.sg().pick(s.label(mapSetting()), mode == Mode.COPSANDROBBERS) : null;
+        this.radius = mode.isArena() ? (arena == null ? 300 : plugin.sg().radius(arena)) : s.get(Setting.MAP_SIZE);
+    }
+
+    private Setting mapSetting() {
+        return mode == Mode.COPSANDROBBERS ? Setting.CR_MAP : Setting.SG_MAP;
     }
 
     public String worldName() {
@@ -188,7 +192,7 @@ public class Match {
     /** Creates the world, finds dry land, then pre-generates the area around spawn before anyone goes in. */
     public boolean start() {
         if (roster.isEmpty()) return false;
-        if (mode == Mode.SURVIVALGAMES) return startArena();
+        if (mode.isArena()) return startArena();
 
         MapPool.Ready readyMap = plugin.maps().take();
         if (readyMap != null) {
@@ -282,7 +286,7 @@ public class Match {
     /** Generates the rest of the playing area in the background, closest first, while the game runs. */
     private void pregenRest() {
         // death shuffle has no border, and arenas are generated when they're saved
-        if (mode == Mode.SURVIVALGAMES) return;
+        if (mode.isArena()) return;
         int perTick = Math.max(1, plugin.getConfig().getInt("pregen.chunks-per-tick", 2));
         ChunkWork.load(plugin, world, ChunkWork.square(center, ChunkWork.areaRadius(plugin, radius)), perTick, () -> {
         });
@@ -296,9 +300,9 @@ public class Match {
     /** Copies the saved arena into a throwaway world, loads it, then drops everyone on the pads. */
     private boolean startArena() {
         SurvivalGames sg = plugin.sg();
-        String problem = sg.problem(arena);
+        String problem = arena == null ? "no map is ready (/lg " + (mode == Mode.COPSANDROBBERS ? "cr" : "sg") + " list)." : sg.problem(arena);
         if (problem != null) {
-            party.broadcast("§cSurvival Games isn't set up yet: " + problem);
+            party.broadcast("§c" + mode.display + " isn't set up yet: " + problem);
             return false;
         }
         party.broadcast("§eSetting up the arena: §f" + sg.title(arena));
@@ -337,6 +341,70 @@ public class Match {
         if (initialSides > 3 && alive.size() <= 3 && elapsed > 60 && dmAt - elapsed > 30) dmAt = elapsed + 30;
         if (dmAt - elapsed == 30) broadcast(tag() + "§c§lDeathmatch in 30 seconds!");
         if (elapsed >= dmAt) startDeathmatch();
+    }
+
+    // ------------------------------------------------------------------ cops and robbers
+
+    public static final TeamColor COPS = TeamColor.BLUE, ROBBERS = TeamColor.RED;
+
+    public boolean isCop(UUID id) {
+        return teams.get(id) == COPS;
+    }
+
+    /** Blue team volunteers get the badge first, the rest of the spots are random. */
+    private void assignCops(List<Player> players) {
+        List<Player> order = new ArrayList<>(players);
+        java.util.Collections.shuffle(order);
+        order.sort(java.util.Comparator.comparingInt((Player p) -> party.teams.get(p.getUniqueId()) == COPS ? 0 : 1));
+        int cops = Math.min(s.get(Setting.CR_COPS), players.size() - 1);
+        for (int i = 0; i < order.size(); i++) teams.put(order.get(i).getUniqueId(), i < cops ? COPS : ROBBERS);
+    }
+
+    /** The cop spot or cell for the i-th player of that side. */
+    private Location copsSpot(UUID id, int i) {
+        List<Location> spots = isCop(id) ? plugin.sg().copSpots(arena, world) : plugin.sg().spawns(arena, world);
+        return spots.get(Math.floorMod(i, spots.size())).clone();
+    }
+
+    private void copKit(Player p) {
+        PlayerInventory inv = p.getInventory();
+        if (empty(inv.getHelmet())) inv.setHelmet(new ItemStack(Material.IRON_HELMET));
+        if (empty(inv.getChestplate())) inv.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
+        if (empty(inv.getLeggings())) inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
+        if (empty(inv.getBoots())) inv.setBoots(new ItemStack(Material.IRON_BOOTS));
+        if (!inv.contains(Material.IRON_SWORD)) inv.addItem(new ItemStack(Material.IRON_SWORD));
+        if (!inv.contains(Material.BOW)) inv.addItem(new ItemStack(Material.BOW));
+        if (!inv.contains(Material.ARROW)) inv.addItem(new ItemStack(Material.ARROW, 16));
+        if (!inv.contains(Material.COOKED_BEEF)) inv.addItem(new ItemStack(Material.COOKED_BEEF, 16));
+    }
+
+    /** A lethal hit: cops always come back, robbers go back to their cell or are out. */
+    public void copsDeath(Player p, String msg) {
+        UUID id = p.getUniqueId();
+        if (respawning.contains(id)) return;
+        if (isCop(id)) down(p, "§c☠ " + msg, true);
+        else if (s.get(Setting.CR_CAUGHT) == 0) down(p, "§c☠ " + msg + " §7(back to the cell)", false);
+        else eliminate(p, msg, true);
+    }
+
+    public void escaped(Player p) {
+        if (ended) return;
+        broadcast(tag() + "§a§l" + p.getName() + " escaped!");
+        end(ROBBERS.name(), p.getName() + " broke out!");
+    }
+
+    private void tickCops() {
+        int free = SurvivalGames.COUNTDOWN;
+        if (elapsed <= free) {
+            for (Player p : viewers()) {
+                if (elapsed < free) p.sendTitle("§e§l" + (free - elapsed), "§7Get ready", 0, 25, 0);
+                else p.sendTitle("§c§lGO!", isCop(p.getUniqueId()) ? "§9Keep them locked up" : "§cBreak out!", 0, 30, 10);
+                p.playSound(p.getLocation(), "minecraft:block.note_block.pling", 1f, elapsed < free ? 1f : 2f);
+            }
+        }
+        int left = s.get(Setting.CR_TIME) - elapsed;
+        if (left == 60) broadcast(tag() + "§e1 minute §7left to escape!");
+        if (left <= 0) end(COPS.name(), "Time's up, nobody got out!");
     }
 
     private void startDeathmatch() {
@@ -455,6 +523,8 @@ public class Match {
             }
         }
 
+        if (mode == Mode.COPSANDROBBERS) assignCops(players);
+
         // sides = teams, or one per player in free for all
         Map<String, List<Player>> sides = new LinkedHashMap<>();
         for (Player p : players) {
@@ -488,10 +558,13 @@ public class Match {
             for (List<Player> side : mixed) order.addAll(side);
         }
         int padStart = pads.isEmpty() ? 0 : ThreadLocalRandom.current().nextInt(pads.size());
+        int copCount = 0, robberCount = 0;
         for (int i = 0; i < n; i++) {
             Player p = order.get(i);
             Location spot;
-            if (!pads.isEmpty()) {
+            if (mode == Mode.COPSANDROBBERS) {
+                spot = copsSpot(p.getUniqueId(), isCop(p.getUniqueId()) ? copCount++ : robberCount++);
+            } else if (!pads.isEmpty()) {
                 // pads are saved in order around the circle, so even steps spread everyone out
                 spot = pads.get(spreadPad(padStart, i, n, pads.size())).clone();
                 spot.setYaw((float) Math.toDegrees(Math.atan2(spot.getX() - center.getX(), center.getZ() - spot.getZ())));
@@ -530,6 +603,7 @@ public class Match {
             lives.put(id, s.get(Setting.LIVES));
             LettuceGames.setLocatorRange(p, 0.0);
             giveKit(p, true);
+            if (mode == Mode.COPSANDROBBERS && isCop(id)) copKit(p);
             if (mode.isHunt()) {
                 try {
                     p.setRespawnLocation(null, true);
@@ -563,7 +637,7 @@ public class Match {
             sub = "§bKill the Ender Dragon, fast!";
         } else if (mode == Mode.BINGO) {
             sub = s.get(Setting.PREVIEW) > 0 ? "§eStudy the card!" : "§eRight-click the card to see your tasks";
-        } else if (mode == Mode.SURVIVALGAMES) {
+        } else if (mode.isArena()) {
             sub = "§eStay on your spot...";
         } else if (mode == Mode.DEATHSHUFFLE) {
             sub = "§eFirst death in 3 seconds...";
@@ -576,7 +650,10 @@ public class Match {
         }
         for (Player p : viewers()) {
             String psub = sub;
-            if (psub == null) {
+            if (mode == Mode.COPSANDROBBERS && alive.contains(p.getUniqueId())) {
+                boolean cop = isCop(p.getUniqueId());
+                p.sendTitle(cop ? "§9§lYou're a Cop!" : "§c§lYou're a Robber!", cop ? "§7Stop every escape" : "§7Get to the escape point", 5, 60, 10);
+            } else if (psub == null) {
                 Role r = roleOf(p.getUniqueId());
                 psub = r == Role.RUNNER
                         ? (mode == Mode.MANHUNT ? "§aBeat the Ender Dragon!" : "§aSurvive for " + Msg.time(s.get(Setting.TIME_LIMIT)) + "!")
@@ -614,6 +691,7 @@ public class Match {
             case SPEEDRUN -> "§7 Work together and kill the Ender Dragon. Dying just sends you back. §c/leave §7to quit.";
             case BINGO -> "§7 Right-click the card (or §e/bingocard§7) to see your tasks. Dying just sends you back. §c/leave §7to quit.";
             case SURVIVALGAMES -> "§7 Loot chests, fight, be the last one alive. Blocks can't be broken. §c/leave §7to quit.";
+            case COPSANDROBBERS -> "§7 One robber escaping wins it. Cops hold them until time runs out. §c/leave §7to quit.";
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
         });
         broadcast(" ");
@@ -807,6 +885,9 @@ public class Match {
             if (ended) return;
         } else if (mode == Mode.SURVIVALGAMES) {
             tickArena();
+        } else if (mode == Mode.COPSANDROBBERS) {
+            tickCops();
+            if (ended) return;
         }
         tickRandomOp();
         tickTwists();
@@ -952,6 +1033,7 @@ public class Match {
             case BINGO -> "§e§lBINGO §8» §7";
             case DEATHSHUFFLE -> "§4§lDEATH §8» §7";
             case SURVIVALGAMES -> "§6§lSG §8» §7";
+            case COPSANDROBBERS -> "§9§lC&R §8» §7";
         };
     }
 
@@ -1383,7 +1465,7 @@ public class Match {
         p.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
         lastDamager.remove(id);
         p.playSound(p.getLocation(), "minecraft:entity.player.death", 1f, 1f);
-        int wait = mode == Mode.BINGO ? s.get(Setting.RESPAWN_TIMER) : mode.isHunt() ? s.get(Setting.HUNTER_RESPAWN) : 0;
+        int wait = mode == Mode.COPSANDROBBERS ? s.get(Setting.CR_RESPAWN) : mode == Mode.BINGO ? s.get(Setting.RESPAWN_TIMER) : mode.isHunt() ? s.get(Setting.HUNTER_RESPAWN) : 0;
         if (wait <= 0) {
             finishRespawn(p);
             return;
@@ -1420,10 +1502,12 @@ public class Match {
         } catch (Throwable ignored) {
         }
         if (spot == null) spot = center.clone().add(0, 0.5, 0);
+        if (mode == Mode.COPSANDROBBERS) spot = copsSpot(id, ThreadLocalRandom.current().nextInt(1000));
         p.setGameMode(GameMode.SURVIVAL);
         p.teleport(spot);
         p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 60, 4));
         giveKit(p, mode.isHunt() ? !s.on(Setting.HUNTER_KEEP_INV) || isRunner(id) : !s.on(Setting.KEEP_INVENTORY));
+        if (mode == Mode.COPSANDROBBERS && isCop(id)) copKit(p);
         applyRoleEffects(p);
         if (mode.isHunt()) p.sendTitle(roleOf(id).code() + "§l" + roleOf(id).display(mode).toUpperCase(), "§7Back in!", 0, 30, 10);
         else p.sendTitle("§a§lRESPAWNED", "§7Back at it!", 0, 30, 10);
@@ -2713,7 +2797,7 @@ public class Match {
     }
 
     private void tickBorder() {
-        if (this.mode == Mode.MANHUNT || this.mode == Mode.DEATHSHUFFLE || this.mode == Mode.SURVIVALGAMES || borderShrinkEnd >= 0) return;
+        if (this.mode == Mode.MANHUNT || this.mode == Mode.DEATHSHUFFLE || this.mode.isArena() || borderShrinkEnd >= 0) return;
         int mode = s.get(Setting.SHRINKING_BORDER);
         if (mode == 3 && Setting.SHRINKING_BORDER.in(this.mode)) {
             tickZones();
@@ -3079,6 +3163,7 @@ public class Match {
     }
 
     private String timeLine() {
+        if (mode == Mode.COPSANDROBBERS) return "§fTime Left: §a" + Msg.time(Math.max(0, s.get(Setting.CR_TIME) - elapsed));
         if (mode == Mode.SURVIVALGAMES) {
             return deathmatch ? "§4§lDEATHMATCH" : "§fDeathmatch: §a" + Msg.time(Math.max(0, (dmAt < 0 ? s.get(Setting.SG_DEATHMATCH) : dmAt) - elapsed));
         }
