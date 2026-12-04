@@ -673,7 +673,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         if (cmd.getName().equalsIgnoreCase("pc")) return out;
         if (args.length == 1) {
             for (String s : new String[]{"create", "invite", "accept", "deny", "join", "open", "close", "list", "leave",
-                    "kick", "lead", "disband", "ready", "sitout", "start", "menu", "chat"}) {
+                    "kick", "lead", "disband", "ready", "sitout", "start", "menu", "settings", "chat", "help"}) {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
         } else if (args.length == 2) {

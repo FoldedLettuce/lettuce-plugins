@@ -63,7 +63,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.8.0";
+    static final String VERSION = "1.9.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -441,9 +441,23 @@ public final class LettuceChat {
         }
     }
 
+    private static java.util.List<String> matching(java.util.List<String> options, String[] args) {
+        String typed = args.length == 0 ? "" : args[args.length - 1].toLowerCase();
+        return options.stream().filter(o -> o.toLowerCase().startsWith(typed)).toList();
+    }
+
     private final class MuteCommand implements SimpleCommand {
         private final boolean mute;
         MuteCommand(boolean mute) { this.mute = mute; }
+
+        @Override
+        public java.util.List<String> suggest(Invocation inv) {
+            String[] args = inv.arguments();
+            if (args.length <= 1) {
+                return matching(proxy.getAllPlayers().stream().map(Player::getUsername).toList(), args);
+            }
+            return mute && args.length == 2 ? matching(java.util.List.of("30m", "2h", "1d", "1w"), args) : java.util.List.of();
+        }
 
         @Override
         public boolean hasPermission(Invocation inv) {
@@ -492,7 +506,9 @@ public final class LettuceChat {
 
         @Override
         public java.util.List<String> suggest(Invocation inv) {
-            return java.util.List.of("reload", "test", "status");
+            return inv.arguments().length <= 1
+                    ? matching(java.util.List.of("reload", "test", "status"), inv.arguments())
+                    : java.util.List.of();
         }
 
         @Override

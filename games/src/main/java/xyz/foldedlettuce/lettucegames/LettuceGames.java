@@ -85,6 +85,11 @@ public class LettuceGames extends JavaPlugin {
             if (pc != null) pc.setExecutor(stats);
         }
         bind("pc", parties);
+        // these take no arguments, so don't suggest player names
+        for (String c : new String[]{"leaderboard", "gadmin"}) {
+            PluginCommand pc = getCommand(c);
+            if (pc != null) pc.setTabCompleter((s, cmd, alias, args) -> List.of());
+        }
         for (String c : new String[]{"track", "spec", "leave", "specmode", "blacklist", "pick", "bingocard", "skip", "lettucegames"}) bind(c, null);
 
         // keep the waiting area sunny and daytime
@@ -453,10 +458,25 @@ public class LettuceGames extends JavaPlugin {
         return true;
     }
 
-    /** Tab completion for /lg. Other commands keep Bukkit's default (player names). */
+    /** Tab completion for every command this class handles. */
     @Override
     public List<String> onTabComplete(CommandSender s, org.bukkit.command.Command cmd, String alias, String[] args) {
-        if (!cmd.getName().equals("lettucegames")) return null;
+        if (!cmd.getName().equals("lettucegames")) {
+            List<String> out = new ArrayList<>();
+            if (args.length == 1 && cmd.getName().equals("track")) {
+                out.add("nearest");
+                Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+            } else if (args.length == 1 && cmd.getName().equals("spec")) {
+                Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+            } else if (args.length == 1 && cmd.getName().equals("blacklist")) {
+                for (org.bukkit.Material m : org.bukkit.Material.values()) {
+                    if (m.isItem()) out.add(m.name().toLowerCase(Locale.ROOT));
+                }
+            }
+            String start = args[args.length - 1].toLowerCase(Locale.ROOT);
+            out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(start));
+            return out;
+        }
         if (!s.hasPermission("lettucegames.admin")) return List.of();
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);

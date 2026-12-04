@@ -51,6 +51,17 @@ public final class LettuceRestartPaper extends JavaPlugin implements RestartSche
         return true;
     }
 
+    // no @Override: the compile stubs don't declare this, Paper picks it up by signature
+    public java.util.List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (args.length == 1 && sender.hasPermission("lettucerestart.admin")) {
+            for (String s : new String[]{"status", "test", "cancel"}) {
+                if (s.startsWith(args[0].toLowerCase())) out.add(s);
+            }
+        }
+        return out;
+    }
+
     // ---- Platform
 
     @Override
