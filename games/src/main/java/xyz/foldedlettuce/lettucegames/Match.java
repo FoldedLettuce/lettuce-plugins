@@ -3888,7 +3888,26 @@ public class Match {
             }
         }
 
-        Bukkit.getScheduler().runTaskLater(plugin, this::cleanup, 20L * plugin.getConfig().getInt("end-delay-seconds", 10));
+        int delay = plugin.getConfig().getInt("end-delay-seconds", 10);
+        if (startDragons(winners)) delay = Math.max(delay, plugin.dragons().seconds());
+        Bukkit.getScheduler().runTaskLater(plugin, this::cleanup, 20L * delay);
+    }
+
+    /** Winners still in the game (knocked-out teammates too) get a dragon each. */
+    private boolean startDragons(List<UUID> winners) {
+        if (!plugin.isEnabled() || !plugin.dragons().enabled()) return false;
+        boolean any = false;
+        for (Player p : viewers()) {
+            World w = p.getWorld();
+            if (!winners.contains(p.getUniqueId()) || !(w.equals(world) || w.equals(nether) || w.equals(end))) continue;
+            // the border may have closed to almost nothing, so open it up for the flight
+            w.getWorldBorder().setSize(59_999_968);
+            if (plugin.dragons().start(p)) {
+                p.sendMessage("§d§lVictory dragon! §7Look where you want to fly.");
+                any = true;
+            }
+        }
+        return any;
     }
 
     private Collection<UUID> spectatorsAndAlive() {
