@@ -189,7 +189,8 @@ public class SurvivalGames implements Listener {
         List<String> ready = new ArrayList<>(names());
         ready.removeIf(n -> problem(n) != null);
         if (ready.isEmpty()) return null;
-        if (ready.contains(wanted)) return wanted;
+        String chosen = byTitle(wanted);
+        if (ready.contains(chosen)) return chosen;
         return ready.get(ThreadLocalRandom.current().nextInt(ready.size()));
     }
 
@@ -197,11 +198,43 @@ public class SurvivalGames implements Listener {
         return Math.max(15, data.getInt(key(map, "size"), 600) / 2);
     }
 
+    /** The name players see. The map's id (folder or area name) unless one was set. */
+    public String title(String map) {
+        return map == null ? "" : data.getString(key(map, "title"), map);
+    }
+
+    /** The map shown under this name, or the name itself if none is. */
+    private String byTitle(String shown) {
+        for (String n : names()) if (title(n).equals(shown)) return n;
+        return shown;
+    }
+
+    private void rename(Player p, String map, String[] args) {
+        String name = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).replace("§", "").trim();
+        if (name.isEmpty()) {
+            p.sendMessage("§c/lg sg name <display name> §7(or §fclear§7). " + map + " shows as: §f" + title(map));
+            return;
+        }
+        if (name.equalsIgnoreCase("clear")) {
+            data.set(key(map, "title"), null);
+        } else {
+            if (name.length() > 32 || name.equalsIgnoreCase("random")
+                    || names().stream().anyMatch(n -> !n.equals(map) && (n.equalsIgnoreCase(name) || title(n).equalsIgnoreCase(name)))) {
+                p.sendMessage("§cPick a name up to 32 characters that no other map uses.");
+                return;
+            }
+            data.set(key(map, "title"), name);
+        }
+        persist();
+        refreshMenu();
+        p.sendMessage("§a" + map + " now shows as §f" + title(map) + "§a.");
+    }
+
     /** Puts the map names into the Map setting. */
     private void refreshMenu() {
         List<String> labels = new ArrayList<>();
         labels.add("Random");
-        for (String n : names()) if (labels.size() <= MAX_MAPS) labels.add(n);
+        for (String n : names()) if (labels.size() <= MAX_MAPS) labels.add(title(n));
         Setting.SG_MAP.options(labels.toArray(new String[0]));
     }
 
@@ -335,6 +368,7 @@ public class SurvivalGames implements Listener {
             "§f/lg sg invite <player> §7- bring someone in to help edit",
             "§f/lg sg uninvite <player> §7- remove a helper",
             "§7While standing in the open map:",
+            "§f/lg sg name <display name> §7- what players see (clear to reset)",
             "§f/lg sg middle §7- set the middle where you stand",
             "§f/lg sg spawn §7- add a spawn spot where you stand",
             "§f/lg sg undo §7- remove the last spawn spot",
@@ -350,8 +384,9 @@ public class SurvivalGames implements Listener {
     /** Tab completion for /lg sg ..., args as typed after /lg. */
     public List<String> complete(String[] args) {
         List<String> out = new ArrayList<>();
+        if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
+            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
                 case "edit" -> {
@@ -374,6 +409,7 @@ public class SurvivalGames implements Listener {
                 case "area" -> {
                     if (editing() != null) out.addAll(areasIn(editing().getName()));
                 }
+                case "name" -> out.add("clear");
                 case "remove" -> out.addAll(names());
                 case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
@@ -391,7 +427,7 @@ public class SurvivalGames implements Listener {
             if (names().isEmpty()) s.sendMessage("§eNo maps yet. /lg sg edit <folder>");
             for (String n : names()) {
                 String problem = problem(n);
-                s.sendMessage("§f" + n + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
+                s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
                         + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
             }
@@ -449,6 +485,7 @@ public class SurvivalGames implements Listener {
         String map = target();
         List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
         switch (sub) {
+            case "name" -> rename(p, map, args);
             case "middle" -> {
                 data.set(key(map, "middle"), write(p.getLocation()));
                 w.setSpawnLocation(p.getLocation());

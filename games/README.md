@@ -58,6 +58,7 @@ Games map open for editing. An invite lasts until they're uninvited, disconnect 
 | `/lg sg list` | Every map and whether it's ready |
 | `/lg sg edit <map>` | Open a map (a new folder name adds a map) |
 | `/lg sg area <name>` | Add or switch to a smaller map inside the open world |
+| `/lg sg name <display name>` | Set what players see for the map being set up, `clear` to reset. Folder stays the same |
 | `/lg sg remove <map>` | Take a map off the list, the world folder stays |
 | `/lg sg join` | Other admins join the map that's open |
 | `/lg sg invite <player>` / `uninvite <player>` | Bring in a non-admin to help edit, or remove them |
