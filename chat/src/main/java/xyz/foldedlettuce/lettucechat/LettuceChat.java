@@ -11,6 +11,8 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.connection.PluginMessageEvent;
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -61,11 +63,15 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.7.0";
+    static final String VERSION = "1.8.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
             "DiscordBot (https://github.com/FoldedLettuce/lettuce-plugins, " + VERSION + ") LettuceChat";
+
+    /** the Games server reports here whether each player is inside a game */
+    private static final MinecraftChannelIdentifier IN_GAME = MinecraftChannelIdentifier.create("lettuce", "ingame");
+    private final Set<UUID> inGame = ConcurrentHashMap.newKeySet();
 
     private final ProxyServer proxy;
     private final Path webhookFile;
@@ -111,6 +117,7 @@ public final class LettuceChat {
         cm.register(cm.metaBuilder("mute").plugin(this).build(), new MuteCommand(true));
         cm.register(cm.metaBuilder("unmute").plugin(this).build(), new MuteCommand(false));
         loadWebhook();
+        proxy.getChannelRegistrar().register(IN_GAME);
         cm.register(cm.metaBuilder("duty").plugin(this).build(), new DutyCommand());
         cm.register(cm.metaBuilder("lettucechat").plugin(this).build(), new AdminCommand());
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /lettucechat + restart-to-lobby");
@@ -512,6 +519,42 @@ public final class LettuceChat {
         }
     }
 
+    @Subscribe
+    public void onInGameReport(PluginMessageEvent event) {
+        if (!event.getIdentifier().equals(IN_GAME)) return;
+        event.setResult(PluginMessageEvent.ForwardResult.handled());
+        // only trust the Games server, never a client
+        if (!(event.getSource() instanceof ServerConnection conn)
+                || !conn.getServerInfo().getName().equalsIgnoreCase("games")) return;
+        Player p = conn.getPlayer();
+        byte[] data = event.getData();
+        if (data.length < 1 || data[0] == 0) {
+            inGame.remove(p.getUniqueId());
+            return;
+        }
+        inGame.add(p.getUniqueId());
+        if (p.hasPermission("group.admin")) {
+            setDuty(p, false);
+            tell(p, "&7You're in a game, so duty is &cOFF&7.");
+        }
+    }
+
+    @Subscribe
+    public void onLeftGameServer(ServerConnectedEvent event) {
+        inGame.remove(event.getPlayer().getUniqueId());
+    }
+
+    @Subscribe
+    public void onLeftNetwork(DisconnectEvent event) {
+        inGame.remove(event.getPlayer().getUniqueId());
+    }
+
+    private void setDuty(Player p, boolean on) {
+        String cmd = "lpv user " + p.getUsername() + " parent " + (on ? "add" : "remove") + " admin";
+        proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), cmd);
+        log.info(p.getUsername() + " went " + (on ? "on" : "off") + " duty");
+    }
+
     /** /duty toggles the LuckPerms "admin" group on yourself, network-wide. */
     private final class DutyCommand implements SimpleCommand {
         @Override
@@ -525,12 +568,14 @@ public final class LettuceChat {
                 tell(inv.source(), "&cOnly players can go on duty.");
                 return;
             }
+            if (inGame.contains(p.getUniqueId())) {
+                tell(p, "&cYou can't use /duty while you're in a game.");
+                return;
+            }
             boolean onDuty = p.hasPermission("group.admin");
-            String cmd = "lpv user " + p.getUsername() + " parent " + (onDuty ? "remove" : "add") + " admin";
-            proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), cmd);
+            setDuty(p, !onDuty);
             tell(p, onDuty ? "&7Duty &cOFF&7. Back to regular perms."
                            : "&7Duty &aON&7. Admin perms active on every server.");
-            log.info(p.getUsername() + " went " + (onDuty ? "off" : "on") + " duty");
         }
     }
 }
