@@ -83,7 +83,20 @@ class FootballMaps {
             double two = Math.hypot(b.getX() - m.getX(), b.getZ() - m.getZ());
             if (one < 8 || two < 8 || Math.abs(one - two) > 2) out.add("the 10 yard marks aren't evenly spaced around the 50");
         }
+        if (out.stream().allMatch(s -> s.equals("open for editing") || s.equals("not saved"))) {
+            Field built = field(map);
+            for (int side = 1; side <= 2; side++) {
+                if (!onSide(built, box(map, "endzone" + side), side)) out.add("endzone " + side + " isn't past side " + side + "'s 10");
+                if (!onSide(built, box(map, "goal" + side), side)) out.add("goal " + side + " isn't past side " + side + "'s 10");
+            }
+        }
         return out;
+    }
+
+    /** End zone and posts 1 belong beyond goal line 1, and 2 beyond goal line 2. */
+    private static boolean onSide(Field f, BoundingBox b, int side) {
+        double yard = f.yard(new org.bukkit.Location(null, b.getCenterX(), b.getCenterY(), b.getCenterZ()));
+        return side == 1 ? yard < 5 : yard > 95;
     }
 
     Field field(String map) {

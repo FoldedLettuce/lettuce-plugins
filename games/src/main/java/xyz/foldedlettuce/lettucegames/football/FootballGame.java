@@ -56,7 +56,7 @@ class FootballGame {
     /** half 3 is overtime */
     private int half = 1;
     private int clock;
-    private boolean clockRunning, twoMinuteDone, untimedDown;
+    private boolean clockRunning, twoMinuteDone, twoMinuteStop, untimedDown;
     private Team offense = Team.WHIZZERS, openingReceiver;
     private int down = 1;
     private double los = 10, firstDown = 20;
@@ -215,6 +215,7 @@ class FootballGame {
         clock = halfSeconds;
         clockRunning = false;
         twoMinuteDone = halfSeconds <= 120;
+        twoMinuteStop = false;
         untimedDown = false;
         for (Team t : Team.values()) timeouts.put(t, number == 3 ? 2 : num("timeouts-per-half", 3));
         kickoff(receiver);
@@ -326,6 +327,10 @@ class FootballGame {
 
     private void deadBall(String big, String small, int ticks, Runnable then) {
         phase = Phase.DEAD;
+        if (twoMinuteStop) {
+            twoMinuteStop = false;
+            clockRunning = false;
+        }
         if (ball != null) ball.remove();
         ball = null;
         carrier = null;
@@ -385,7 +390,9 @@ class FootballGame {
             clock--;
             if (!twoMinuteDone && clock <= 120) {
                 twoMinuteDone = true;
-                if (phase != Phase.LIVE) clockRunning = false;
+                // during a play the clock stops once the play is over
+                if (phase == Phase.LIVE) twoMinuteStop = true;
+                else clockRunning = false;
                 broadcast("§e§lTwo minute warning.");
             }
         }
@@ -459,6 +466,7 @@ class FootballGame {
         graceEnds = tick + num("sack-grace-seconds", 10) * 20L;
         lastInBounds = progress(p.getLocation());
         allItems();
+        p.getInventory().setHeldItemSlot(0);
         whistle();
         if (call == Call.FIELD_GOAL) broadcast("§f" + p.getName() + " §7is kicking. Throw the ball through the posts!");
     }
@@ -773,7 +781,7 @@ class FootballGame {
         if (phase != Phase.SET || t != offense) return;
         if (action.equals("qb")) {
             if (quarterback != null && !quarterback.equals(id)) {
-                p.sendActionBar("§7" + name(quarterback) + " is already quarterback. They can leave it by picking it up again.");
+                p.sendActionBar("§7" + name(quarterback) + " is already quarterback. They can step down with the drop key.");
                 return;
             }
             quarterback = id;
