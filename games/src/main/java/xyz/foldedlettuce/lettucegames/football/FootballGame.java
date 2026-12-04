@@ -77,6 +77,8 @@ class FootballGame {
     private final Map<Team, Integer> returns = new EnumMap<>(Team.class);
     private BukkitTask task;
     private final FootballShow show;
+    /** everyone here has the resource pack, so use its looks and sounds */
+    private boolean dressed;
 
     Phase phase = Phase.DEAD;
     private long tick;
@@ -163,7 +165,15 @@ class FootballGame {
         if (l.getWorld() != null) l.getWorld().playSound(l, "minecraft:" + key, volume, pitch);
     }
 
+    private void packSound(String name) {
+        online().forEach(p -> p.playSound(p.getLocation(), "lettuce:football." + name, 1f, 1f));
+    }
+
     private void whistle() {
+        if (dressed) {
+            packSound("whistle");
+            return;
+        }
         sound("block.note_block.flute", 1f, 1.9f);
         later(4, "block.note_block.flute", 1f, 1.9f);
     }
@@ -174,6 +184,7 @@ class FootballGame {
     }
 
     private void cheer() {
+        if (dressed) packSound("crowd");
         sound("entity.firework_rocket.large_blast", 1f, 1f);
         later(6, "entity.villager.celebrate", 1f, 1f);
         later(10, "entity.firework_rocket.twinkle", 1f, 1f);
@@ -205,7 +216,14 @@ class FootballGame {
         meta.setDisplayName(title);
         if (action != null) meta.getPersistentDataContainer().set(manager.actionKey, PersistentDataType.STRING, action);
         it.setItemMeta(meta);
-        return it;
+        String look = action == null || !dressed ? null : switch (action) {
+            case "ball" -> "football";
+            case "qb" -> "quarterback";
+            case "pass" -> "play";
+            case "fg" -> "fieldgoal";
+            default -> action;
+        };
+        return look == null ? it : FootballPack.model(it, look);
     }
 
     private ItemStack armor(Material m, Team t) {
@@ -222,7 +240,7 @@ class FootballGame {
             leather.setColor(Color.fromRGB(rgb));
         }
         it.setItemMeta(meta);
-        return it;
+        return dressed ? FootballPack.uniform(it, t) : it;
     }
 
     private void suit(Player p) {
@@ -274,6 +292,7 @@ class FootballGame {
 
     void begin(Field f, List<Player> joining) {
         field = f;
+        dressed = manager.pack.ready(joining);
         for (Player p : joining) {
             plugin.resetPlayer(p, GameMode.ADVENTURE);
             suit(p);
@@ -572,6 +591,11 @@ class FootballGame {
     private void run() {
         if (phase == Phase.OVER) return;
         tick += STEP;
+        if (tick % 20 == 0 && manager.pack.ready(online()) != dressed) {
+            dressed = !dressed;
+            online().forEach(this::suit);
+            allItems();
+        }
         if (clockRunning && tick % 20 == 0 && clock > 0) {
             clock--;
             if (!twoMinuteDone && clock <= 120) {
@@ -619,7 +643,7 @@ class FootballGame {
             if (clock <= 0) untimedDown = true;
         }
         flagSound();
-        show.flag(field.at(world, yardOf(los), 0, dir(offense)), field.ground());
+        show.flag(field.at(world, yardOf(los), 0, dir(offense)), field.ground(), dressed);
         deadBall("§e§l" + what, who + ", " + yards + " yards", 60, this::set);
     }
 
@@ -785,6 +809,7 @@ class FootballGame {
         thrown = true;
         carrier = null;
         ball = p.launchProjectile(Snowball.class, p.getEyeLocation().getDirection().multiply(power));
+        if (dressed) ball.setItem(FootballPack.model(new ItemStack(Material.SNOWBALL), "football"));
         ballWas = ball.getLocation().toVector();
         trail.clear();
         trail.add(ballWas);
@@ -960,7 +985,7 @@ class FootballGame {
             if (call != Call.FIELD_GOAL && !roughing) {
                 roughing = true;
                 flagSound();
-                show.flag(to.getLocation(), field.ground());
+                show.flag(to.getLocation(), field.ground(), dressed);
                 broadcast("§e§lFLAG: §7Roughing the passer, " + from.getName() + ".");
             }
             return;
@@ -981,7 +1006,7 @@ class FootballGame {
         if (passing && interference < -999) {
             interference = progress(to.getLocation());
             flagSound();
-            show.flag(to.getLocation(), field.ground());
+            show.flag(to.getLocation(), field.ground(), dressed);
             broadcast("§e§lFLAG: §7Pass interference, " + from.getName() + ".");
         }
     }
@@ -1210,6 +1235,7 @@ class FootballGame {
         if (id.equals(allTime)) allTime = null;
         p.setGlowing(false);
         show.hide(p);
+        manager.pack.drop(p);
         speed(p, false);
         broadcast("§f" + p.getName() + " §7left the " + t.tag() + ".");
         if (phase == Phase.OVER) return;
@@ -1247,6 +1273,7 @@ class FootballGame {
     }
 
     void release(Player p) {
+        manager.pack.drop(p);
         show.hide(p);
         players.remove(p.getUniqueId());
         p.setGlowing(false);

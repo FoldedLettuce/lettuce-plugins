@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "xyz.foldedlettuce"
-version = "2.53.0" // keep in sync with src/main/resources/plugin.yml
+version = "2.54.0" // keep in sync with src/main/resources/plugin.yml
 
 repositories {
     mavenCentral()
@@ -38,3 +38,8 @@ val checkMapCommands by tasks.registering {
     }
 }
 tasks.compileJava { dependsOn(checkMapCommands) }
+
+// the football resource pack travels in the jar so its hash matches the download
+tasks.processResources {
+    from("../resourcepack/dist") { into("pack") }
+}
