@@ -742,9 +742,9 @@ zombies:
     shotgun: {price: 1500, damage: 45, clip: 6, reserve: 48, fire-ticks: 18, reload-ticks: 40}
     rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
 
-# American Football. Anything left out uses these values.
+# Football. Anything left out uses these values.
 football:
-  # with an odd number, one player is all-time defense
+  # with an odd number, one player is all-time offense
   fewest-players: 3
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1
@@ -753,6 +753,9 @@ football:
   timeout-length: 10
   halftime-seconds: 30
   pass-power: 1.6
+  # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
+  punch-reach: 4.5
+  punch-radius: 1.0
   kick-power: 2.0
   # jersey colors (hex)
   whizzers-color: "2E8B2E"
