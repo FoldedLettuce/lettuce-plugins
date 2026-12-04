@@ -148,3 +148,5 @@ thrown through the uprights. 10 seconds of sack protection, over for good once t
 extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5), roughing the passer (15), and pass interference (spot) if turned on. 3 timeouts per half. Tied games go to one overtime.
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
+
+Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts and used only once everyone in the game has it.

@@ -79,10 +79,11 @@ class FootballShow {
     // ------------------------------------------------------------------ flags
 
     /** Tosses a yellow flag onto the turf at a foul. */
-    void flag(Location where, double ground) {
+    void flag(Location where, double ground, boolean dressed) {
         Location l = new Location(where.getWorld(), where.getX(), ground + 0.1, where.getZ());
         ItemDisplay d = l.getWorld().spawn(l, ItemDisplay.class);
-        d.setItemStack(new ItemStack(Material.YELLOW_BANNER));
+        ItemStack cloth = new ItemStack(Material.YELLOW_BANNER);
+        d.setItemStack(dressed ? FootballPack.model(cloth, "flag") : cloth);
         d.setPersistent(false);
         d.setGlowing(true);
         d.setRotation((float) (Math.random() * 360), 80f);

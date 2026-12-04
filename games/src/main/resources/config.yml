@@ -758,7 +758,12 @@ football:
   punch-radius: 1.0
   # yellow ring on the turf where a thrown ball is headed
   landing-marker: true
+  # custom uniforms, ball, icons and sounds. A blank url downloads from GitHub, which needs the repo to be public.
+  # To host it yourself, put the zip from resourcepack/dist somewhere and set its address ({file} = zip name).
+  resource-pack:
+    enabled: true
+    url: ""
   kick-power: 2.0
   # jersey colors (hex)
-  whizzers-color: "2E8B2E"
-  claudes-color: "E07020"
+  whizzers-color: "1E7A4A"
+  claudes-color: "DA7756"

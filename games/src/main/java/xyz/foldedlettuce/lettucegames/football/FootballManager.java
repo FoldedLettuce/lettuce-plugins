@@ -29,6 +29,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -61,6 +62,7 @@ public class FootballManager implements Listener, TabExecutor {
     private final LettuceGames plugin;
     private final FootballMaps maps;
     final NamespacedKey actionKey;
+    final FootballPack pack;
     private final List<FootballGame> games = new ArrayList<>();
     private final Map<UUID, PermissionAttachment> editPerms = new HashMap<>();
     private final Map<UUID, Team> picks = new HashMap<>();
@@ -69,6 +71,7 @@ public class FootballManager implements Listener, TabExecutor {
     public FootballManager(LettuceGames plugin) {
         this.plugin = plugin;
         this.maps = new FootballMaps(plugin);
+        this.pack = new FootballPack(plugin);
         this.actionKey = new NamespacedKey(plugin, "fb_action");
         refreshMenu();
         // catches going on or off /duty while standing in the map
@@ -152,6 +155,7 @@ public class FootballManager implements Listener, TabExecutor {
         split(game, joining);
         for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         games.add(game);
+        joining.forEach(pack::offer);
         Path from = new File(maps.folder(map)).toPath().toAbsolutePath();
         String name = plugin.worldPrefix() + "fb_" + Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         Path to = from.resolveSibling(name);
@@ -217,6 +221,7 @@ public class FootballManager implements Listener, TabExecutor {
             plugin.deleteFolder(folder.toFile());
             waiting.forEach(p -> {
                 p.sendMessage(FootballGame.TAG + "§cCouldn't start the game.");
+                pack.drop(p);
                 plugin.lobbyItems(p);
             });
             return;
@@ -363,6 +368,11 @@ public class FootballManager implements Listener, TabExecutor {
 
     private static boolean recent(Map<UUID, Long> when, Player p) {
         return System.currentTimeMillis() - when.getOrDefault(p.getUniqueId(), 0L) < 200;
+    }
+
+    @EventHandler
+    public void onPack(PlayerResourcePackStatusEvent e) {
+        pack.status(e);
     }
 
     @EventHandler

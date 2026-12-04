@@ -1,8 +1,8 @@
 package xyz.foldedlettuce.lettucegames.football;
 
 enum Team {
-    WHIZZERS("Whizzers", "§a", "whizzers", 0x2E8B2E),
-    CLAUDES("Claudes", "§6", "claudes", 0xE07020);
+    WHIZZERS("Whizzers", "§a", "whizzers", 0x1E7A4A),
+    CLAUDES("Claudes", "§6", "claudes", 0xDA7756);
 
     final String display;
     final String color;
