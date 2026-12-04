@@ -283,7 +283,52 @@ public class SurvivalGames implements Listener {
         }
     }
 
-    private static final String HELP = "§e/lg sg middle | spawn | lever | undo | clear | size <blocks> | save";
+    private static final List<String> HELP = List.of(
+            "§a§lSurvival Games maps",
+            "§f/lg sg list §7- every map and whether it's ready",
+            "§f/lg sg edit <map> §7- open a map (a new folder name adds a map)",
+            "§f/lg sg remove <map> §7- take a map off the list",
+            "§7While standing in the open map:",
+            "§f/lg sg middle §7- set the middle where you stand",
+            "§f/lg sg spawn §7- add a spawn spot where you stand",
+            "§f/lg sg undo §7- remove the last spawn spot",
+            "§f/lg sg clear §7- remove all spawn spots",
+            "§f/lg sg lever §7- set the lift lever you're looking at",
+            "§f/lg sg size <blocks> §7- border width",
+            "§f/lg sg save §7- save and close the map");
+
+    private static void help(CommandSender s) {
+        HELP.forEach(s::sendMessage);
+    }
+
+    /** Tab completion for /lg sg ..., args as typed after /lg. */
+    public List<String> complete(String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length == 2) {
+            out.addAll(List.of("list", "edit", "remove", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
+        } else if (args.length == 3) {
+            switch (args[1].toLowerCase(Locale.ROOT)) {
+                case "edit" -> {
+                    out.addAll(names());
+                    // world folders that could be added as new maps
+                    File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
+                    if (folders != null) {
+                        for (File f : folders) {
+                            String n = f.getName();
+                            if (!out.contains(n) && n.startsWith("sg_")) out.add(n);
+                        }
+                    }
+                }
+                case "remove" -> out.addAll(names());
+                case "size" -> out.addAll(List.of("300", "400", "600", "800"));
+                default -> {
+                }
+            }
+        }
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
+        return out;
+    }
 
     public void command(CommandSender s, String[] args) {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
@@ -309,6 +354,10 @@ public class SurvivalGames implements Listener {
             s.sendMessage("§eRemoved " + n + " from the list. Its world folder is still on the server.");
             return;
         }
+        if (sub.isEmpty() || sub.equals("help")) {
+            help(s);
+            return;
+        }
         if (!(s instanceof Player p)) {
             s.sendMessage("Run this in game (or use /lg sg list).");
             return;
@@ -320,8 +369,7 @@ public class SurvivalGames implements Listener {
         World w = editing();
         if (w == null || !p.getWorld().equals(w)) {
             p.sendMessage("§e/lg sg edit <map> §7- open a map (a new folder name adds a map)");
-            p.sendMessage(HELP);
-            p.sendMessage("§e/lg sg list | remove <map>");
+            help(p);
             return;
         }
         String map = data.getString("editing", "");
@@ -375,7 +423,7 @@ public class SurvivalGames implements Listener {
                 pregenThenSave(p, map, w);
                 return;
             }
-            default -> p.sendMessage(HELP);
+            default -> help(p);
         }
         persist();
         refreshMenu();

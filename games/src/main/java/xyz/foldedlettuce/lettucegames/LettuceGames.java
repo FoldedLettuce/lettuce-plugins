@@ -452,6 +452,38 @@ public class LettuceGames extends JavaPlugin {
         return true;
     }
 
+    /** Tab completion for /lg. Other commands keep Bukkit's default (player names). */
+    @Override
+    public List<String> onTabComplete(CommandSender s, org.bukkit.command.Command cmd, String alias, String[] args) {
+        if (!cmd.getName().equals("lettucegames")) return null;
+        if (!s.hasPermission("lettucegames.admin")) return List.of();
+        List<String> options = new ArrayList<>();
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 1) {
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "memory", "hologram", "help"));
+        } else if (sub.equals("sg")) {
+            options.addAll(sg.complete(args));
+        } else if (args.length == 2) {
+            switch (sub) {
+                case "sitout" -> Bukkit.getOnlinePlayers().forEach(p -> options.add(p.getName()));
+                case "end" -> matches.forEach(m -> {
+                    options.add(m.id);
+                    options.add(m.party.leaderName());
+                });
+                case "memory" -> options.add("gc");
+                case "hologram", "holo" -> {
+                    for (Stats.Board b : Stats.Board.values()) options.add(b.name().toLowerCase(Locale.ROOT));
+                    options.add("remove");
+                }
+                default -> {
+                }
+            }
+        }
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
+        return options;
+    }
+
     private boolean admin(CommandSender s, String[] args) {
         if (!s.hasPermission("lettucegames.admin")) {
             s.sendMessage("§cNo permission.");
