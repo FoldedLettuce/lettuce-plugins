@@ -441,10 +441,7 @@ public class ZombieManager implements Listener {
             switch (sub) {
                 case "edit" -> {
                     out.addAll(maps.names());
-                    File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
-                    if (folders != null) {
-                        for (File f : folders) if (f.getName().startsWith("zm_") && !out.contains(f.getName())) out.add(f.getName());
-                    }
+                    for (String n : plugin.worldFolders("zm_")) if (!out.contains(n)) out.add(n);
                 }
                 case "check", "remove" -> out.addAll(maps.names());
                 case "set" -> out.addAll(List.of("spawn", "spawner", "window", "door", "wallbuy"));
@@ -667,9 +664,9 @@ public class ZombieManager implements Listener {
             p.sendMessage("§cSave " + editing().getName() + " first.");
             return;
         }
-        if (Bukkit.getWorld(name) == null && !new File(Bukkit.getWorldContainer(), name).isDirectory()
+        if (Bukkit.getWorld(name) == null && !plugin.hasWorldFolder(name)
                 && !new File(maps.folder(name)).isDirectory()) {
-            p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
+            p.sendMessage("§cNo world folder called " + name + ".");
             return;
         }
         World w = Bukkit.createWorld(new WorldCreator(name));

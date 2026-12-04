@@ -477,10 +477,7 @@ public class FootballManager implements Listener, TabExecutor {
             if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "ten", "fifty"));
             if (sub.equals("check") || sub.equals("remove") || sub.equals("edit")) out.addAll(maps.names());
             if (sub.equals("edit")) {
-                File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
-                if (folders != null) {
-                    for (File f : folders) if (f.getName().startsWith("fb_") && !out.contains(f.getName())) out.add(f.getName());
-                }
+                for (String n : plugin.worldFolders("fb_")) if (!out.contains(n)) out.add(n);
             }
         } else if (args.length == 4 && sub.equals("set") && List.of("endzone", "goal", "ten").contains(args[2].toLowerCase(Locale.ROOT))) {
             out.addAll(List.of("1", "2"));
@@ -603,9 +600,9 @@ public class FootballManager implements Listener, TabExecutor {
             p.sendMessage("§cSave " + editing().getName() + " first.");
             return;
         }
-        if (Bukkit.getWorld(name) == null && !new File(Bukkit.getWorldContainer(), name).isDirectory()
+        if (Bukkit.getWorld(name) == null && !plugin.hasWorldFolder(name)
                 && !new File(maps.folder(name)).isDirectory()) {
-            p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
+            p.sendMessage("§cNo world folder called " + name + ".");
             return;
         }
         World w = Bukkit.createWorld(new WorldCreator(name));
