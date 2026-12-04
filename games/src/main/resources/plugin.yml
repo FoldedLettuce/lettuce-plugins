@@ -1,8 +1,8 @@
 name: LettuceGames
-version: 2.48.0
+version: 2.49.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
-description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber and Zombies
+description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies and American Football
 author: FoldedLettuce
 softdepend: [OldCombatMechanics, WorldGuard, LettuceCore]
 commands:
@@ -51,6 +51,10 @@ commands:
   gadmin:
     description: Open the owner admin menu
     permission: lettucegames.superadmin
+  football:
+    description: American Football, pick your team and check the score
+    aliases: [fb]
+    usage: /football help
   lettucegames:
     description: LettuceGames admin
     aliases: [lg]

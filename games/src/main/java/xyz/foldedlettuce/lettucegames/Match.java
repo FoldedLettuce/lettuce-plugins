@@ -594,7 +594,7 @@ public class Match {
         for (UUID id : roster) {
             Player p = Bukkit.getPlayer(id);
             if (p != null && !Party.sittingOut(id) && plugin.matchFor(p.getWorld()) == null
-                    && !plugin.zombies().busy(p)) players.add(p);
+                    && !plugin.zombies().busy(p) && !plugin.football().busy(p)) players.add(p);
         }
         if (players.isEmpty()) {
             loading = false;
@@ -714,7 +714,8 @@ public class Match {
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
                     && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)
-                    && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)) addSpectator(p);
+                    && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)
+                    && !plugin.football().busy(p) && !plugin.football().inEditMap(p)) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (world != null) world.removePluginChunkTickets(plugin);
@@ -795,6 +796,7 @@ public class Match {
             case ONEINTHECHAMBER -> "§7 One hit kills, arrow or sword. Kills earn arrows. §c/leave §7to quit.";
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
             case ZOMBIES -> "§7 /leave to quit.";
+            case FOOTBALL -> "§7 /leave to quit.";
         });
         broadcast(" ");
 
@@ -1140,6 +1142,7 @@ public class Match {
             case COPSANDROBBERS -> "§9§lC&R §8» §7";
             case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
             case ZOMBIES -> "§2§lZOMBIES §8» §7";
+            case FOOTBALL -> "§a§lFOOTBALL §8» §7";
         };
     }
 

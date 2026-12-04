@@ -31,7 +31,9 @@ public enum Mode {
     ONEINTHECHAMBER("One in the Chamber", "One in the Chamber", "oneinthechamber", Material.BOW, "§e§lONE IN THE CHAMBER",
             "One arrow hit kills. Kills earn arrows.", "Last one with lives left wins."),
     ZOMBIES("Zombies", "Zombies", "zombies", Material.ZOMBIE_HEAD, "§2§lZOMBIES",
-            "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends.");
+            "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends."),
+    FOOTBALL("American Football", "Football", "football", Material.SNOWBALL, "§a§lFOOTBALL",
+            "Whizzers against Claudes, two halves.", "Pass the snowball and score.");
 
     public final String display;
     public final String shortName;

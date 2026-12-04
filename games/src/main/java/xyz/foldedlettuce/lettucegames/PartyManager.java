@@ -321,11 +321,15 @@ public class PartyManager implements CommandExecutor, TabCompleter {
     }
 
     public void toggleReady(Player p) {
+        if (plugin.football().busy(p)) {
+            Msg.send(p, Msg.PARTY, "§cYou're in a Football game. §e/leave §cfirst.");
+            return;
+        }
         if (plugin.zombies().busy(p)) {
             Msg.send(p, Msg.PARTY, "§cYou're in a Zombies game. §e/leave §cfirst.");
             return;
         }
-        if (plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)) {
+        if (plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p) || plugin.football().inEditMap(p)) {
             Msg.send(p, Msg.PARTY, "§cYou're editing a map. §e/leave §cfirst.");
             return;
         }
@@ -504,7 +508,8 @@ public class PartyManager implements CommandExecutor, TabCompleter {
     /** Admin menu: ready up everyone who isn't sitting out and start in 3. @return false if nobody can play */
     public boolean adminStart(Party party) {
         for (Player m : party.online()) if (!Party.sittingOut(m.getUniqueId()) && !plugin.sg().inEditMap(m)
-                && !plugin.zombies().inEditMap(m) && !plugin.zombies().busy(m)) party.ready.add(m.getUniqueId());
+                && !plugin.zombies().inEditMap(m) && !plugin.zombies().busy(m)
+                && !plugin.football().inEditMap(m) && !plugin.football().busy(m)) party.ready.add(m.getUniqueId());
         if (party.ready.isEmpty()) return false;
         party.forced = party.ready.size() < plugin.minPlayers();
         party.broadcast("§eAn admin started the game.");
@@ -557,7 +562,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             }
             int left = party.countdownLeft;
             for (Player m : party.online()) {
-                if (plugin.zombies().busy(m)) continue;
+                if (plugin.zombies().busy(m) || plugin.football().busy(m)) continue;
                 boolean in = !party.everyone || party.ready.contains(m.getUniqueId());
                 if (left <= 10) {
                     m.sendTitle("§c§l" + left, in ? "§7" + party.mode.display + " starting..." : "§7Right-click the dye to join!", 0, 25, 5);

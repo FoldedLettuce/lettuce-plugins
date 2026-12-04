@@ -14,6 +14,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
+import xyz.foldedlettuce.lettucegames.football.FootballManager;
 import xyz.foldedlettuce.lettucegames.zombies.ZombieManager;
 
 import java.io.File;
@@ -52,6 +53,13 @@ public class LettuceGames extends JavaPlugin {
         cleanupOldWorlds(maps.savedNames());
         zombies = new ZombieManager(this);
         Bukkit.getPluginManager().registerEvents(zombies, this);
+        football = new FootballManager(this);
+        Bukkit.getPluginManager().registerEvents(football, this);
+        PluginCommand fb = getCommand("football");
+        if (fb != null) {
+            fb.setExecutor(football);
+            fb.setTabCompleter(football);
+        }
         // after the server's up: load saved maps one at a time, then top up
         Bukkit.getScheduler().runTaskLater(this, maps::loadSaved, 40L);
         Msg.setup(getConfig().getBoolean("parties-enabled", false));
@@ -118,6 +126,7 @@ public class LettuceGames extends JavaPlugin {
         if (stats != null) stats.save();
         Match.clearNoPushTeam();
         if (zombies != null) zombies.shutdown();
+        if (football != null) football.shutdown();
         for (Match m : new ArrayList<>(matches)) {
             for (Player p : m.viewers()) p.teleport(lobby());
             for (World w : new World[]{m.nether, m.world}) {
@@ -153,6 +162,8 @@ public class LettuceGames extends JavaPlugin {
     public Stats stats() { return stats; }
     private ZombieManager zombies;
     public ZombieManager zombies() { return zombies; }
+    private FootballManager football;
+    public FootballManager football() { return football; }
 
     public String worldPrefix() {
         return getConfig().getString("world-prefix", "lg_");
@@ -171,13 +182,17 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public boolean canStartMatch() {
-        return matches.size() + zombies.activeGames() < getConfig().getInt("max-games", 4);
+        return matches.size() + zombies.activeGames() + football.activeGames() < getConfig().getInt("max-games", 4);
     }
 
     public void startMatch(Party party) {
         if (party.inGame() || party.members.isEmpty()) return;
         if (party.mode == Mode.ZOMBIES) {
             zombies.start(party);
+            return;
+        }
+        if (party.mode == Mode.FOOTBALL) {
+            football.start(party);
             return;
         }
         Match m = new Match(this, party);
@@ -236,6 +251,10 @@ public class LettuceGames extends JavaPlugin {
     public void leaveGame(Player p) {
         if (zombies.leave(p)) {
             Msg.send(p, Msg.GAME, "You left Zombies.");
+            return;
+        }
+        if (football.leave(p)) {
+            Msg.send(p, Msg.GAME, "You left Football.");
             return;
         }
         Match m = matchFor(p.getWorld());
@@ -336,7 +355,8 @@ public class LettuceGames extends JavaPlugin {
 
     public void lobbyItems(Player p) {
         if (matchFor(p.getWorld()) != null || sg.inEditMap(p) || zombies.busy(p) && zombies.isGameWorld(p.getWorld())
-                || zombies.inEditMap(p)) return;
+                || zombies.inEditMap(p) || football.inEditMap(p)
+                || football.busy(p) && football.isGameWorld(p.getWorld())) return;
         // creative means building or editing: never wipe what they're holding when someone readies up
         if (p.getGameMode() == GameMode.CREATIVE) return;
         PlayerInventory inv = p.getInventory();
@@ -520,11 +540,13 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "zombies", "memory", "hologram", "help"));
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "zombies", "football", "memory", "hologram", "help"));
         } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc")) {
             options.addAll(sg.complete(args));
         } else if (sub.equals("zombies")) {
             options.addAll(zombies.complete(args));
+        } else if (sub.equals("football")) {
+            options.addAll(football.complete(args));
         } else if (args.length == 2) {
             switch (sub) {
                 case "sitout" -> Bukkit.getOnlinePlayers().forEach(p -> options.add(p.getName()));
@@ -592,12 +614,14 @@ public class LettuceGames extends JavaPlugin {
                 Match m = matchFor(t.getWorld());
                 if (forced && m != null) m.benchPlayer(t, "was sat out by an admin");
                 if (forced && zombies.busy(t)) zombies.leave(t);
+                if (forced && football.busy(t)) football.leave(t);
                 parties.toggleForcedSitOut(t);
                 s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
                         : "§a" + t.getName() + " is back in.");
             }
             case "sg", "cr", "oitc" -> sg.command(s, args);
             case "zombies" -> zombies.command(s, args);
+            case "football" -> football.command(s, args);
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
@@ -646,6 +670,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison");
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
+                s.sendMessage("§f/lg football §7- set up football fields");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 s.sendMessage("§f/lg hologram <wins|kills|kd|...> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");
