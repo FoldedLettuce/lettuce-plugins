@@ -43,7 +43,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         event.setCancelled(true);
         Player p = event.getPlayer();
         p.sendMessage("§a§lLettuce MC commands §7(only the ones you can use)");
-        for (String name : new String[]{"LettuceCore", "LettuceGames", "LettuceRestart"}) {
+        for (String name : new String[]{"LettuceCore", "LettuceGames", "LettuceParkour", "LettuceRestart"}) {
             Plugin plugin = getServer().getPluginManager().getPlugin(name);
             if (plugin == null || !plugin.isEnabled()) continue;
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {

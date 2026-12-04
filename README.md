@@ -6,6 +6,7 @@ Everything custom on the Lettuce MC network.
 |---|---|---|---|
 | `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle) | Games server (Paper) | Gradle, Java 25 |
 | `core/` | LettuceCore: /lobby, /hub, /help, network mutes | Paper backends | Gradle, Java 25 |
+| `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `restart/` | LettuceRestart: weekly restart when the server is empty | Paper and Velocity | `build.sh` (plain JDK) |
 
@@ -17,6 +18,7 @@ Everything custom on the Lettuce MC network.
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, and LettuceChat refuses `/duty` |
+| `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |
@@ -35,9 +37,9 @@ Update this README (and the plugin's own) when commands change.
 
 ## Building
 
-CI builds all four on every push. Locally you need JDK 25:
+CI builds all five on every push. Locally you need JDK 25:
 
-    cd games && chmod +x gradlew && ./gradlew build --no-daemon     # same for core/ and chat/
+    cd games && chmod +x gradlew && ./gradlew build --no-daemon     # same for core/, parkour/ and chat/
     cd restart && bash build.sh
 
 Jars come out as `<Name>-<version>.jar`. Bump `version` in the plugin's `build.gradle.kts` and its plugin descriptor
@@ -45,7 +47,7 @@ Jars come out as `<Name>-<version>.jar`. Bump `version` in the plugin's `build.g
 
 ## Releasing
 
-Every push to `main` builds and publishes a release named `vYYYY.MM.DD-b<run number>` with all four jars. Nothing to run.
+Every push to `main` builds and publishes a release named `vYYYY.MM.DD-b<run number>` with all five jars. Nothing to run.
 Pushing a `v*` tag by hand also works and uses that tag name.
 
 ## Deploying

@@ -31,6 +31,10 @@ jobs:
         working-directory: core
         run: chmod +x gradlew && ./gradlew build --no-daemon
 
+      - name: LettuceParkour
+        working-directory: parkour
+        run: chmod +x gradlew && ./gradlew build --no-daemon
+
       - name: LettuceChat
         working-directory: chat
         run: chmod +x gradlew && ./gradlew build --no-daemon
@@ -44,6 +48,7 @@ jobs:
           mkdir -p dist
           cp games/build/libs/LettuceGames-*.jar dist/
           cp core/build/libs/LettuceCore-*.jar dist/
+          cp parkour/build/libs/LettuceParkour-*.jar dist/
           cp chat/build/libs/LettuceChat-*.jar dist/
           cp restart/LettuceRestart-*.jar dist/
           ls -la dist
@@ -62,7 +67,7 @@ jobs:
             echo "name=v$(date -u +%Y.%m.%d)-b${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
 
-      # every push to main (and every manual tag) becomes a release with all four jars
+      # every push to main (and every manual tag) becomes a release with all the jars
       - name: Publish release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
