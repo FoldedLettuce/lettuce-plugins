@@ -5,7 +5,7 @@ Everything custom on the Lettuce MC network.
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
 | `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle) | Games server (Paper) | Gradle, Java 25 |
-| `core/` | LettuceCore: /lobby, /hub, /help, network mutes | Paper backends | Gradle, Java 25 |
+| `core/` | LettuceCore: /lobby, /hub, /help, /maps, network mutes | Paper backends | Gradle, Java 25 |
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `sleep/` | LettuceSleep: stops idle servers and wakes them on join (see [sleep/README.md](sleep/README.md)) | Velocity proxy | Gradle |
@@ -17,6 +17,7 @@ Everything custom on the Lettuce MC network.
 |---|---|---|
 | `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
+| `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, and LettuceChat refuses `/duty` |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |

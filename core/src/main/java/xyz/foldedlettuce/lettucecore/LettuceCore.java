@@ -25,6 +25,10 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     public void onEnable() {
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getPluginManager().registerEvents(this, this);
+        MapsMenu maps = new MapsMenu(this);
+        getCommand("maps").setExecutor(maps);
+        getCommand("maps").setTabCompleter(maps);
+        if (MapsMenu.available(this)) getServer().getPluginManager().registerEvents(maps, this);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -47,6 +51,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             Plugin plugin = getServer().getPluginManager().getPlugin(name);
             if (plugin == null || !plugin.isEnabled()) continue;
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {
+                if (c.getKey().equals("maps") && !MapsMenu.available(this)) continue;
                 Object perm = c.getValue().get("permission");
                 if (perm != null && !p.hasPermission(perm.toString())) continue;
                 Object aliases = c.getValue().get("aliases");
