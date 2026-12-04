@@ -206,6 +206,11 @@ public enum Setting {
             new String[]{"Arrows a kill earns you."},
             new String[]{"1", "2", "3", "5"}, new int[]{1, 2, 3, 5}, 0),
 
+    // ---------- zombies ----------
+    ZM_MAP(Cat.SETTINGS, "Zombies Map", Material.FILLED_MAP,
+            new String[]{"Which map to play."},
+            new String[]{"Random"}, new int[]{0}, 0),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -439,7 +444,7 @@ public enum Setting {
     }
 
     /** For settings whose choices are only known while running (the Survival Games map list). */
-    void options(String[] names) {
+    public void options(String[] names) {
         labels = names;
         values = new int[names.length];
         for (int i = 0; i < names.length; i++) values[i] = i;
@@ -528,6 +533,8 @@ public enum Setting {
     }
 
     public boolean in(Mode m) {
+        // zombies has its own rules in config.yml, only the map is picked in the menu
+        if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
     }

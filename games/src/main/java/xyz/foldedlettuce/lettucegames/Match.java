@@ -593,7 +593,8 @@ public class Match {
         List<Player> players = new ArrayList<>();
         for (UUID id : roster) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null && !Party.sittingOut(id) && plugin.matchFor(p.getWorld()) == null) players.add(p);
+            if (p != null && !Party.sittingOut(id) && plugin.matchFor(p.getWorld()) == null
+                    && !plugin.zombies().busy(p)) players.add(p);
         }
         if (players.isEmpty()) {
             loading = false;
@@ -712,7 +713,8 @@ public class Match {
         // anyone sitting out drops in as a spectator (AFK people stay in the waiting area)
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
-                    && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)) addSpectator(p);
+                    && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)
+                    && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (world != null) world.removePluginChunkTickets(plugin);
@@ -792,6 +794,7 @@ public class Match {
             case COPSANDROBBERS -> "§7 One robber escaping wins it. Cops hold them until time runs out. §c/leave §7to quit.";
             case ONEINTHECHAMBER -> "§7 One hit kills, arrow or sword. Kills earn arrows. §c/leave §7to quit.";
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
+            case ZOMBIES -> "§7 /leave to quit.";
         });
         broadcast(" ");
 
@@ -1136,6 +1139,7 @@ public class Match {
             case SURVIVALGAMES -> "§6§lSG §8» §7";
             case COPSANDROBBERS -> "§9§lC&R §8» §7";
             case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
+            case ZOMBIES -> "§2§lZOMBIES §8» §7";
         };
     }
 

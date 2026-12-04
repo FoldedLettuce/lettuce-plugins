@@ -707,3 +707,37 @@ combat:
 survivalgames:
   # chests this close to the middle get the better loot
   middle-radius: 20
+
+# Zombies. Anything left out uses these values.
+zombies:
+  max-players: 4
+  start-points: 500
+  points:
+    hit: 10
+    kill: 60
+    headshot-kill: 100
+    melee-kill: 130
+    repair: 10
+    repair-cap-per-round: 100
+  health-base: 150
+  health-per-round: 100
+  health-growth: 1.1
+  zombies-base: 6
+  zombies-per-round: 2
+  per-extra-player: 0.5
+  max-alive: 24
+  base-speed: 0.2
+  max-speed: 0.32
+  hit-damage: 8
+  knife-damage: 150
+  regen-seconds: 5
+  bleedout-seconds: 45
+  revive-seconds: 5
+  break-seconds: 10
+  tear-ticks: 30
+  stuck-seconds: 45
+  guns:
+    pistol: {damage: 40, clip: 8, reserve: 80, fire-ticks: 6, reload-ticks: 30}
+    smg: {price: 1000, damage: 35, clip: 30, reserve: 150, fire-ticks: 3, reload-ticks: 35}
+    shotgun: {price: 1500, damage: 45, clip: 6, reserve: 48, fire-ticks: 18, reload-ticks: 40}
+    rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
