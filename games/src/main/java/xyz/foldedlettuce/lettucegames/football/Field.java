@@ -44,6 +44,20 @@ class Field {
         return l;
     }
 
+    /** Spots one block wide from sideline to sideline at this yard, on the turf. */
+    java.util.List<Location> line(World w, double yard) {
+        Vector at = mid.clone().add(axis.clone().multiply((yard - 50) * blocksPerYard));
+        // centered on the selected field, wherever across it the 50 was marked from
+        at.add(side.clone().multiply(play.getCenter().subtract(at).dot(side)));
+        java.util.List<Location> out = new java.util.ArrayList<>();
+        for (double t = -halfWidth + 0.25; t < halfWidth; t += 0.5) {
+            Vector v = at.clone().add(side.clone().multiply(t));
+            Location l = new Location(w, v.getX(), ground - 0.05, v.getZ());
+            if (flat(play, l)) out.add(l);
+        }
+        return out;
+    }
+
     private static boolean flat(BoundingBox b, Location l) {
         return l.getX() >= b.getMinX() && l.getX() <= b.getMaxX() && l.getZ() >= b.getMinZ() && l.getZ() <= b.getMaxZ();
     }

@@ -748,7 +748,6 @@ football:
   fewest-players: 3
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1
-  play-clock: 20
   sack-grace-seconds: 10
   timeouts-per-half: 3
   timeout-length: 10

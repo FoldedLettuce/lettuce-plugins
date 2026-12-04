@@ -145,7 +145,7 @@ public class FootballManager implements Listener, TabExecutor {
             return;
         }
         FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60,
-                party.settings.get(Setting.FB_SPEED) == 1);
+                party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK));
         split(game, joining);
         for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         games.add(game);
@@ -402,6 +402,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§f/football help §7- this");
         s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fsneak §7to snap, drop key to step down.");
         s.sendMessage("§7Right-click the snowball to pass or kick. Hit the ball carrier to bring them down.");
+        s.sendMessage("§7The blue line is the line of scrimmage, yellow is the first down.");
         s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");
         s.sendMessage("§7Touchdown 6, then kick the extra point for 1 (run it in for 2). Field goal 3, safety 2.");
         s.sendMessage("§7With an odd number of players, one is all-time defense for both teams.");

@@ -10,6 +10,8 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.inventory.ItemStack;
@@ -50,6 +52,10 @@ class FootballGame {
     private final boolean defenseBoost;
     /** with an odd number of players, this one is on whichever side is defending */
     UUID allTime;
+    /** seconds, 0 is no play clock */
+    private final int playClockSeconds;
+    /** turf under the painted lines, to put back */
+    private final Map<Block, BlockData> painted = new LinkedHashMap<>();
     /** the kick for the extra point after a touchdown, no game clock */
     private boolean tryDown;
     private boolean kneeling;
@@ -90,8 +96,9 @@ class FootballGame {
     /** progress of the spot of a pass interference foul, or -1000 */
     private double interference = -1000;
 
-    FootballGame(LettuceGames plugin, FootballManager manager, String map, int halfSeconds, boolean defenseBoost) {
+    FootballGame(LettuceGames plugin, FootballManager manager, String map, int halfSeconds, boolean defenseBoost, int playClockSeconds) {
         this.defenseBoost = defenseBoost;
+        this.playClockSeconds = playClockSeconds;
         this.plugin = plugin;
         this.manager = manager;
         this.map = map;
@@ -350,6 +357,7 @@ class FootballGame {
             return;
         }
         clearPlay();
+        unpaint();
         tryDown = false;
         evenUp();
         clockRunning = false;
@@ -403,6 +411,27 @@ class FootballGame {
         return n[Math.min(down, 4) - 1] + " & " + to + " at " + where;
     }
 
+    private void unpaint() {
+        painted.forEach((block, was) -> block.setBlockData(was, false));
+        painted.clear();
+    }
+
+    private void paint(double progress, Material color) {
+        for (Location l : field.line(world, yardOf(progress))) {
+            Block b = l.getBlock();
+            if (!b.getType().isSolid()) continue;
+            painted.putIfAbsent(b, b.getBlockData());
+            b.setType(color, false);
+        }
+    }
+
+    /** Blue line of scrimmage and yellow first down line. */
+    private void paintLines() {
+        unpaint();
+        if (!tryDown && firstDown < 100) paint(firstDown, Material.YELLOW_CONCRETE);
+        paint(los, Material.BLUE_CONCRETE);
+    }
+
     /** Lines everyone up and starts the play clock. */
     private void set() {
         if (checkClockExpired()) return;
@@ -410,7 +439,8 @@ class FootballGame {
         evenUp();
         if (tryDown) call = Call.FIELD_GOAL;
         phase = Phase.SET;
-        phaseEnds = tick + num("play-clock", 20) * 20L;
+        phaseEnds = tick + playClockSeconds * 20L;
+        paintLines();
         snapAllowedAt = tick + 20;
         place(offense, los - 3, null);
         place(offense.other(), los + 3, null);
@@ -512,9 +542,6 @@ class FootballGame {
     }
 
     private void setTick() {
-        long left = (phaseEnds - tick + 19) / 20;
-        if (left <= 3 && left > 0 && left != lastTickSound) sound("block.note_block.hat", 1f, 1.2f);
-        lastTickSound = left;
         if (tick >= snapAllowedAt) {
             for (Player p : team(offense)) {
                 if (progress(p.getLocation()) > los + 0.5) {
@@ -523,6 +550,10 @@ class FootballGame {
                 }
             }
         }
+        if (playClockSeconds == 0) return;
+        long left = (phaseEnds - tick + 19) / 20;
+        if (left <= 3 && left > 0 && left != lastTickSound) sound("block.note_block.hat", 1f, 1.2f);
+        lastTickSound = left;
         if (tick >= phaseEnds) penalty(offense, 5, "Delay of game", offense.display);
     }
 
@@ -1089,7 +1120,8 @@ class FootballGame {
         for (Player p : online()) {
             if (phase == Phase.SET) {
                 boolean qb = p.getUniqueId().equals(quarterback);
-                p.sendActionBar("§ePlay clock §f" + playClock + (qb ? " §8• §aSneak to snap" : ""));
+                String time = playClockSeconds == 0 ? "§7No play clock" : "§ePlay clock §f" + playClock;
+                p.sendActionBar(time + (qb ? " §8• §aSneak to snap" : ""));
             } else if (phase == Phase.KICKOFF) {
                 p.sendActionBar("§eKickoff in §f" + playClock);
             } else if (phase == Phase.LIVE && p.getUniqueId().equals(carrier) && graceOn()) {
