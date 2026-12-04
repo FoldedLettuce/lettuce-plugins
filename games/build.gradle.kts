@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "xyz.foldedlettuce"
-version = "2.44.0" // keep in sync with src/main/resources/plugin.yml
+version = "2.44.1" // keep in sync with src/main/resources/plugin.yml
 
 repositories {
     mavenCentral()
@@ -24,3 +24,17 @@ tasks.jar {
     // jar comes out as build/libs/LettuceGames-<version>.jar
     archiveFileName.set("LettuceGames-${project.version}.jar")
 }
+
+// Map messages are shared by /lg sg, /lg cr and /lg oitc, so a typed-out command ends up wrong in two of the three.
+val checkMapCommands by tasks.registering {
+    val sources = files("src/main/java/xyz/foldedlettuce/lettucegames/SurvivalGames.java")
+    inputs.files(sources)
+    doLast {
+        val typed = Regex("\"[^\"]*/lg (sg|cr|oitc)")
+        val bad = sources.files.flatMap { f ->
+            f.readLines().mapIndexedNotNull { i, line -> if (typed.containsMatchIn(line)) "${f.name}:${i + 1}" else null }
+        }
+        if (bad.isNotEmpty()) throw GradleException("Use cmd(type) instead of typing a map command: $bad")
+    }
+}
+tasks.compileJava { dependsOn(checkMapCommands) }

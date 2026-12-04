@@ -44,7 +44,7 @@ public enum Mode {
         this.desc = desc;
     }
 
-    /** Modes played on a saved map set up with /lg sg or /lg cr. */
+    /** Modes played on a saved map, each with its own setup command. */
     public boolean isArena() {
         return this == SURVIVALGAMES || this == COPSANDROBBERS || this == ONEINTHECHAMBER;
     }
