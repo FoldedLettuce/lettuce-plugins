@@ -42,6 +42,8 @@ public class LettuceGames extends JavaPlugin {
         worldWatch = new WorldWatch(this);
         worldWatch.start();
         Bukkit.getPluginManager().registerEvents(new WorldGuardCleanup(this), this);
+        dragons = new VictoryDragon(this);
+        Bukkit.getPluginManager().registerEvents(dragons, this);
         maps = new MapPool(this);
         sg = new SurvivalGames(this);
         Bukkit.getPluginManager().registerEvents(sg, this);
@@ -108,6 +110,7 @@ public class LettuceGames extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (dragons != null) dragons.stopAll();
         if (stats != null) stats.save();
         Match.clearNoPushTeam();
         for (Match m : new ArrayList<>(matches)) {
@@ -189,6 +192,12 @@ public class LettuceGames extends JavaPlugin {
             party.ready.clear();
             for (Player p : party.online()) sendToLobby(p);
         }
+    }
+
+    private VictoryDragon dragons;
+
+    public VictoryDragon dragons() {
+        return dragons;
     }
 
     public void unregisterMatch(Match m) {
@@ -283,6 +292,7 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public void sendToLobby(Player p) {
+        dragons.stop(p);
         resetPlayer(p, GameMode.ADVENTURE);
         p.setInvisible(false);
         p.setCollidable(true);
