@@ -534,7 +534,7 @@ public class Match {
         // anyone sitting out drops in as a spectator (AFK people stay in the waiting area)
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
-                    && plugin.matchFor(p.getWorld()) == null) addSpectator(p);
+                    && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (world != null) world.removePluginChunkTickets(plugin);

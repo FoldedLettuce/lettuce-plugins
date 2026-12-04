@@ -49,9 +49,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -72,17 +75,35 @@ public class SurvivalGames implements Listener {
         this.data = YamlConfiguration.loadConfiguration(file);
         migrate();
         refreshMenu();
+        // catches going on or off /duty while standing in the map
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::syncEditPerms), 40L, 40L);
     }
 
     // ------------------------------------------------------------------ WorldEdit while editing
 
-    /** temporary WorldEdit grants, only held while an admin is inside the map being edited */
+    /** non-admins an admin has let in to help, until they're uninvited, disconnect or the map is saved */
+    private final Set<UUID> invited = new HashSet<>();
+
+    private static boolean admin(Player p) {
+        return p.hasPermission("lettucegames.admin") || AdminMenu.isAdmin(p);
+    }
+
+    /** Standing in the open map with the right to work on it. */
+    public boolean isEditor(Player p) {
+        World w = editing();
+        return w != null && p.getWorld().equals(w) && (admin(p) || invited.contains(p.getUniqueId()));
+    }
+
+    public boolean inEditMap(Player p) {
+        World w = editing();
+        return w != null && p.getWorld().equals(w);
+    }
+
+    /** temporary WorldEdit grants, only held while an editor is inside the map being edited */
     private final Map<UUID, PermissionAttachment> editPerms = new HashMap<>();
 
     private void syncEditPerms(Player p) {
-        World w = editing();
-        boolean should = w != null && p.getWorld().equals(w)
-                && (p.hasPermission("lettucegames.admin") || AdminMenu.isAdmin(p));
+        boolean should = isEditor(p);
         PermissionAttachment held = editPerms.get(p.getUniqueId());
         if (should == (held != null)) return;
         if (should) {
@@ -113,13 +134,14 @@ public class SurvivalGames implements Listener {
 
     @EventHandler
     public void onEditorQuit(PlayerQuitEvent e) {
+        invited.remove(e.getPlayer().getUniqueId());
         dropEditPerms(e.getPlayer());
     }
 
     // ------------------------------------------------------------------ arenas
 
     /** most maps the settings menu can list */
-    private static final int MAX_MAPS = 16;
+    private static final int MAX_MAPS = 32;
 
     /** Every map that's been set up or opened, by folder name. */
     public List<String> names() {
@@ -131,10 +153,30 @@ public class SurvivalGames implements Listener {
         return "maps." + map + "." + what;
     }
 
+    /** The world folder a map is played in. Several maps can be areas of the same world. */
+    private String worldOf(String map) {
+        return data.getString(key(map, "world"), map);
+    }
+
+    private List<String> areasIn(String world) {
+        List<String> out = new ArrayList<>(names());
+        out.removeIf(n -> !worldOf(n).equals(world));
+        return out;
+    }
+
+    /** The map the setup commands currently apply to, or "" if nothing is open. */
+    private String target() {
+        String world = data.getString("editing", "");
+        String t = data.getString("target", "");
+        if (!t.isEmpty() && names().contains(t) && worldOf(t).equals(world)) return t;
+        List<String> areas = areasIn(world);
+        return areas.isEmpty() || areas.contains(world) ? world : areas.get(0);
+    }
+
     /** What's still missing before this map can be played, or null if it's ready. */
     public String problem(String map) {
         if (map == null) return "no map is ready (/lg sg list).";
-        if (map.equals(data.getString("editing", "")) && editing() != null) return map + " is open for editing (/lg sg save).";
+        if (editing() != null && worldOf(map).equals(editing().getName())) return map + " is open for editing (/lg sg save).";
         String folder = data.getString(key(map, "folder"), "");
         if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (/lg sg save).";
         if (data.getStringList(key(map, "spawns")).size() < 2) return map + " needs at least 2 spawn spots (/lg sg spawn).";
@@ -152,7 +194,7 @@ public class SurvivalGames implements Listener {
     }
 
     public int radius(String map) {
-        return Math.max(50, data.getInt(key(map, "size"), 600) / 2);
+        return Math.max(15, data.getInt(key(map, "size"), 600) / 2);
     }
 
     /** Puts the map names into the Map setting. */
@@ -288,6 +330,10 @@ public class SurvivalGames implements Listener {
             "§f/lg sg list §7- every map and whether it's ready",
             "§f/lg sg edit <map> §7- open a map (a new folder name adds a map)",
             "§f/lg sg remove <map> §7- take a map off the list",
+            "§f/lg sg join §7- join the map that's open",
+            "§f/lg sg area <name> §7- add or switch to a smaller map inside the open world",
+            "§f/lg sg invite <player> §7- bring someone in to help edit",
+            "§f/lg sg uninvite <player> §7- remove a helper",
             "§7While standing in the open map:",
             "§f/lg sg middle §7- set the middle where you stand",
             "§f/lg sg spawn §7- add a spawn spot where you stand",
@@ -305,7 +351,7 @@ public class SurvivalGames implements Listener {
     public List<String> complete(String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "remove", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
+            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
                 case "edit" -> {
@@ -319,8 +365,17 @@ public class SurvivalGames implements Listener {
                         }
                     }
                 }
+                case "invite" -> Bukkit.getOnlinePlayers().forEach(o -> {
+                    if (!isEditor(o)) out.add(o.getName());
+                });
+                case "uninvite" -> Bukkit.getOnlinePlayers().forEach(o -> {
+                    if (invited.contains(o.getUniqueId())) out.add(o.getName());
+                });
+                case "area" -> {
+                    if (editing() != null) out.addAll(areasIn(editing().getName()));
+                }
                 case "remove" -> out.addAll(names());
-                case "size" -> out.addAll(List.of("300", "400", "600", "800"));
+                case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
                 }
             }
@@ -336,7 +391,7 @@ public class SurvivalGames implements Listener {
             if (names().isEmpty()) s.sendMessage("§eNo maps yet. /lg sg edit <folder>");
             for (String n : names()) {
                 String problem = problem(n);
-                s.sendMessage("§f" + n + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
+                s.sendMessage("§f" + n + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
                         + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
             }
@@ -344,8 +399,8 @@ public class SurvivalGames implements Listener {
         }
         if (sub.equals("remove")) {
             String n = args.length > 2 ? args[2] : "";
-            if (!names().contains(n) || n.equals(data.getString("editing", ""))) {
-                s.sendMessage("§c/lg sg remove <map> §7(see /lg sg list, save it first if it's open)");
+            if (!names().contains(n) || (editing() != null && n.equals(target()))) {
+                s.sendMessage("§c/lg sg remove <map> §7(see /lg sg list, you can't remove the one being set up)");
                 return;
             }
             data.set("maps." + n, null);
@@ -358,6 +413,17 @@ public class SurvivalGames implements Listener {
             help(s);
             return;
         }
+        if (sub.equals("invite") || sub.equals("uninvite")) {
+            Player t = args.length > 2 ? Bukkit.getPlayerExact(args[2]) : null;
+            if (t == null) {
+                s.sendMessage("§c/lg sg " + sub + " <player> §7(they need to be on this server)");
+            } else if (sub.equals("invite")) {
+                invite(s, t);
+            } else {
+                uninvite(s, t);
+            }
+            return;
+        }
         if (!(s instanceof Player p)) {
             s.sendMessage("Run this in game (or use /lg sg list).");
             return;
@@ -366,13 +432,21 @@ public class SurvivalGames implements Listener {
             edit(p, args.length > 2 ? args[2] : null);
             return;
         }
+        if (sub.equals("join")) {
+            join(p);
+            return;
+        }
         World w = editing();
         if (w == null || !p.getWorld().equals(w)) {
             p.sendMessage("§e/lg sg edit <map> §7- open a map (a new folder name adds a map)");
             help(p);
             return;
         }
-        String map = data.getString("editing", "");
+        if (sub.equals("area")) {
+            area(p, w, args.length > 2 ? args[2] : null);
+            return;
+        }
+        String map = target();
         List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
         switch (sub) {
             case "middle" -> {
@@ -383,7 +457,7 @@ public class SurvivalGames implements Listener {
             case "spawn" -> {
                 spawns.add(write(p.getLocation()));
                 data.set(key(map, "spawns"), spawns);
-                p.sendMessage("§aSpot #" + spawns.size() + " added.");
+                p.sendMessage("§aSpot #" + spawns.size() + " added to " + map + ".");
             }
             case "lever" -> {
                 Block b = p.getTargetBlockExact(6);
@@ -392,21 +466,21 @@ public class SurvivalGames implements Listener {
                     return;
                 }
                 data.set(key(map, "lever"), b.getX() + "," + b.getY() + "," + b.getZ());
-                p.sendMessage("§aLift lever set. Leave it in the lowered position when you save.");
+                p.sendMessage("§aLift lever set for " + map + ". Leave it in the lowered position when you save.");
             }
             case "undo" -> {
                 if (!spawns.isEmpty()) spawns.remove(spawns.size() - 1);
                 data.set(key(map, "spawns"), spawns);
-                p.sendMessage("§e" + spawns.size() + " spots left.");
+                p.sendMessage("§e" + spawns.size() + " spots left in " + map + ".");
             }
             case "clear" -> {
                 data.set(key(map, "spawns"), new ArrayList<String>());
-                p.sendMessage("§eAll spots cleared.");
+                p.sendMessage("§eAll spots cleared in " + map + ".");
             }
             case "size" -> {
                 try {
-                    data.set(key(map, "size"), Math.max(100, Integer.parseInt(args[2])));
-                    p.sendMessage("§aBorder size is " + radius(map) * 2 + " blocks across.");
+                    data.set(key(map, "size"), Math.max(30, Integer.parseInt(args[2])));
+                    p.sendMessage("§aBorder size for " + map + " is " + radius(map) * 2 + " blocks across.");
                 } catch (RuntimeException e) {
                     p.sendMessage("§c/lg sg size <blocks across>");
                 }
@@ -416,11 +490,11 @@ public class SurvivalGames implements Listener {
                     p.sendMessage("§eAlready saving, hang on.");
                     return;
                 }
-                if (!data.contains(key(map, "middle"))) {
-                    p.sendMessage("§cSet the middle first (/lg sg middle).");
+                if (areasIn(w.getName()).stream().noneMatch(n -> data.contains(key(n, "middle")))) {
+                    p.sendMessage("§cSet a middle first (/lg sg middle).");
                     return;
                 }
-                pregenThenSave(p, map, w);
+                pregenThenSave(p, w);
                 return;
             }
             default -> help(p);
@@ -431,14 +505,22 @@ public class SurvivalGames implements Listener {
 
     private boolean saving = false;
 
-    /** Loads the whole playing area once (converting old chunks and filling in scenery), then saves the map. */
-    private void pregenThenSave(Player p, String map, World w) {
+    /** Loads every play area in the world once (converting old chunks and filling in scenery), then saves it. */
+    private void pregenThenSave(Player p, World w) {
         saving = true;
-        int r = (radius(map) + Math.max(0, plugin.getConfig().getInt("pregen.margin-blocks", 64)) + 15) / 16;
+        String map = w.getName();
+        Map<Long, int[]> chunks = new LinkedHashMap<>();
+        for (String n : areasIn(map)) {
+            if (!data.contains(key(n, "middle"))) continue;
+            int r = (radius(n) + Math.max(0, plugin.getConfig().getInt("pregen.margin-blocks", 64)) + 15) / 16;
+            for (int[] c : ChunkWork.square(middle(n, w), Math.min(r, 80))) {
+                chunks.putIfAbsent(((long) c[0] << 32) ^ (c[1] & 0xffffffffL), c);
+            }
+        }
         p.sendMessage("§ePreparing the whole map before saving, this can take a few minutes. Don't restart.");
-        ChunkWork.Job job = ChunkWork.load(plugin, w, ChunkWork.square(middle(map, w), Math.min(r, 80)), 4, () -> {
+        ChunkWork.Job job = ChunkWork.load(plugin, w, new ArrayList<>(chunks.values()), 4, () -> {
             saving = false;
-            finishSave(p, map, w);
+            finishSave(p, w);
         });
         new org.bukkit.scheduler.BukkitRunnable() {
             @Override
@@ -453,13 +535,16 @@ public class SurvivalGames implements Listener {
         }.runTaskTimer(plugin, 20L, 20L);
     }
 
-    private void finishSave(Player p, String map, World w) {
+    private void finishSave(Player p, World w) {
         w.save();
-        data.set(key(map, "folder"), w.getWorldFolder().getAbsolutePath());
+        String map = w.getName();
+        for (String n : areasIn(map)) data.set(key(n, "folder"), w.getWorldFolder().getAbsolutePath());
         data.set("editing", null);
+        invited.clear();
         for (Player other : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(other);
         boolean unloaded = Bukkit.unloadWorld(w, true);
-        if (!unloaded) data.set("editing", w.getName());
+        if (!unloaded) data.set("editing", map);
+        else data.set("target", null);
         p.sendMessage(unloaded ? "§aSaved " + map + "." : "§cCouldn't unload the map, try save again.");
         persist();
         refreshMenu();
@@ -471,11 +556,12 @@ public class SurvivalGames implements Listener {
             p.sendMessage("§c/lg sg edit <map> §7Maps: " + String.join(", ", names()));
             return;
         }
-        if (editing() != null && !editing().getName().equals(name)) {
+        String world = worldOf(name);
+        if (editing() != null && !editing().getName().equals(world)) {
             p.sendMessage("§cSave " + editing().getName() + " first (stand in it, /lg sg save).");
             return;
         }
-        if (name.startsWith(plugin.worldPrefix()) || !name.matches("[a-z0-9_\\-]+") || name.equals("random")) {
+        if (!validName(name)) {
             p.sendMessage("§cUse a lowercase folder name that doesn't start with " + plugin.worldPrefix());
             return;
         }
@@ -484,26 +570,130 @@ public class SurvivalGames implements Listener {
             return;
         }
         String saved = data.getString(key(name, "folder"), "");
-        boolean known = Bukkit.getWorld(name) != null || new File(Bukkit.getWorldContainer(), name).isDirectory()
+        boolean known = Bukkit.getWorld(world) != null || new File(Bukkit.getWorldContainer(), world).isDirectory()
                 || (!saved.isEmpty() && new File(saved).isDirectory());
         if (!known) {
-            p.sendMessage("§cNo folder called " + name + " in the server's main directory.");
+            p.sendMessage("§cNo folder called " + world + " in the server's main directory.");
             return;
         }
-        World w = Bukkit.createWorld(new WorldCreator(name));
+        World w = Bukkit.createWorld(new WorldCreator(world));
         if (w == null) {
             p.sendMessage("§cCouldn't load it. Check the console.");
             return;
         }
         w.setAutoSave(true);
-        data.set("editing", name);
+        data.set("editing", world);
+        data.set("target", name);
         if (!names().contains(name)) data.set(key(name, "size"), 600);
         persist();
         refreshMenu();
-        p.teleport(data.contains(key(name, "middle")) ? middle(name, w) : w.getSpawnLocation());
-        p.setGameMode(GameMode.CREATIVE);
-        syncEditPerms(p); // covers running edit while already standing in the map
-        p.sendMessage("§aEditing " + name + ". Set §f/lg sg middle§a, §fspawn§a, §fsize§a (and §flever§a if it has a lift), then §fsave§a.");
+        boolean alreadyHere = p.getWorld().equals(w);
+        enter(p, w);
+        if (alreadyHere && data.contains(key(name, "middle"))) p.teleport(middle(name, w));
+        p.sendMessage("§aEditing " + name + (world.equals(name) ? "" : " in " + world) + ". Set §f/lg sg middle§a, §fspawn§a, §fsize§a (and §flever§a if it has a lift), then §fsave§a.");
+    }
+
+    private boolean validName(String name) {
+        return name.matches("[a-z0-9_\\-]+") && !name.startsWith(plugin.worldPrefix()) && !name.equals("random");
+    }
+
+    /** Adds a new play area inside the open world, or switches setup to one that's already there. */
+    private void area(Player p, World w, String name) {
+        if (name == null) {
+            p.sendMessage("§c/lg sg area <name> §7Setting up: " + target() + ". In this world: " + String.join(", ", areasIn(w.getName())));
+            return;
+        }
+        boolean exists = names().contains(name);
+        if (exists && !worldOf(name).equals(w.getName())) {
+            p.sendMessage("§c" + name + " is already a map in another world.");
+            return;
+        }
+        if (!exists) {
+            if (!validName(name) || new File(Bukkit.getWorldContainer(), name).isDirectory()) {
+                p.sendMessage("§cUse a new lowercase name that isn't a world folder and doesn't start with " + plugin.worldPrefix());
+                return;
+            }
+            if (names().size() >= MAX_MAPS) {
+                p.sendMessage("§cThat's the most maps the menu holds. Remove one first.");
+                return;
+            }
+            data.set(key(name, "world"), w.getName());
+            data.set(key(name, "size"), 150);
+        }
+        data.set("target", name);
+        persist();
+        refreshMenu();
+        if (exists && data.contains(key(name, "middle"))) p.teleport(middle(name, w));
+        for (Player other : w.getPlayers()) {
+            other.sendMessage("§aNow setting up " + name + (exists ? "." : " (new). Set its §fmiddle§a, §fspawn§as and §fsize§a."));
+        }
+    }
+
+    // ------------------------------------------------------------------ editing together
+
+    /** Moves someone into the open map in creative, from the waiting area or from where they already stand in it. */
+    private void enter(Player p, World w) {
+        String map = target();
+        boolean arriving = !p.getWorld().equals(w);
+        // so a game starting in the waiting area doesn't pull them out
+        plugin.parties().unready(p);
+        // empties the waiting area hotbar items
+        if (arriving) plugin.resetPlayer(p, GameMode.CREATIVE);
+        else p.setGameMode(GameMode.CREATIVE);
+        if (arriving) p.teleport(data.contains(key(map, "middle")) ? middle(map, w) : w.getSpawnLocation());
+        syncEditPerms(p); // covers already standing in the map
+    }
+
+    private void join(Player p) {
+        World w = editing();
+        if (w == null) {
+            p.sendMessage("§cNo map is open. §7/lg sg edit <map>");
+            return;
+        }
+        if (plugin.matchFor(p.getWorld()) != null) {
+            p.sendMessage("§cLeave your game first (/leave).");
+            return;
+        }
+        if (p.getWorld().equals(w)) {
+            p.sendMessage("§eYou're already in " + w.getName() + ".");
+            return;
+        }
+        for (Player other : w.getPlayers()) other.sendMessage("§e" + p.getName() + " §7joined the edit.");
+        enter(p, w);
+        p.sendMessage("§aEditing " + w.getName() + ". §f/leave §ato head back.");
+    }
+
+    private void invite(CommandSender s, Player t) {
+        World w = editing();
+        if (w == null) {
+            s.sendMessage("§cOpen a map first. §7/lg sg edit <map>");
+            return;
+        }
+        if (isEditor(t)) {
+            s.sendMessage("§e" + t.getName() + " is already editing.");
+            return;
+        }
+        if (plugin.matchFor(t.getWorld()) != null) {
+            s.sendMessage("§c" + t.getName() + " is in a game. They need to /leave first.");
+            return;
+        }
+        invited.add(t.getUniqueId());
+        enter(t, w);
+        t.sendMessage("§a" + s.getName() + " invited you to edit " + w.getName() + ". WorldEdit is on, §f/leave §ato head back.");
+        s.sendMessage("§aBrought " + t.getName() + " in to edit " + w.getName() + ".");
+    }
+
+    private void uninvite(CommandSender s, Player t) {
+        if (!invited.remove(t.getUniqueId())) {
+            s.sendMessage("§e" + t.getName() + " isn't an invited helper.");
+            return;
+        }
+        if (inEditMap(t) && !admin(t)) {
+            plugin.sendToLobby(t);
+            t.sendMessage("§eYou're no longer editing the map.");
+        }
+        syncEditPerms(t);
+        s.sendMessage("§eRemoved " + t.getName() + " from the edit.");
     }
 
     // ------------------------------------------------------------------ loot

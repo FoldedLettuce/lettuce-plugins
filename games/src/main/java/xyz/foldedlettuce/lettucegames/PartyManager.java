@@ -312,7 +312,19 @@ public class PartyManager implements CommandExecutor, TabCompleter {
 
     // ------------------------------------------------------------------ ready / start
 
+    /** Quietly takes someone out of the ready list. */
+    public void unready(Player p) {
+        Party party = get(p);
+        if (party == null || !party.ready.remove(p.getUniqueId())) return;
+        for (Player m : party.online()) plugin.lobbyItems(m);
+        plugin.menus().refreshParty(party);
+    }
+
     public void toggleReady(Player p) {
+        if (plugin.sg().inEditMap(p)) {
+            Msg.send(p, Msg.PARTY, "§cYou're editing a map. §e/leave §cfirst.");
+            return;
+        }
         Party party = get(p);
         if (party == null) party = create(p);
         if (party.inGame()) {
@@ -487,7 +499,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
 
     /** Admin menu: ready up everyone who isn't sitting out and start in 3. @return false if nobody can play */
     public boolean adminStart(Party party) {
-        for (Player m : party.online()) if (!Party.sittingOut(m.getUniqueId())) party.ready.add(m.getUniqueId());
+        for (Player m : party.online()) if (!Party.sittingOut(m.getUniqueId()) && !plugin.sg().inEditMap(m)) party.ready.add(m.getUniqueId());
         if (party.ready.isEmpty()) return false;
         party.forced = party.ready.size() < plugin.minPlayers();
         party.broadcast("§eAn admin started the game.");
