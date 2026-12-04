@@ -140,8 +140,9 @@ public class FootballManager implements Listener, TabExecutor {
         int min = Math.max(2, plugin.getConfig().getInt("football.fewest-players", 3));
         // admins can start short handed to test, but each team still needs someone
         boolean admin = joining.stream().anyMatch(p -> p.hasPermission("lettucegames.admin"));
-        if (joining.size() < (admin ? 2 : min)) {
-            party.broadcast("§cFootball needs at least " + min + " players.");
+        boolean practice = joining.size() == 2;
+        if (!practice && joining.size() < (admin ? 2 : min)) {
+            party.broadcast("§cFootball needs at least " + min + " players, or exactly 2 for practice.");
             return;
         }
         String map = maps.pick(party.settings.label(Setting.FB_MAP));
@@ -152,7 +153,9 @@ public class FootballManager implements Listener, TabExecutor {
         FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60,
                 party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK),
                 party.settings.get(Setting.FB_PI) == 1);
-        split(game, joining);
+        game.practice = practice;
+        if (practice) joining.forEach(p -> game.players.put(p.getUniqueId(), Team.WHIZZERS));
+        else split(game, joining);
         games.add(game);
         joining.forEach(pack::offer);
         long wait = Math.max(0, plugin.getConfig().getInt("football.resource-pack.wait-seconds", 60));
@@ -234,7 +237,8 @@ public class FootballManager implements Listener, TabExecutor {
         game.players.keySet().removeIf(id -> waiting.stream().noneMatch(p -> p.getUniqueId().equals(id)));
         if (game.allTime != null && !game.players.containsKey(game.allTime)) game.allTime = null;
         boolean bothTeams = true;
-        for (Team t : Team.values()) {
+        if (game.practice) bothTeams = game.players.size() == 2;
+        else for (Team t : Team.values()) {
             bothTeams &= game.players.entrySet().stream()
                     .anyMatch(e -> e.getValue() == t && !e.getKey().equals(game.allTime));
         }
@@ -244,7 +248,6 @@ public class FootballManager implements Listener, TabExecutor {
             plugin.deleteFolder(folder.toFile());
             waiting.forEach(p -> {
                 p.sendMessage(FootballGame.TAG + "§cCouldn't start the game.");
-                pack.drop(p);
                 plugin.lobbyItems(p);
             });
             return;
@@ -326,6 +329,7 @@ public class FootballManager implements Listener, TabExecutor {
         FootballGame g = gameOf(p);
         if (g != null) g.remove(p);
         otherSwing.remove(p.getUniqueId());
+        pack.forget(p);
         picks.remove(p.getUniqueId());
         clicked.remove(p.getUniqueId());
         PermissionAttachment a = editPerms.remove(p.getUniqueId());
@@ -480,6 +484,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");
         s.sendMessage("§7Touchdown 6, then kick the extra point for 1 (run it in for 2). Field goal 3, safety 2.");
         s.sendMessage("§7With an odd number of players, one is all-time offense for both teams.");
+        s.sendMessage("§7With exactly 2 players it's offensive practice: no defense or clocks.");
         s.sendMessage("§7Right-click the clock to call timeout while the game clock is running between plays.");
     }
 

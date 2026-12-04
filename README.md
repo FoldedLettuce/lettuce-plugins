@@ -54,7 +54,7 @@ Jars come out as `<Name>-<version>.jar`. Bump `version` in the plugin's `build.g
 
 ## Releasing
 
-Every push to `main` builds and publishes a release named `vYYYY.MM.DD-b<run number>` with all six jars. Nothing to run.
+Every push to `main` builds and publishes a release named `vYYYY.MM.DD-r<run number, 5 digits>` with all six jars. Nothing to run.
 Pushing a `v*` tag by hand also works and uses that tag name.
 
 ## Deploying
