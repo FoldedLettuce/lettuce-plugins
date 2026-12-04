@@ -5,6 +5,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -13,18 +14,22 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import xyz.foldedlettuce.common.Versions;
 
 /** Lettuce MC backend helper: /lobby + /hub + /l, and blocks chat from players muted network-wide. */
 public final class LettuceCore extends JavaPlugin implements Listener {
     private static final String TARGET = "lobby";
     private static final String MUTE_KEY = "lettucechat-muted";
+    private Versions versions;
 
     @Override
     public void onEnable() {
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getPluginManager().registerEvents(this, this);
+        versions = new Versions(getDataFolder().getAbsoluteFile().getParentFile().toPath());
         ServersMenu servers = new ServersMenu(this);
         getCommand("servers").setExecutor(servers);
         getCommand("servers").setTabCompleter(servers);
@@ -34,6 +39,40 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);
         if (MapsMenu.available(this)) getServer().getPluginManager().registerEvents(maps, this);
+    }
+
+    /** Tells admins about newer releases a few seconds after they join, so it isn't buried by join messages. */
+    @EventHandler
+    public void onAdminJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (p.isOnline() && p.hasPermission(Versions.PERMISSION)) showVersions(p, false);
+        }, 60L);
+    }
+
+    /** asked = /lversion, which lists everything. On join only outdated plugins are mentioned. */
+    private void showVersions(CommandSender to, boolean asked) {
+        Map<String, String> running = new TreeMap<>();
+        for (Plugin plugin : getServer().getPluginManager().getPlugins()) {
+            if (plugin.getName().startsWith("Lettuce")) running.put(plugin.getName(), ((JavaPlugin) plugin).getDescription().getVersion());
+        }
+        versions.check(running, asked).thenAccept(report -> getServer().getScheduler().runTask(this, () -> {
+            if (asked) {
+                say(to, "&a&lLettuce plugins on this server");
+                report.all().forEach(line -> say(to, line));
+                if (!report.error().isEmpty()) say(to, "&cUpdate check failed: " + report.error());
+            } else if (!report.outdated().isEmpty()) {
+                say(to, "&e&lLettuce update needed on this server");
+                report.outdated().forEach(line -> say(to, line));
+            } else if (!report.error().isEmpty()) {
+                getLogger().warning("Update check failed: " + report.error());
+            }
+            if (!report.outdated().isEmpty()) say(to, "&7Run &faup update&7 in this server's console, then restart it.");
+        }));
+    }
+
+    private static void say(CommandSender to, String text) {
+        to.sendMessage(text.replace('&', '\u00a7'));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -73,6 +112,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             p.sendMessage("§f/unmute <player> §7- remove a mute");
         }
         if (p.hasPermission("lettucechat.commandspy")) p.sendMessage("§f/cmdspy [on|off|status] §7- see commands players run");
+        if (p.hasPermission(Versions.PERMISSION)) p.sendMessage("§f/pversion §7- Lettuce plugin versions on the proxy");
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
         if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
         if (p.hasPermission("lettucesleep.restart")) p.sendMessage("§f/restart help §7- restart parts of the network");
@@ -81,7 +121,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        return List.of(); // /lobby takes no arguments
+        return List.of(); // /lobby and /lversion take no arguments
     }
 
     private static boolean isMuted(Player p) {
@@ -96,6 +136,11 @@ public final class LettuceCore extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (cmd.getName().equals("lversion")) {
+            if (sender.hasPermission(Versions.PERMISSION)) showVersions(sender, true);
+            else sender.sendMessage("§cNo permission.");
+            return true;
+        }
         if (!(sender instanceof Player)) {
             sender.sendMessage("Only players can use this.");
             return true;

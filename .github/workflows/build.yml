@@ -23,6 +23,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Shared version check
+        run: bash common/test.sh
+
       - name: LettuceGames
         working-directory: games
         run: chmod +x gradlew && ./gradlew build --no-daemon
