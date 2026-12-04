@@ -301,7 +301,7 @@ public class Match {
             party.broadcast("§cSurvival Games isn't set up yet: " + problem);
             return false;
         }
-        party.broadcast("§eSetting up the arena: §f" + arena);
+        party.broadcast("§eSetting up the arena: §f" + sg.title(arena));
         sg.copyArena(arena, worldName(), ok -> {
             if (ended) {
                 sg.discard(arena, worldName());
