@@ -8,7 +8,10 @@ HERE = Path(__file__).resolve().parent
 FILES = {}
 NS = "assets/lettuce/"
 WHITE, BLACK, GREY, CLEAR = (245, 245, 245, 255), (28, 28, 30, 255), (150, 155, 162, 255), (0, 0, 0, 0)
-TEAMS = {"whizzers": ((30, 125, 55, 255), (18, 85, 38, 255), "W"), "claudes": ((224, 112, 32, 255), (165, 74, 16, 255), "C")}
+GOLD, CREAM = (255, 194, 14, 255), (255, 240, 196, 255)
+# main, shade, stripe, lettering, letter
+TEAMS = {"whizzers": ((30, 122, 74, 255), (8, 94, 52, 255), GOLD, CREAM, "W"),
+         "claudes": ((218, 119, 86, 255), (176, 88, 60, 255), CREAM, CREAM, "C")}
 LETTERS = {"W": ["#...#", "#...#", "#.#.#", "##.##", "#...#"], "C": [".####", "#....", "#....", "#....", ".####"]}
 
 def put_json(path, data):
@@ -20,18 +23,18 @@ def put_png(path, img):
 def box(d, x, y, w, h, c):
     d.rectangle([x, y, x + w - 1, y + h - 1], fill=c)
 
-def jersey(main, dark, letter):
+def jersey(main, dark, trim, ink, letter):
     """The helmet, jersey, sleeves and cleats layer (64x32)."""
     im = Image.new("RGBA", (64, 32), CLEAR); d = ImageDraw.Draw(im)
     # helmet shell with a centre stripe
     box(d, 8, 0, 8, 8, main)
     for x in (0, 16, 24):
         box(d, x, 8, 8, 8, main); box(d, x, 15, 8, 1, dark)
-    box(d, 11, 0, 2, 8, WHITE); box(d, 27, 8, 2, 8, WHITE)
+    box(d, 11, 0, 2, 8, trim); box(d, 27, 8, 2, 8, trim)
     for x in (3, 19):  # ear holes
         box(d, x, 12, 2, 2, dark)
     # front: brow, then an open face behind a grey facemask
-    box(d, 8, 8, 8, 2, main); box(d, 11, 8, 2, 2, WHITE)
+    box(d, 8, 8, 8, 2, main); box(d, 11, 8, 2, 2, trim)
     for y in (12, 14):
         box(d, 8, y, 8, 1, GREY)
     for x in (8, 15):
@@ -39,32 +42,32 @@ def jersey(main, dark, letter):
     box(d, 11, 12, 1, 3, GREY); box(d, 12, 12, 1, 3, GREY)
     # jersey body
     box(d, 20, 16, 8, 4, main); box(d, 16, 20, 24, 12, main)
-    box(d, 22, 20, 4, 1, WHITE)  # collar
+    box(d, 22, 20, 4, 1, trim)  # collar
     for x in (16, 28):
         box(d, x, 20, 4, 12, dark)
     for ox in (21, 33):  # team letter on the chest and back
         for r, row in enumerate(LETTERS[letter]):
             for c, ch in enumerate(row):
                 if ch == "#":
-                    d.point((ox + c + (0 if ox == 21 else 1), 23 + r), fill=WHITE)
+                    d.point((ox + c + (0 if ox == 21 else 1), 23 + r), fill=ink)
     # short sleeves with two stripes
     box(d, 44, 16, 4, 4, main); box(d, 40, 20, 16, 6, main)
-    box(d, 40, 22, 16, 1, WHITE); box(d, 40, 24, 16, 1, WHITE)
+    box(d, 40, 22, 16, 1, trim); box(d, 40, 24, 16, 1, trim)
     # cleats
     box(d, 0, 28, 16, 4, BLACK); box(d, 0, 28, 16, 1, WHITE); box(d, 0, 31, 16, 1, GREY); box(d, 8, 16, 4, 4, BLACK)
     return im
 
-def pants(main, dark):
+def pants(main, trim):
     im = Image.new("RGBA", (64, 32), CLEAR); d = ImageDraw.Draw(im)
     box(d, 16, 27, 24, 5, WHITE); box(d, 16, 27, 24, 1, BLACK)  # belt
     box(d, 4, 16, 4, 4, WHITE); box(d, 0, 20, 16, 9, WHITE)
-    box(d, 1, 20, 2, 9, main); box(d, 9, 20, 2, 9, main)  # side stripes
+    box(d, 1, 20, 2, 9, main); box(d, 9, 20, 2, 9, main); box(d, 3, 20, 1, 9, trim); box(d, 11, 20, 1, 9, trim)  # side stripes
     box(d, 0, 29, 16, 3, main)  # socks
     return im
 
-for key, (main, dark, letter) in TEAMS.items():
-    put_png(NS + f"textures/entity/equipment/humanoid/{key}.png", jersey(main, dark, letter))
-    put_png(NS + f"textures/entity/equipment/humanoid_leggings/{key}.png", pants(main, dark))
+for key, (main, dark, trim, ink, letter) in TEAMS.items():
+    put_png(NS + f"textures/entity/equipment/humanoid/{key}.png", jersey(main, dark, trim, ink, letter))
+    put_png(NS + f"textures/entity/equipment/humanoid_leggings/{key}.png", pants(main, GOLD if key == "whizzers" else CREAM))
     put_json(NS + f"equipment/{key}.json", {"layers": {
         "humanoid": [{"texture": f"lettuce:{key}"}], "humanoid_leggings": [{"texture": f"lettuce:{key}"}]}})
 
@@ -182,8 +185,8 @@ print(name, len(data))
 
 # preview sheet (not part of the pack): front views of both uniforms and the item art
 sheet = Image.new("RGBA", (120, 52), (60, 66, 74, 255))
-for i, (key, (main, dark, letter)) in enumerate(TEAMS.items()):
-    a, b = jersey(main, dark, letter), pants(main, dark)
+for i, (key, (main, dark, trim, ink, letter)) in enumerate(TEAMS.items()):
+    a, b = jersey(main, dark, trim, ink, letter), pants(main, GOLD if key == "whizzers" else CREAM)
     p = Image.new("RGBA", (16, 32), CLEAR); skin = (205, 160, 125, 255); d = ImageDraw.Draw(p)
     box(d, 4, 0, 8, 8, skin); box(d, 0, 8, 16, 12, skin); box(d, 5, 3, 2, 1, BLACK); box(d, 9, 3, 2, 1, BLACK)
     for x, flip in ((4, False), (8, True)):
