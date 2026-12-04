@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
 
-**Current version:** 2.50.0
+**Current version:** 2.51.0
 
 ## Building
 
@@ -131,7 +131,7 @@ The `start` zone is open from the beginning. Buying a door opens its zone. `/lg 
 
 ## American Football
 
-Whizzers against Claudes, at least 4 players, two halves (Half Length setting). Code is in the `football` package.
+Whizzers against Claudes, at least 3 players (an odd number makes one player all-time defense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost setting. Code is in the `football` package.
 
 Field setup (needs WorldEdit):
 
@@ -142,8 +142,8 @@ Field setup (needs WorldEdit):
 5. Stand on the middle of each 10 and the 50: `/lg football set ten 1`, `ten 2`, `fifty`
 6. `/lg football save`
 
-Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. 10 second play clock, right-click the
+Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. 20 second play clock, right-click the
 gold helmet to be quarterback, sneak to snap. Punts give the other team the ball at their own 30. Field goals are
-thrown through the uprights. 10 seconds of sack protection while the quarterback is behind the line. Touchdown 7,
-field goal 3, safety 2. A pass that hits a defender is intercepted. Flags: false start, offside, delay of game (5),
+thrown through the uprights. 10 seconds of sack protection while the quarterback is behind the line. Touchdown 6,
+extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits a defender is intercepted (the all-time defender only bats it down). Flags: false start, offside, delay of game (5),
 pass interference (spot), roughing the passer or kicker (15). 3 timeouts per half. Tied games go to one overtime.

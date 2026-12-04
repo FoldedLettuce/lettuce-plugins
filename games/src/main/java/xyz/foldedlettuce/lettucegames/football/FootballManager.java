@@ -132,7 +132,7 @@ public class FootballManager implements Listener, TabExecutor {
         }
         party.ready.clear();
         party.online().forEach(plugin::lobbyItems);
-        int min = Math.max(2, plugin.getConfig().getInt("football.min-players", 4));
+        int min = Math.max(2, plugin.getConfig().getInt("football.fewest-players", 3));
         // admins can start short handed to test, but each team still needs someone
         boolean admin = joining.stream().anyMatch(p -> p.hasPermission("lettucegames.admin"));
         if (joining.size() < (admin ? 2 : min)) {
@@ -144,7 +144,8 @@ public class FootballManager implements Listener, TabExecutor {
             party.broadcast("§cNo football field is ready (" + CMD + "list).");
             return;
         }
-        FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60);
+        FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60,
+                party.settings.get(Setting.FB_SPEED) == 1);
         split(game, joining);
         for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         games.add(game);
@@ -162,6 +163,8 @@ public class FootballManager implements Listener, TabExecutor {
         List<Player> order = new ArrayList<>(joining);
         Collections.shuffle(order);
         order.sort((a, b) -> Boolean.compare(!picks.containsKey(a.getUniqueId()), !picks.containsKey(b.getUniqueId())));
+        // an odd number: someone without a team pick, if there is one, plays defense for both sides
+        Player extra = order.size() >= 3 && order.size() % 2 == 1 ? order.remove(order.size() - 1) : null;
         int cap = (order.size() + 1) / 2;
         Map<Team, Integer> size = new HashMap<>();
         for (Player p : order) {
@@ -171,6 +174,10 @@ public class FootballManager implements Listener, TabExecutor {
             if (size.getOrDefault(t, 0) >= cap) t = t.other();
             size.merge(t, 1, Integer::sum);
             game.players.put(p.getUniqueId(), t);
+        }
+        if (extra != null) {
+            game.players.put(extra.getUniqueId(), Team.CLAUDES);
+            game.allTime = extra.getUniqueId();
         }
     }
 
@@ -195,7 +202,12 @@ public class FootballManager implements Listener, TabExecutor {
         List<Player> waiting = new ArrayList<>();
         for (Player p : game.online()) if (plugin.matchFor(p.getWorld()) == null) waiting.add(p);
         game.players.keySet().removeIf(id -> waiting.stream().noneMatch(p -> p.getUniqueId().equals(id)));
-        boolean bothTeams = game.players.containsValue(Team.WHIZZERS) && game.players.containsValue(Team.CLAUDES);
+        if (game.allTime != null && !game.players.containsKey(game.allTime)) game.allTime = null;
+        boolean bothTeams = true;
+        for (Team t : Team.values()) {
+            bothTeams &= game.players.entrySet().stream()
+                    .anyMatch(e -> e.getValue() == t && !e.getKey().equals(game.allTime));
+        }
         World w = copied && bothTeams ? Bukkit.createWorld(new WorldCreator(name)) : null;
         if (w == null) {
             games.remove(game);
@@ -318,7 +330,7 @@ public class FootballManager implements Listener, TabExecutor {
     @EventHandler
     public void onSneak(PlayerToggleSneakEvent e) {
         FootballGame g = gameIn(e.getPlayer().getWorld());
-        if (g != null && e.isSneaking()) g.snap(e.getPlayer());
+        if (g != null && e.isSneaking()) g.sneak(e.getPlayer());
     }
 
     @EventHandler
@@ -390,6 +402,9 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§f/football help §7- this");
         s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fsneak §7to snap, drop key to step down.");
         s.sendMessage("§7Right-click the snowball to pass or kick. Hit the ball carrier to bring them down.");
+        s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");
+        s.sendMessage("§7Touchdown 6, then kick the extra point for 1 (run it in for 2). Field goal 3, safety 2.");
+        s.sendMessage("§7With an odd number of players, one is all-time defense for both teams.");
         s.sendMessage("§7Right-click the clock to call timeout while the game clock is running between plays.");
     }
 

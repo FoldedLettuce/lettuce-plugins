@@ -414,7 +414,7 @@ public class Menus implements Listener {
             case COPSANDROBBERS -> "§7Prison, cops, timer, respawns.";
             case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
             case ZOMBIES -> "§7Map.";
-            case FOOTBALL -> "§7Field, half length.";
+            case FOOTBALL -> "§7Field, half length, defense speed.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
