@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games
 
-**Current version:** 2.37.0
+**Current version:** 2.38.0
 
 ## Building
 
@@ -27,6 +27,11 @@ Releases before this repo were compiled against hand-written API stubs, because 
   - `Menus`, `Party`, `PartyManager`, `Presets`, `Stats`, `MapPool`, `ChunkWork`, `ItemPool`: everything else
 - `src/main/resources/config.yml`: default config (item pool, OP loot, block lists, Bingo tasks, structures)
 - `extras/`: the TAB proxy config and ServerSelectorX lobby menu that go with the Games server
+
+## Advancements
+
+Advancements earned during a game are announced to that game's chat only. To keep them out of Discord, set
+`MinecraftPlayerAchievementMessage` > `Enabled: false` in the Games server's `plugins/DiscordSRV/messages.yml`.
 
 ## Commands
 

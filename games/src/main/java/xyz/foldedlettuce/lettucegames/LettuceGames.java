@@ -69,6 +69,7 @@ public class LettuceGames extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new BingoListener(this), this);
         new OldCombat(this).start();
         new DutyReport(this).start();
+        Bukkit.getPluginManager().registerEvents(new AdvancementChat(this), this);
         AfkWatch afk = new AfkWatch(this);
         Bukkit.getPluginManager().registerEvents(afk, this);
         afk.start();
