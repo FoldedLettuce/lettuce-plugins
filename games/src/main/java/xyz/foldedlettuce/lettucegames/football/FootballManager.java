@@ -107,6 +107,11 @@ public class FootballManager implements Listener, TabExecutor {
         return g != null && !g.ended();
     }
 
+    /** One line per running game, for /lg list. */
+    public List<String> summaries() {
+        return games.stream().map(g -> "§aFootball §7" + g.map + " " + (g.world == null ? "§estarting" : g.status())).toList();
+    }
+
     public int activeGames() {
         return games.size();
     }
