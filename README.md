@@ -16,7 +16,7 @@ Everything custom on the Lettuce MC network.
 | `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
-| `/duty` | Chat | Toggle the `admin` group. Forced off and blocked while in a game on Games, spectators included (needs LettuceGames too) |
+| `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, and LettuceChat refuses `/duty` |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |

@@ -618,7 +618,7 @@ public class GameListener implements Listener {
         }
         if (m.isGrace()) {
             e.setCancelled(true);
-            att.sendActionBar("§eGrace period! §7PvP is on in " + Msg.time(m.s.get(Setting.GRACE) - m.elapsed));
+            att.sendActionBar("§eGrace period! §7PvP is on in " + Msg.time(m.graceEnd() - m.elapsed));
             return;
         }
         if (m.sameTeam(att.getUniqueId(), victim.getUniqueId())) {

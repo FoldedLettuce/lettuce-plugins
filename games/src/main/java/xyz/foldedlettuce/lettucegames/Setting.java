@@ -455,9 +455,9 @@ public enum Setting {
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES)), MAP_SIZE);
-        // survival games: its own timers, never a grace period, nothing that edits the map
+        // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES)), GRACE, STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
         only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
         only(mh, HEAD_START);
