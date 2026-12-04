@@ -403,6 +403,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fsneak §7to snap, drop key to step down.");
         s.sendMessage("§7Right-click the snowball to pass or kick. Hit the ball carrier to bring them down.");
         s.sendMessage("§7The blue line is the line of scrimmage, yellow is the first down.");
+        s.sendMessage("§7Be behind the line at the snap. Sack protection ends early if the quarterback crosses it.");
         s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");
         s.sendMessage("§7Touchdown 6, then kick the extra point for 1 (run it in for 2). Field goal 3, safety 2.");
         s.sendMessage("§7With an odd number of players, one is all-time defense for both teams.");

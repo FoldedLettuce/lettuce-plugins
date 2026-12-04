@@ -59,6 +59,8 @@ class FootballGame {
     /** the kick for the extra point after a touchdown, no game clock */
     private boolean tryDown;
     private boolean kneeling;
+    /** the quarterback has crossed the line of scrimmage with the ball: it's a run for the rest of the play */
+    private boolean rushing;
     /** earliest tick the ball carrier can take a knee, so the snapping sneak can't double up */
     private long kneeAllowedAt;
     private long lastTickSound = -1;
@@ -392,7 +394,7 @@ class FootballGame {
         quarterback = null;
         carrier = null;
         call = Call.PASS;
-        kickReturn = intercepted = caught = thrown = kneeling = false;
+        kickReturn = intercepted = caught = thrown = kneeling = rushing = false;
         roughing = false;
         interference = -1000;
     }
@@ -542,14 +544,6 @@ class FootballGame {
     }
 
     private void setTick() {
-        if (tick >= snapAllowedAt) {
-            for (Player p : team(offense)) {
-                if (progress(p.getLocation()) > los + 0.5) {
-                    penalty(offense, 5, "False start", p.getName());
-                    return;
-                }
-            }
-        }
         if (playClockSeconds == 0) return;
         long left = (phaseEnds - tick + 19) / 20;
         if (left <= 3 && left > 0 && left != lastTickSound) sound("block.note_block.hat", 1f, 1.2f);
@@ -574,6 +568,12 @@ class FootballGame {
 
     void snap(Player p) {
         if (phase != Phase.SET || !p.getUniqueId().equals(quarterback) || tick < snapAllowedAt) return;
+        for (Player o : team(offense)) {
+            if (progress(o.getLocation()) > los + 0.5) {
+                penalty(offense, 5, "False start", o.getName());
+                return;
+            }
+        }
         for (Player o : team(offense.other())) {
             if (progress(o.getLocation()) < los - 0.5) {
                 penalty(offense.other(), 5, "Offside", o.getName());
@@ -645,12 +645,17 @@ class FootballGame {
             return;
         }
         lastInBounds = at;
+        if (!rushing && !kickReturn && !intercepted && carrier.equals(quarterback) && at > los + 0.5) {
+            rushing = true;
+            sound("block.note_block.didgeridoo", 1f, 1.4f);
+            broadcast("§f" + p.getName() + " §7crossed the line, it's a run. No more sack protection.");
+        }
     }
 
     // ------------------------------------------------------------------ throwing
 
     private boolean graceOn() {
-        return !kickReturn && !intercepted && quarterback != null && tick < graceEnds;
+        return !kickReturn && !intercepted && !rushing && quarterback != null && tick < graceEnds;
     }
 
     void throwBall(Player p) {
@@ -659,8 +664,8 @@ class FootballGame {
             p.sendActionBar("§7Only the quarterback's one forward pass. Run it!");
             return;
         }
-        if (progress(p.getLocation()) > los + 0.5) {
-            p.sendActionBar("§cYou're past the line of scrimmage, you can't throw.");
+        if (rushing || progress(p.getLocation()) > los + 0.5) {
+            p.sendActionBar("§cYou crossed the line of scrimmage, you can't throw.");
             return;
         }
         double power = plugin.getConfig().getDouble(call == Call.FIELD_GOAL ? "football.kick-power" : "football.pass-power",
@@ -824,10 +829,7 @@ class FootballGame {
         }
         // a receiver hit before the catch. once the quarterback runs past the line it's a running play
         boolean passing = !kickReturn && !intercepted && !caught && call == Call.PASS && b == offense && !onQuarterback;
-        if (passing && carrier != null) {
-            Player holder = Bukkit.getPlayer(carrier);
-            if (holder != null && progress(holder.getLocation()) > los + 0.5) passing = false;
-        }
+        if (rushing) passing = false;
         if (passing && interference < -999) {
             interference = progress(to.getLocation());
             flagSound();

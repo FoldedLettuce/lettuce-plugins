@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
 
-**Current version:** 2.51.1
+**Current version:** 2.51.2
 
 ## Building
 
@@ -144,6 +144,6 @@ Field setup (needs WorldEdit):
 
 Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. play clock set by the Play Clock setting (Off or 10 to 40s, default 20), right-click the
 gold helmet to be quarterback, sneak to snap. Punts give the other team the ball at their own 30. Field goals are
-thrown through the uprights. 10 seconds of sack protection while the quarterback is behind the line. Touchdown 6,
+thrown through the uprights. 10 seconds of sack protection, over for good once the quarterback crosses the line (then it's a run, no throwing). False start and offside are checked at the snap. Touchdown 6,
 extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits a defender is intercepted (the all-time defender only bats it down). Flags: false start, offside, delay of game (5),
 pass interference (spot), roughing the passer or kicker (15). 3 timeouts per half. Tied games go to one overtime.
