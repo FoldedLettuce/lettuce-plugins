@@ -25,6 +25,15 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     public void onEnable() {
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getPluginManager().registerEvents(this, this);
+        ServersMenu servers = new ServersMenu(this);
+        getCommand("servers").setExecutor(servers);
+        getCommand("servers").setTabCompleter(servers);
+        getServer().getPluginManager().registerEvents(servers, this);
+        servers.start();
+        MapsMenu maps = new MapsMenu(this);
+        getCommand("maps").setExecutor(maps);
+        getCommand("maps").setTabCompleter(maps);
+        if (MapsMenu.available(this)) getServer().getPluginManager().registerEvents(maps, this);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -47,6 +56,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             Plugin plugin = getServer().getPluginManager().getPlugin(name);
             if (plugin == null || !plugin.isEnabled()) continue;
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {
+                if (c.getKey().equals("maps") && !MapsMenu.available(this)) continue;
                 Object perm = c.getValue().get("permission");
                 if (perm != null && !p.hasPermission(perm.toString())) continue;
                 Object aliases = c.getValue().get("aliases");
@@ -63,6 +73,8 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             p.sendMessage("§f/unmute <player> §7- remove a mute");
         }
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
+        if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
+        if (p.hasPermission("lettucesleep.restart")) p.sendMessage("§f/restart help §7- restart parts of the network");
         p.sendMessage("§7More: §f/p help§7, §f/lg help§7 on Games. Other plugins: §f/help 1");
     }
 

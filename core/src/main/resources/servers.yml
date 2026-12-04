@@ -1,0 +1,25 @@
+# The /servers menu. Edit, then restart the server.
+title: '&8» &a&lLettuce MC &8«'
+rows: 3
+# where the backends listen, used to show who's online
+host: 10.0.12.11
+# put everyone at the world spawn when they join the Lobby (the compass ports below)
+spawn-on-join: true
+
+compass:
+  name: '&a&lServer Selector &7(Right Click)'
+  lore: '&7Pick a server to play on'
+  slot: 4
+  # only servers running on these ports hand out the compass (the Lobby). Games has its own.
+  ports: [25570]
+  worlds: [world]
+
+# key = Velocity server name
+servers:
+  survival1: {slot: 9, port: 25571, icon: GRASS_BLOCK, offline-icon: GRAY_DYE, name: '&a&lSurvival 1', lore: ['&7The OG world']}
+  survival2: {slot: 11, port: 25573, icon: DIAMOND_PICKAXE, offline-icon: GRAY_DYE, name: '&6&lSurvival 2', lore: ['&7The new survival world']}
+  skyblock: {slot: 13, port: 25572, icon: OAK_SAPLING, offline-icon: DEAD_BUSH, name: '&b&lSkyblock', lore: ['&7Your own island in the sky']}
+  creative: {slot: 15, port: 25575, icon: BRICKS, offline-icon: GRAY_DYE, name: '&d&lCreative', lore: ['&7Build anything you can imagine']}
+  games: {slot: 17, port: 25574, icon: CHEST, offline-icon: GRAY_DYE, name: '&c&lGames', lore: ['&7Minigames with friends']}
+  # the Lobby isn't in the Lobby's own menu, so it only shows up elsewhere
+  lobby: {slot: 22, port: 25570, icon: NETHER_STAR, offline-icon: GRAY_DYE, name: '&e&lLobby', lore: ['&7Back to the hub'], hide-when-here: true}

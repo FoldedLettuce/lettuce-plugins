@@ -22,3 +22,6 @@ empty-seconds: 30
 
 # Never restart a server that's been up less than this (avoids restart loops)
 min-uptime-minutes: 30
+
+# runs "aup update" and waits this long before restarting. 0 = no update
+update-wait-seconds: 60

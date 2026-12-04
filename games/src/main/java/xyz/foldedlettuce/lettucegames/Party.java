@@ -22,7 +22,7 @@ public class Party {
     public final Map<UUID, Role> roles = new HashMap<>();
     /** each mode keeps its own settings, "settings" points at the current mode's */
     public final java.util.Map<Mode, GameSettings> allSettings = new java.util.EnumMap<>(Mode.class);
-    public Mode mode = Mode.RIC;
+    public Mode mode = Mode.first();
     public GameSettings settings;
 
     {

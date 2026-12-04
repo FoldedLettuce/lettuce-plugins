@@ -63,7 +63,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.9.0";
+    static final String VERSION = "1.10.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -72,6 +72,10 @@ public final class LettuceChat {
     /** the Games server reports here whether each player is inside a game */
     private static final MinecraftChannelIdentifier IN_GAME = MinecraftChannelIdentifier.create("lettuce", "ingame");
     private final Set<UUID> inGame = ConcurrentHashMap.newKeySet();
+
+    /** players taken off duty by a game, who get it back afterwards. Saved so a proxy restart doesn't forget. */
+    private final Map<UUID, String> dutyOwed = new ConcurrentHashMap<>();
+    private final Path dutyFile;
 
     private final ProxyServer proxy;
     private final Path webhookFile;
@@ -99,6 +103,7 @@ public final class LettuceChat {
     @Inject
     public LettuceChat(ProxyServer proxy, @DataDirectory Path dataDir) {
         this.proxy = proxy;
+        this.dutyFile = dataDir.resolve("duty-restore.txt");
         Path file = dataDir.resolve("discord-webhook.txt");
         Path legacyFile = Path.of("plugins", "lettucechat", "discord-webhook.txt"); // where 1.6.x looked
         this.webhookFile = (!Files.exists(file) && Files.exists(legacyFile)) ? legacyFile : file;
@@ -117,6 +122,7 @@ public final class LettuceChat {
         cm.register(cm.metaBuilder("mute").plugin(this).build(), new MuteCommand(true));
         cm.register(cm.metaBuilder("unmute").plugin(this).build(), new MuteCommand(false));
         loadWebhook();
+        loadDutyOwed();
         proxy.getChannelRegistrar().register(IN_GAME);
         cm.register(cm.metaBuilder("duty").plugin(this).build(), new DutyCommand());
         cm.register(cm.metaBuilder("lettucechat").plugin(this).build(), new AdminCommand());
@@ -546,10 +552,14 @@ public final class LettuceChat {
         byte[] data = event.getData();
         if (data.length < 1 || data[0] == 0) {
             inGame.remove(p.getUniqueId());
+            restoreDuty(p);
             return;
         }
         inGame.add(p.getUniqueId());
+        // second byte: LettuceGames already removed the group itself
+        if (data.length > 1 && data[1] == 1) oweDuty(p);
         if (p.hasPermission("group.admin")) {
+            oweDuty(p);
             setDuty(p, false);
             tell(p, "&7You're in a game, so duty is &cOFF&7.");
         }
@@ -558,11 +568,46 @@ public final class LettuceChat {
     @Subscribe
     public void onLeftGameServer(ServerConnectedEvent event) {
         inGame.remove(event.getPlayer().getUniqueId());
+        restoreDuty(event.getPlayer());
     }
 
     @Subscribe
     public void onLeftNetwork(DisconnectEvent event) {
         inGame.remove(event.getPlayer().getUniqueId());
+        restoreDuty(event.getPlayer());
+    }
+
+    private void oweDuty(Player p) {
+        if (dutyOwed.put(p.getUniqueId(), p.getUsername()) == null) saveDutyOwed();
+    }
+
+    private void restoreDuty(Player p) {
+        if (dutyOwed.remove(p.getUniqueId()) == null) return;
+        saveDutyOwed();
+        setDuty(p, true);
+        tell(p, "&7Game over for you, duty is back &aON&7.");
+    }
+
+    private synchronized void loadDutyOwed() {
+        try {
+            if (!Files.exists(dutyFile)) return;
+            for (String line : Files.readAllLines(dutyFile, StandardCharsets.UTF_8)) {
+                String[] parts = line.trim().split(" ", 2);
+                if (parts.length == 2) dutyOwed.put(UUID.fromString(parts[0]), parts[1]);
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            log.warning("LettuceChat couldn't read " + dutyFile + ": " + e);
+        }
+    }
+
+    private synchronized void saveDutyOwed() {
+        try {
+            Files.createDirectories(dutyFile.getParent());
+            Files.write(dutyFile, dutyOwed.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).toList(),
+                    StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            log.warning("LettuceChat couldn't save " + dutyFile + ": " + e);
+        }
     }
 
     private void setDuty(Player p, boolean on) {

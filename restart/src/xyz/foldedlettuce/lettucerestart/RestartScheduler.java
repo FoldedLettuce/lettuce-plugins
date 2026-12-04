@@ -34,6 +34,8 @@ public final class RestartScheduler {
     public interface Platform {
         int playerCount();
         void saveAndShutdown();
+        /** Kick off a plugin update. False if there's nothing to wait for. */
+        default boolean startUpdate() { return false; }
         void info(String msg);
         void warn(String msg);
     }
@@ -51,9 +53,11 @@ public final class RestartScheduler {
     private ZoneId zone = ZoneId.of("America/Chicago");
     private long emptySeconds = 30;
     private long minUptimeMinutes = 30;
+    private long updateWaitSeconds = 60;
 
     // state
     private Instant emptySince;
+    private Instant updateStarted;
     private boolean announcedWaiting;
     private boolean forced;
     private boolean restarting;
@@ -116,6 +120,7 @@ public final class RestartScheduler {
         if (cfg.containsKey("days")) days = parseDays(cfg.get("days"));
         if (cfg.containsKey("time")) time = LocalTime.parse(normalizeTime(cfg.get("time")));
         if (cfg.containsKey("timezone")) zone = ZoneId.of(cfg.get("timezone"));
+        if (cfg.containsKey("update-wait-seconds")) updateWaitSeconds = Math.max(0, Long.parseLong(cfg.get("update-wait-seconds")));
         if (cfg.containsKey("empty-seconds")) emptySeconds = Math.max(0, Long.parseLong(cfg.get("empty-seconds")));
         if (cfg.containsKey("min-uptime-minutes")) minUptimeMinutes = Math.max(0, Long.parseLong(cfg.get("min-uptime-minutes")));
     }
@@ -183,6 +188,7 @@ public final class RestartScheduler {
         int players = platform.playerCount();
         if (players > 0) {
             emptySince = null;
+            updateStarted = null;
             if (!announcedWaiting) {
                 platform.info("Weekly restart is due, waiting for the server to empty (" + players + " online)");
                 announcedWaiting = true;
@@ -194,6 +200,14 @@ public final class RestartScheduler {
             if (emptySeconds > 0) return;
         }
         if (Duration.between(emptySince, now).getSeconds() >= emptySeconds) {
+            if (updateWaitSeconds > 0) {
+                if (updateStarted == null && platform.startUpdate()) {
+                    updateStarted = now;
+                    platform.info("Updating plugins, restarting in " + updateWaitSeconds + "s");
+                    return;
+                }
+                if (updateStarted != null && Duration.between(updateStarted, now).getSeconds() < updateWaitSeconds) return;
+            }
             restarting = true;
             platform.info("Server is empty and a restart is due. Saving and restarting now.");
             platform.saveAndShutdown();

@@ -11,3 +11,6 @@ tab completion must follow the command that was typed. Build those names with `c
 Merging: when the owner asks for a feature or fix, build it on a branch, open a PR and merge it into `main` once the PR
 build passes, without waiting to be asked. Don't merge a failing build. Afterwards, check that the `main` build
 published the release and report the jar name.
+
+Deploy notes: whenever you update a plugin, tell the owner exactly which servers need `aup update` and a restart,
+listed by server, with any jars to add or remove by hand.

@@ -209,7 +209,7 @@ public class Menus implements Listener {
         }
 
         String modeName = Stats.MODES.getOrDefault(m.mode, m.mode);
-        set(m, 45, item(Material.BOOK, "§b§lMode: §f" + modeName, "§7Which games count.", "", "§eClick to switch"), "lbmode");
+        set(m, 45, item(Material.BOOK, "§b§lMode: §f" + modeName, "§7Which games count.", "", "§eRight-click: next", "§eLeft-click: previous"), "lbmode");
         Stats.Entry me = plugin.stats().entry(v.getUniqueId(), v.getName());
         int rank = plugin.stats().rank(v.getUniqueId(), m.board, m.mode);
         set(m, 49, head(v.getUniqueId(), "§a§lYou", List.of(
@@ -393,9 +393,14 @@ public class Menus implements Listener {
         List<String> modeLore = new ArrayList<>();
         for (String d : party.mode.desc) modeLore.add("§7" + d);
         modeLore.add("");
-        for (Mode md : Mode.values()) modeLore.add((md == party.mode ? "§a➜ §f" : "§8  §7") + md.display);
+        for (Mode md : Mode.values()) if (!md.hidden()) modeLore.add((md == party.mode ? "§a➜ §f" : "§8  §7") + md.display);
         modeLore.add("");
-        modeLore.add(leader ? "§eClick to switch game mode" : "§7You can't change this right now");
+        if (leader) {
+            modeLore.add("§eRight-click to go down the list");
+            modeLore.add("§eLeft-click to go up");
+        } else {
+            modeLore.add("§7You can't change this right now");
+        }
         set(m, 0, glow(item(party.mode.icon, "§b§lMode: §f" + party.mode.display, modeLore), true), "mode");
         String setLore = switch (party.mode) {
             case RIC -> "§7Drops, timers, crafting, border.";
@@ -752,8 +757,8 @@ public class Menus implements Listener {
         }
         if (key.equals("lbmode")) {
             click(p);
-            List<String> modes = new ArrayList<>(Stats.MODES.keySet());
-            String next = modes.get((modes.indexOf(m.mode) + 1) % modes.size());
+            List<String> modes = Stats.shownModes();
+            String next = modes.get(Math.floorMod(modes.indexOf(m.mode) + (right ? 1 : -1), modes.size()));
             openLeaderboard(p, m.board, next);
             return;
         }
@@ -876,7 +881,7 @@ public class Menus implements Listener {
                     Msg.send(p, Msg.PARTY, "§cCan't switch modes while a game is starting or running.");
                     return;
                 }
-                party.setMode(party.mode.next());
+                party.setMode(party.mode.step(right ? 1 : -1));
                 click(p);
                 party.broadcast("§e" + p.getName() + " §7switched the game mode to §b§l" + party.mode.display);
                 for (Player x : party.online()) plugin.lobbyItems(x);
@@ -920,6 +925,10 @@ public class Menus implements Listener {
                     if (!leader) { notLeader(p, party); return; }
                     GameSettings g = plugin.presets().get(p.getUniqueId(), slot);
                     if (g == null) return;
+                    if (g.mode.hidden()) {
+                        Msg.send(p, Msg.PARTY, "§cThat preset is for " + g.mode.display + ", which is switched off.");
+                        return;
+                    }
                     party.setMode(g.mode);
                     party.settings.copyFrom(g);
                     party.broadcast("§e" + p.getName() + " §7loaded preset " + (slot + 1) + ".");

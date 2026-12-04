@@ -37,12 +37,15 @@ public class LettuceGames extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        Mode.loadHidden(getConfig().getStringList("disabled-modes"));
         saveDefaultConfig();
         Match.clearNoPushTeam();
         // registered first so it sees every world unload, including ones during startup
         worldWatch = new WorldWatch(this);
         worldWatch.start();
         Bukkit.getPluginManager().registerEvents(new WorldGuardCleanup(this), this);
+        dragons = new VictoryDragon(this);
+        Bukkit.getPluginManager().registerEvents(dragons, this);
         maps = new MapPool(this);
         sg = new SurvivalGames(this);
         Bukkit.getPluginManager().registerEvents(sg, this);
@@ -111,6 +114,7 @@ public class LettuceGames extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (dragons != null) dragons.stopAll();
         if (stats != null) stats.save();
         Match.clearNoPushTeam();
         if (zombies != null) zombies.shutdown();
@@ -199,6 +203,12 @@ public class LettuceGames extends JavaPlugin {
             party.ready.clear();
             for (Player p : party.online()) sendToLobby(p);
         }
+    }
+
+    private VictoryDragon dragons;
+
+    public VictoryDragon dragons() {
+        return dragons;
     }
 
     public void unregisterMatch(Match m) {
@@ -297,6 +307,7 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public void sendToLobby(Player p) {
+        dragons.stop(p);
         resetPlayer(p, GameMode.ADVENTURE);
         p.setInvisible(false);
         p.setCollidable(true);
@@ -318,6 +329,7 @@ public class LettuceGames extends JavaPlugin {
             case RED_BED, WHITE_BED -> "sitout";
             case GOLD_INGOT -> "leaderboard";
             case COMMAND_BLOCK -> "admin";
+            case COMPASS -> "servers";
             default -> null;
         };
     }
@@ -331,7 +343,7 @@ public class LettuceGames extends JavaPlugin {
         // only touch slots that need it so the hotbar doesn't flicker
         int lbSlot = parties.enabled() ? 1 : 0;
         for (int i = 0; i < inv.getSize(); i++) {
-            if (i == 0 || i == 4 || i == 5 || i == 7 || i == 8 || i == lbSlot) continue;
+            if (i == 0 || i == 2 || i == 4 || i == 5 || i == 7 || i == 8 || i == lbSlot) continue;
             ItemStack it = inv.getItem(i);
             if (it != null && it.getType() != Material.AIR) inv.setItem(i, null);
         }
@@ -356,6 +368,10 @@ public class LettuceGames extends JavaPlugin {
                     "§7The game starts when everyone", "§7in your party is ready.",
                     "§7Needs at least §f" + minPlayers() + " §7players."));
         }
+        // the menu itself is LettuceCore's /servers
+        inv.setItem(2, getServer().getPluginManager().isPluginEnabled("LettuceCore")
+                ? Menus.item(Material.COMPASS, "§a§lServers §7(Right-click)", "§7Hop to another server.", "§e/servers §7works too")
+                : null);
         inv.setItem(5, Menus.item(out ? Material.RED_BED : Material.WHITE_BED,
                 out ? "§e§lSitting Out §7(Right-click to rejoin)" : "§f§lSit Out §7(Right-click)",
                 "§7Spectate games instead of playing.", "§7Stays on until you turn it off."));
@@ -605,6 +621,7 @@ public class LettuceGames extends JavaPlugin {
             }
             case "reload" -> {
                 reloadConfig();
+                Mode.loadHidden(getConfig().getStringList("disabled-modes"));
                 pool.build();
                 s.sendMessage("§aConfig reloaded and item pool rebuilt.");
             }
