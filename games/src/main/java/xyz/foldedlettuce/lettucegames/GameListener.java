@@ -676,6 +676,11 @@ public class GameListener implements Listener {
         boolean voidDeath = p.getLocation().getY() < p.getWorld().getMinHeight();
         String cause = e.getCause().name();
         String[] src = sourceOf(e);
+        if (m.mode == Mode.COPSANDROBBERS) {
+            m.copsDeath(p, msg);
+            if (voidDeath && !m.alive.contains(p.getUniqueId())) p.teleport(m.world.getSpawnLocation().add(0, 10, 0));
+            return;
+        }
         if (m.mode == Mode.DEATHSHUFFLE) {
             m.dshDeath(p, msg, cause, src[0], src[1]);
             return;

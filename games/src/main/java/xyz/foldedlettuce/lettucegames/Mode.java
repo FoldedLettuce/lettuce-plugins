@@ -21,7 +21,9 @@ public enum Mode {
     DEATHSHUFFLE("Death Shuffle", "Death Shuffle", "deathshuffle", Material.SKELETON_SKULL, "§4§lDEATH SHUFFLE",
             "Every round you get a way to die.", "Pull it off before time runs out or you're out."),
     SURVIVALGAMES("Survival Games", "Survival Games", "survivalgames", Material.STONE_SWORD, "§6§lSURVIVAL GAMES",
-            "Loot chests on a classic arena map.", "Last one alive wins.");
+            "Loot chests on a classic arena map.", "Last one alive wins."),
+    COPSANDROBBERS("Cops and Robbers", "Cops & Robbers", "copsandrobbers", Material.IRON_BARS, "§9§lCOPS AND ROBBERS",
+            "Robbers try to break out of prison.", "One escape wins it, cops hold them until time's up.");
 
     public final String display;
     public final String shortName;
@@ -38,6 +40,11 @@ public enum Mode {
         this.icon = icon;
         this.sidebarTitle = sidebarTitle;
         this.desc = desc;
+    }
+
+    /** Modes played on a saved map set up with /lg sg or /lg cr. */
+    public boolean isArena() {
+        return this == SURVIVALGAMES || this == COPSANDROBBERS;
     }
 
     /** Manhunt and Hitman: runners/survivors vs hunters/hitmen. */

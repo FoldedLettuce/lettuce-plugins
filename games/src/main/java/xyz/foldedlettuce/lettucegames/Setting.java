@@ -175,6 +175,26 @@ public enum Setting {
                     "once only 3 players are left."},
             new String[]{"5m", "8m", "10m", "15m"}, new int[]{300, 480, 600, 900}, 1),
 
+    // ---------- cops and robbers ----------
+    CR_MAP(Cat.SETTINGS, "Prison", Material.FILLED_MAP,
+            new String[]{"Which map to play."},
+            new String[]{"Random"}, new int[]{0}, 0),
+    CR_COPS(Cat.SETTINGS, "Cops", Material.IRON_CHESTPLATE,
+            new String[]{"How many cops. Pick the Blue team", "to volunteer. There's always at", "least one robber."},
+            new String[]{"1", "2", "3"}, new int[]{1, 2, 3}, 0),
+    CR_TIME(Cat.SETTINGS, "Time Limit", Material.CLOCK,
+            new String[]{"Cops win if nobody has", "escaped when this runs out."},
+            new String[]{"5m", "10m", "15m", "20m", "30m"}, new int[]{300, 600, 900, 1200, 1800}, 2),
+    CR_CAUGHT(Cat.SETTINGS, "Caught Robbers", Material.IRON_BARS,
+            new String[]{"What happens to a robber who dies."},
+            new String[]{"Back to cell", "Eliminated"}, new int[]{0, 1}, 0),
+    CR_RESPAWN(Cat.SETTINGS, "Respawn Time", Material.RESPAWN_ANCHOR,
+            new String[]{"Wait before cops and caught", "robbers come back."},
+            new String[]{"Instant", "5s", "10s", "20s", "30s"}, new int[]{0, 5, 10, 20, 30}, 2),
+    CR_BREAKING(Cat.SETTINGS, "Robbers Break Blocks", Material.IRON_PICKAXE,
+            new String[]{"Off: the map is protected apart", "from plants and webs.", "On: robbers can dig their way out."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 0),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -454,10 +474,12 @@ public enum Setting {
         only(java.util.EnumSet.of(DSH), MORE_DEATHS);
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES)), MAP_SIZE);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS)), MAP_SIZE);
+        only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BREAKING);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES, Mode.COPSANDROBBERS)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
         only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
         only(mh, HEAD_START);
@@ -481,6 +503,8 @@ public enum Setting {
                     MAP_SIZE, 1, GRACE, 0, TIME_LIMIT, 2, BORDER_CLOSE, 5, THROWN_ITEMS, 2);
         }
         defaults(Mode.SURVIVALGAMES, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
+                GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
+        defaults(Mode.COPSANDROBBERS, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
                 GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
         defaults(Mode.MANHUNT, MAP_SIZE, 4, NETHER, 1);
         defaults(Mode.HITMAN, MAP_SIZE, 0, NETHER, 0);

@@ -173,21 +173,46 @@ public class SurvivalGames implements Listener {
         return areas.isEmpty() || areas.contains(world) ? world : areas.get(0);
     }
 
+    /** A map with cop spots or an escape point is a Cops and Robbers prison, otherwise it's for Survival Games. */
+    private boolean isPrison(String map) {
+        return !data.getStringList(key(map, "cops")).isEmpty() || !data.getStringList(key(map, "escape")).isEmpty();
+    }
+
+    public List<Location> copSpots(String map, World w) {
+        List<Location> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "cops"))) out.add(read(w, s));
+        return out;
+    }
+
+    private boolean atEscape(String map, Location l) {
+        for (String s : data.getStringList(key(map, "escape"))) {
+            Location e = read(l.getWorld(), s);
+            if (Math.abs(l.getY() - e.getY()) <= 3 && Math.hypot(l.getX() - e.getX(), l.getZ() - e.getZ()) <= 2.5) return true;
+        }
+        return false;
+    }
+
     /** What's still missing before this map can be played, or null if it's ready. */
     public String problem(String map) {
         if (map == null) return "no map is ready (/lg sg list).";
         if (editing() != null && worldOf(map).equals(editing().getName())) return map + " is open for editing (/lg sg save).";
         String folder = data.getString(key(map, "folder"), "");
         if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (/lg sg save).";
-        if (data.getStringList(key(map, "spawns")).size() < 2) return map + " needs at least 2 spawn spots (/lg sg spawn).";
+        if (isPrison(map)) {
+            if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 cell (/lg cr spawn).";
+            if (data.getStringList(key(map, "cops")).isEmpty()) return map + " needs a cop spot (/lg cr cop).";
+            if (data.getStringList(key(map, "escape")).isEmpty()) return map + " needs an escape point (/lg cr escape).";
+        } else if (data.getStringList(key(map, "spawns")).size() < 2) {
+            return map + " needs at least 2 spawn spots (/lg sg spawn).";
+        }
         if (!data.contains(key(map, "middle"))) return map + " has no middle (/lg sg middle).";
         return null;
     }
 
     /** The map for a new game: the one asked for if it's ready, otherwise any ready one. Null if none are. */
-    public String pick(String wanted) {
+    public String pick(String wanted, boolean prison) {
         List<String> ready = new ArrayList<>(names());
-        ready.removeIf(n -> problem(n) != null);
+        ready.removeIf(n -> isPrison(n) != prison || problem(n) != null);
         if (ready.isEmpty()) return null;
         String chosen = byTitle(wanted);
         if (ready.contains(chosen)) return chosen;
@@ -232,10 +257,11 @@ public class SurvivalGames implements Listener {
 
     /** Puts the map names into the Map setting. */
     private void refreshMenu() {
-        List<String> labels = new ArrayList<>();
-        labels.add("Random");
-        for (String n : names()) if (labels.size() <= MAX_MAPS) labels.add(title(n));
+        List<String> labels = new ArrayList<>(List.of("Random"));
+        List<String> prisons = new ArrayList<>(List.of("Random"));
+        for (String n : names()) (isPrison(n) ? prisons : labels).add(title(n));
         Setting.SG_MAP.options(labels.toArray(new String[0]));
+        Setting.CR_MAP.options(prisons.toArray(new String[0]));
     }
 
     /** The old single-map layout becomes the first map in the list. */
@@ -374,6 +400,9 @@ public class SurvivalGames implements Listener {
             "§f/lg sg undo §7- remove the last spawn spot",
             "§f/lg sg clear §7- remove all spawn spots",
             "§f/lg sg lever §7- set the lift lever you're looking at",
+            "§9Cops and Robbers prisons §7(§f/lg cr§7 works the same, §fspawn§7 marks a cell):",
+            "§f/lg cr cop [undo|clear] §7- add a cop spawn where you stand",
+            "§f/lg cr escape [undo|clear] §7- add an escape point where you stand",
             "§f/lg sg size <blocks> §7- border width",
             "§f/lg sg save §7- save and close the map");
 
@@ -386,7 +415,7 @@ public class SurvivalGames implements Listener {
         List<String> out = new ArrayList<>();
         if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "lever", "size", "save"));
+            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "cop", "escape", "undo", "clear", "lever", "size", "save"));
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
                 case "edit" -> {
@@ -410,6 +439,7 @@ public class SurvivalGames implements Listener {
                     if (editing() != null) out.addAll(areasIn(editing().getName()));
                 }
                 case "name" -> out.add("clear");
+                case "cop", "escape" -> out.addAll(List.of("undo", "clear"));
                 case "remove" -> out.addAll(names());
                 case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
@@ -428,6 +458,7 @@ public class SurvivalGames implements Listener {
             for (String n : names()) {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
+                        + (isPrison(n) ? " §9prison §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
                         + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
             }
@@ -495,6 +526,17 @@ public class SurvivalGames implements Listener {
                 spawns.add(write(p.getLocation()));
                 data.set(key(map, "spawns"), spawns);
                 p.sendMessage("§aSpot #" + spawns.size() + " added to " + map + ".");
+            }
+            case "cop", "escape" -> {
+                String what = sub.equals("cop") ? "cops" : "escape";
+                String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+                List<String> list = new ArrayList<>(data.getStringList(key(map, what)));
+                if (action.equals("clear")) list.clear();
+                else if (action.equals("undo")) {
+                    if (!list.isEmpty()) list.remove(list.size() - 1);
+                } else list.add(write(p.getLocation()));
+                data.set(key(map, what), list);
+                p.sendMessage("§a" + map + " now has " + list.size() + (sub.equals("cop") ? " cop spot(s)." : " escape point(s)."));
             }
             case "lever" -> {
                 Block b = p.getTargetBlockExact(6);
@@ -802,14 +844,14 @@ public class SurvivalGames implements Listener {
 
     private Match match(World w) {
         Match m = plugin.matchFor(w);
-        return m != null && m.mode == Mode.SURVIVALGAMES ? m : null;
+        return m != null && m.mode.isArena() ? m : null;
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent e) {
         if (!(e.getPlayer() instanceof Player p)) return;
         Match m = match(p.getWorld());
-        if (m == null || !m.alive.contains(p.getUniqueId())) return;
+        if (m == null || m.mode != Mode.SURVIVALGAMES || !m.alive.contains(p.getUniqueId())) return;
         Location l = e.getInventory().getLocation();
         if (l == null || l.getWorld() == null) return;
         Material t = l.getBlock().getType();
@@ -824,7 +866,12 @@ public class SurvivalGames implements Listener {
     public void onMove(PlayerMoveEvent e) {
         Player p = e.getPlayer();
         Match m = match(p.getWorld());
-        if (m == null || m.loading || m.elapsed >= COUNTDOWN || !m.alive.contains(p.getUniqueId())) return;
+        if (m == null || m.loading || m.ended || !m.alive.contains(p.getUniqueId())) return;
+        if (m.elapsed >= COUNTDOWN) {
+            if (m.mode == Mode.COPSANDROBBERS && !m.isCop(p.getUniqueId()) && !m.respawning.contains(p.getUniqueId())
+                    && e.getTo() != null && atEscape(m.arena, e.getTo())) m.escaped(p);
+            return;
+        }
         Location from = e.getFrom(), to = e.getTo();
         if (from.getX() == to.getX() && from.getZ() == to.getZ()) return;
         Location back = from.clone();
@@ -853,7 +900,8 @@ public class SurvivalGames implements Listener {
     public void onBreak(BlockBreakEvent e) {
         Match m = match(e.getBlock().getWorld());
         if (m == null) return;
-        if (m.elapsed < COUNTDOWN || !breakable(e.getBlock().getType())) {
+        boolean digging = m.mode == Mode.COPSANDROBBERS && m.s.on(Setting.CR_BREAKING) && !m.isCop(e.getPlayer().getUniqueId());
+        if (m.elapsed < COUNTDOWN || (!digging && !breakable(e.getBlock().getType()))) {
             e.setCancelled(true);
             return;
         }
