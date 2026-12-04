@@ -21,7 +21,7 @@ public enum Mode {
     DEATHSHUFFLE("Death Shuffle", "Death Shuffle", "deathshuffle", Material.SKELETON_SKULL, "§4§lDEATH SHUFFLE",
             "Every round you get a way to die.", "Pull it off before time runs out or you're out."),
     SURVIVALGAMES("Survival Games", "Survival Games", "survivalgames", Material.STONE_SWORD, "§6§lSURVIVAL GAMES",
-            "Loot chests on a classic arena map.", "No grace period. Last one alive wins.");
+            "Loot chests on a classic arena map.", "Last one alive wins.");
 
     public final String display;
     public final String shortName;

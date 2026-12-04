@@ -132,7 +132,13 @@ public class Match {
     }
 
     public boolean isGrace() {
-        return elapsed < s.get(Setting.GRACE);
+        return elapsed < graceEnd();
+    }
+
+    /** Game second the grace period ends on. In Survival Games it starts counting at GO, after the countdown. */
+    public int graceEnd() {
+        int g = s.get(Setting.GRACE);
+        return g > 0 && mode == Mode.SURVIVALGAMES ? g + SurvivalGames.COUNTDOWN : g;
     }
 
     public TeamColor teamOf(UUID id) {
@@ -317,7 +323,7 @@ public class Match {
         if (elapsed <= free) {
             for (Player p : viewers()) {
                 if (elapsed < free) p.sendTitle("§e§l" + (free - elapsed), "§7Get ready", 0, 25, 0);
-                else p.sendTitle("§c§lGO!", "§7No grace period", 0, 30, 10);
+                else p.sendTitle("§c§lGO!", s.get(Setting.GRACE) > 0 ? "§eGrace period: " + Msg.time(s.get(Setting.GRACE)) : "§7No grace period", 0, 30, 10);
                 p.playSound(p.getLocation(), "minecraft:block.note_block.pling", 1f, elapsed < free ? 1f : 2f);
             }
         }
@@ -771,7 +777,7 @@ public class Match {
         }
 
         int grace = s.get(Setting.GRACE);
-        if (grace > 0 && elapsed == grace) {
+        if (grace > 0 && elapsed == graceEnd()) {
             broadcast(Msg.GAME + "§c§lGrace period is over! §7PvP is on.");
             for (Player p : viewers()) p.playSound(p.getLocation(), "minecraft:block.note_block.pling", 1f, 0.6f);
         }
@@ -3137,7 +3143,7 @@ public class Match {
             updateSpecSidebar();
             return;
         }
-        if (isGrace()) lines.add("§fGrace: §e" + Msg.time(s.get(Setting.GRACE) - elapsed));
+        if (isGrace()) lines.add("§fGrace: §e" + Msg.time(graceEnd() - elapsed));
         if (mode != Mode.MANHUNT && mode != Mode.DEATHSHUFFLE) lines.add("§fBorder: §e±" + (int) (world.getWorldBorder().getSize() / 2));
         if (zonesOn()) lines.add(zoneLine());
         lines.add("  ");
