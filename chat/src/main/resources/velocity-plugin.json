@@ -1,1 +1,1 @@
-{"id":"lettucechat","name":"LettuceChat","version":"1.9.0","description":"Network-wide chat for Lettuce MC","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucechat.LettuceChat","dependencies":[{"id":"luckperms","optional":true}]}
+{"id":"lettucechat","name":"LettuceChat","version":"1.10.0","description":"Network-wide chat for Lettuce MC","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucechat.LettuceChat","dependencies":[{"id":"luckperms","optional":true}]}

@@ -43,7 +43,7 @@ public final class LettuceSleep implements NetworkRestart.Platform {
     private static final String DEFAULT_CONFIG = """
             # LettuceSleep. Edit, then run /lsleep reload
             panel-url=
-            # client API key (starts with ptlc_) of a panel user that only has power access to the servers below
+            # client API key (starts with ptlc_) of a panel user with console and power access to the servers below
             api-key=
 
             idle-minutes=20
@@ -53,6 +53,10 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             maintenance-time=05:15
             maintenance-minutes=75
             timezone=America/Chicago
+
+            # run on a server's console before it's stopped or restarted. Blank command = off
+            update-command=aup update
+            update-wait-seconds=60
 
             # how long players are warned before /restart goes through
             restart-warning-seconds=15
@@ -133,6 +137,10 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             SleepManager built = new SleepManager(panel, this, clock, settings, ids);
             restarter = new NetworkRestart(panel, this, built, clock, settings.wakeTimeout(),
                     Duration.ofSeconds(Math.max(0, Long.parseLong(get(p, "restart-warning-seconds", "15")))), ids);
+            String update = get(p, "update-command", "aup update");
+            Duration updateWait = Duration.ofSeconds(Math.max(0, Long.parseLong(get(p, "update-wait-seconds", "60"))));
+            built.updateBeforeStop(update, updateWait);
+            restarter.updateBeforeRestart(update, updateWait);
             manager = built;
             problem = "";
             log.info("LettuceSleep managing: " + manager.names());

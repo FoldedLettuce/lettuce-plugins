@@ -315,6 +315,7 @@ public class LettuceGames extends JavaPlugin {
             case RED_BED, WHITE_BED -> "sitout";
             case GOLD_INGOT -> "leaderboard";
             case COMMAND_BLOCK -> "admin";
+            case COMPASS -> "servers";
             default -> null;
         };
     }
@@ -327,7 +328,7 @@ public class LettuceGames extends JavaPlugin {
         // only touch slots that need it so the hotbar doesn't flicker
         int lbSlot = parties.enabled() ? 1 : 0;
         for (int i = 0; i < inv.getSize(); i++) {
-            if (i == 0 || i == 4 || i == 5 || i == 7 || i == 8 || i == lbSlot) continue;
+            if (i == 0 || i == 2 || i == 4 || i == 5 || i == 7 || i == 8 || i == lbSlot) continue;
             ItemStack it = inv.getItem(i);
             if (it != null && it.getType() != Material.AIR) inv.setItem(i, null);
         }
@@ -352,6 +353,10 @@ public class LettuceGames extends JavaPlugin {
                     "§7The game starts when everyone", "§7in your party is ready.",
                     "§7Needs at least §f" + minPlayers() + " §7players."));
         }
+        // the menu itself is LettuceCore's /servers
+        inv.setItem(2, getServer().getPluginManager().isPluginEnabled("LettuceCore")
+                ? Menus.item(Material.COMPASS, "§a§lServers §7(Right-click)", "§7Hop to another server.", "§e/servers §7works too")
+                : null);
         inv.setItem(5, Menus.item(out ? Material.RED_BED : Material.WHITE_BED,
                 out ? "§e§lSitting Out §7(Right-click to rejoin)" : "§f§lSit Out §7(Right-click)",
                 "§7Spectate games instead of playing.", "§7Stays on until you turn it off."));

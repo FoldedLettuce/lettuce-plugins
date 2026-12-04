@@ -1,15 +1,18 @@
 name: LettuceCore
-version: 1.5.1
+version: 1.6.0
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
 author: FoldedLettuce
-softdepend: [LuckPerms, Multiverse-Core, PlotSquared]
+softdepend: [LuckPerms, Multiverse-Core, PlotSquared, ServerSelectorX]
 commands:
   lobby:
     description: Go back to the lobby
     aliases: [hub, l]
     usage: /lobby
+  servers:
+    description: Pick another server to join
+    usage: /servers
   maps:
     description: Pick a map to explore (/maps help)
     usage: /maps

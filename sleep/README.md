@@ -8,11 +8,17 @@ The proxy, Lobby and Games never sleep.
 
 1. In the panel, make a new user for the plugin. On Survival 1, Survival 2, Skyblock and Creative, add it as a
    subuser with the **console**, **start** and **stop** permissions. For `/restart`, also give it **restart**, and add it to
-   the proxy, Lobby and Games.
+   the proxy, Lobby and Games with **console** too.
 2. Log in as that user and create a client API key (Account > API Credentials).
 3. Put `LettuceSleep-<version>.jar` in the proxy's `plugins/` and restart the proxy once.
 4. Fill in `plugins/lettucesleep/config.properties`: `panel-url`, `api-key` and each server ID.
 5. Run `/lsleep reload`, then `/lsleep status`.
+
+## Updates before stopping
+
+Before an auto-sleep, `/lsleep now` or `/restart`, the plugin types `aup update` into that server's console and
+waits 60 seconds (`update-command` and `update-wait-seconds`, blank command = off). Someone joining during the wait
+cancels an auto-sleep. The panel's own Stop and Restart buttons skip this.
 
 ## Commands (permission `lettucesleep.admin`)
 

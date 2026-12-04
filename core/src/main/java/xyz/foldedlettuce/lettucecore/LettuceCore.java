@@ -25,6 +25,11 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     public void onEnable() {
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getPluginManager().registerEvents(this, this);
+        ServersMenu servers = new ServersMenu(this);
+        getCommand("servers").setExecutor(servers);
+        getCommand("servers").setTabCompleter(servers);
+        getServer().getPluginManager().registerEvents(servers, this);
+        servers.start();
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);

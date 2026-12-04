@@ -249,6 +249,7 @@ public class GameListener implements Listener {
             }
             case "ready" -> plugin.parties().toggleReady(p);
             case "admin" -> plugin.adminMenu().open(p);
+            case "servers" -> p.performCommand("servers");
             case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
             case "spectate" -> plugin.spectate(p);
             case "sitout" -> plugin.parties().toggleSitOut(p);
