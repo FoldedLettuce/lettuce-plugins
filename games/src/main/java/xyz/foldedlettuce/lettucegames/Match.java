@@ -413,15 +413,13 @@ public class Match {
 
     // ------------------------------------------------------------------ one in the chamber
 
-    public static final int CHAMBER_ARROWS = 3;
-
     /** Wipes the inventory back to the starting loadout, with Swiftness II. */
     private void chamberKit(Player p) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         inv.setItem(0, unbreakable(Material.WOODEN_SWORD));
         inv.setItem(1, unbreakable(Material.BOW));
-        inv.setItem(2, new ItemStack(Material.ARROW, CHAMBER_ARROWS));
+        inv.setItem(2, new ItemStack(Material.ARROW, s.get(Setting.OITC_ARROWS)));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 1, false, false, true));
     }
 
@@ -460,9 +458,10 @@ public class Match {
         UUID killer = recentKiller(id);
         Player k = killer == null || killer.equals(id) ? null : Bukkit.getPlayer(killer);
         if (k != null && alive.contains(killer)) {
-            k.getInventory().addItem(new ItemStack(Material.ARROW, CHAMBER_ARROWS));
+            int reward = s.get(Setting.OITC_REWARD);
+            k.getInventory().addItem(new ItemStack(Material.ARROW, reward));
             k.playSound(k.getLocation(), "minecraft:entity.experience_orb.pickup", 1f, 1.2f);
-            k.sendActionBar("§a+" + CHAMBER_ARROWS + " arrows");
+            k.sendActionBar("§a+" + reward + (reward == 1 ? " arrow" : " arrows"));
         }
         lastDamager.remove(id);
         int left = lives.getOrDefault(id, 1) - 1;
@@ -791,7 +790,7 @@ public class Match {
             case BINGO -> "§7 Right-click the card (or §e/bingocard§7) to see your tasks. Dying just sends you back. §c/leave §7to quit.";
             case SURVIVALGAMES -> "§7 Loot chests, fight, be the last one alive. Blocks can't be broken. §c/leave §7to quit.";
             case COPSANDROBBERS -> "§7 One robber escaping wins it. Cops hold them until time runs out. §c/leave §7to quit.";
-            case ONEINTHECHAMBER -> "§7 One arrow kills. Each kill gets you 3 more. Out of arrows? Use the sword. §c/leave §7to quit.";
+            case ONEINTHECHAMBER -> "§7 One hit kills, arrow or sword. Kills earn arrows. §c/leave §7to quit.";
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
         });
         broadcast(" ");

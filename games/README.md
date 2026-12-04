@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber
 
-**Current version:** 2.43.0
+**Current version:** 2.44.0
 
 ## Building
 
@@ -64,15 +64,15 @@ Prisons are set up with the Survival Games map tools, and `/lg cr` is the same c
 5. `/lg cr escape` at each way out (`undo` / `clear`)
 6. `/lg cr save`
 
-A map with a cop spot or escape point is only offered in Cops and Robbers.
-
 ## One in the Chamber
 
-3 lives, Swiftness II, a wooden sword, a bow and 3 arrows. Any arrow hit kills, each kill earns 3 more arrows,
-and dying resets your inventory. Last one standing wins.
+3 lives, Swiftness II, a wooden sword, a bow and 1 arrow. Any arrow or sword hit kills, each kill earns an arrow,
+and dying resets your inventory. Starting arrows and arrows per kill are settings. Last one standing wins.
 
-Arenas use the same setup as Survival Games through `/lg oitc` (`edit`, `middle`, `size`, `spawn` x2 or more, `save`).
-Until one is ready, the Survival Games maps are used.
+Arenas are set up like Survival Games maps, through `/lg oitc` (`edit`, `middle`, `size`, `spawn` x2 or more, `save`).
+
+Every map belongs to one mode. Survival Games, Cops and Robbers and One in the Chamber never share maps, and
+`/lg sg`, `/lg cr` and `/lg oitc` only list and edit their own.
 
 ## Survival Games maps
 

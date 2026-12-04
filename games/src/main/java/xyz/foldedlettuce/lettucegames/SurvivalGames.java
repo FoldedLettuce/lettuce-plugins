@@ -173,14 +173,42 @@ public class SurvivalGames implements Listener {
         return areas.isEmpty() || areas.contains(world) ? world : areas.get(0);
     }
 
-    /** A map with cop spots or an escape point is a Cops and Robbers prison, otherwise it's for Survival Games. */
-    private boolean isPrison(String map) {
-        return !data.getStringList(key(map, "cops")).isEmpty() || !data.getStringList(key(map, "escape")).isEmpty();
+    /** The mode a map belongs to. Every map is for exactly one. */
+    private Mode typeOf(String map) {
+        String saved = data.getString(key(map, "type"), "");
+        if (!saved.isEmpty()) return Mode.valueOf(saved);
+        // maps set up before types were stored
+        if (data.getBoolean(key(map, "oitc")) || map.startsWith("oitc_")) return Mode.ONEINTHECHAMBER;
+        if (!data.getStringList(key(map, "cops")).isEmpty() || !data.getStringList(key(map, "escape")).isEmpty()
+                || map.startsWith("cr_")) return Mode.COPSANDROBBERS;
+        return Mode.SURVIVALGAMES;
     }
 
-    /** An arena set up with /lg oitc. */
-    private boolean isChamber(String map) {
-        return data.getBoolean(key(map, "oitc"));
+    /** Which mode's maps a command works on: /lg sg, /lg cr or /lg oitc. */
+    private static Mode commandType(String root) {
+        return switch (root.toLowerCase(Locale.ROOT)) {
+            case "cr" -> Mode.COPSANDROBBERS;
+            case "oitc" -> Mode.ONEINTHECHAMBER;
+            default -> Mode.SURVIVALGAMES;
+        };
+    }
+
+    private static String commandFor(Mode type) {
+        return type == Mode.COPSANDROBBERS ? "cr" : type == Mode.ONEINTHECHAMBER ? "oitc" : "sg";
+    }
+
+    private List<String> namesOf(Mode type) {
+        List<String> out = new ArrayList<>(names());
+        out.removeIf(n -> typeOf(n) != type);
+        return out;
+    }
+
+    /** Says so and returns true if the map belongs to a different mode than the command. */
+    private boolean wrongType(CommandSender s, String map, Mode type) {
+        Mode actual = typeOf(map);
+        if (actual == type) return false;
+        s.sendMessage("§c" + map + " is a " + actual.display + " map. Use §f/lg " + commandFor(actual) + "§c.");
+        return true;
     }
 
     public List<Location> copSpots(String map, World w) {
@@ -203,7 +231,7 @@ public class SurvivalGames implements Listener {
         if (editing() != null && worldOf(map).equals(editing().getName())) return map + " is open for editing (/lg sg save).";
         String folder = data.getString(key(map, "folder"), "");
         if (folder.isEmpty() || !new File(folder).isDirectory()) return map + " isn't saved (/lg sg save).";
-        if (isPrison(map)) {
+        if (typeOf(map) == Mode.COPSANDROBBERS) {
             if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 cell (/lg cr spawn).";
             if (data.getStringList(key(map, "cops")).isEmpty()) return map + " needs a cop spot (/lg cr cop).";
             if (data.getStringList(key(map, "escape")).isEmpty()) return map + " needs an escape point (/lg cr escape).";
@@ -217,14 +245,7 @@ public class SurvivalGames implements Listener {
     /** The map for a new game: the one asked for if it's ready, otherwise any ready one. Null if none are. */
     public String pick(String wanted, Mode mode) {
         List<String> ready = new ArrayList<>(names());
-        ready.removeIf(n -> problem(n) != null);
-        if (mode == Mode.COPSANDROBBERS) ready.removeIf(n -> !isPrison(n));
-        else if (mode == Mode.SURVIVALGAMES) ready.removeIf(n -> isPrison(n) || isChamber(n));
-        else {
-            // One in the Chamber borrows the Survival Games maps until it has one of its own
-            ready.removeIf(this::isPrison);
-            if (ready.stream().anyMatch(this::isChamber)) ready.removeIf(n -> !isChamber(n));
-        }
+        ready.removeIf(n -> typeOf(n) != mode || problem(n) != null);
         if (ready.isEmpty()) return null;
         String chosen = byTitle(wanted);
         if (ready.contains(chosen)) return chosen;
@@ -269,19 +290,15 @@ public class SurvivalGames implements Listener {
 
     /** Puts the map names into the Map setting. */
     private void refreshMenu() {
+        options(Setting.SG_MAP, Mode.SURVIVALGAMES);
+        options(Setting.CR_MAP, Mode.COPSANDROBBERS);
+        options(Setting.OITC_MAP, Mode.ONEINTHECHAMBER);
+    }
+
+    private void options(Setting setting, Mode type) {
         List<String> labels = new ArrayList<>(List.of("Random"));
-        List<String> prisons = new ArrayList<>(List.of("Random"));
-        List<String> chambers = new ArrayList<>(List.of("Random"));
-        for (String n : names()) {
-            if (isPrison(n)) prisons.add(title(n));
-            else {
-                chambers.add(title(n));
-                if (!isChamber(n)) labels.add(title(n));
-            }
-        }
-        Setting.OITC_MAP.options(chambers.toArray(new String[0]));
-        Setting.SG_MAP.options(labels.toArray(new String[0]));
-        Setting.CR_MAP.options(prisons.toArray(new String[0]));
+        for (String n : namesOf(type)) labels.add(title(n));
+        setting.options(labels.toArray(new String[0]));
     }
 
     /** The old single-map layout becomes the first map in the list. */
@@ -420,10 +437,10 @@ public class SurvivalGames implements Listener {
             "§f/lg sg undo §7- remove the last spawn spot",
             "§f/lg sg clear §7- remove all spawn spots",
             "§f/lg sg lever §7- set the lift lever you're looking at",
-            "§9Cops and Robbers prisons §7(§f/lg cr§7 works the same, §fspawn§7 marks a cell):",
+            "§7Each map belongs to one mode: §f/lg sg§7, §f/lg cr§7 and §f/lg oitc§7 take the same setup commands.",
+            "§9Cops and Robbers §7(§fspawn§7 marks a cell):",
             "§f/lg cr cop [undo|clear] §7- add a cop spawn where you stand",
             "§f/lg cr escape [undo|clear] §7- add an escape point where you stand",
-            "§eOne in the Chamber arenas: §7use §f/lg oitc §7for the same setup commands",
             "§f/lg sg size <blocks> §7- border width",
             "§f/lg sg save §7- save and close the map");
 
@@ -436,17 +453,20 @@ public class SurvivalGames implements Listener {
         List<String> out = new ArrayList<>();
         if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "cop", "escape", "undo", "clear", "lever", "size", "save"));
+            out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "size", "save", "help"));
+            if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape"));
+            if (commandType(args[0]) == Mode.SURVIVALGAMES) out.add("lever");
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
                 case "edit" -> {
-                    out.addAll(names());
+                    Mode type = commandType(args[0]);
+                    out.addAll(namesOf(type));
                     // world folders that could be added as new maps
                     File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
                     if (folders != null) {
                         for (File f : folders) {
                             String n = f.getName();
-                            if (!out.contains(n) && n.startsWith("sg_")) out.add(n);
+                            if (!names().contains(n) && n.startsWith(commandFor(type) + "_")) out.add(n);
                         }
                     }
                 }
@@ -457,11 +477,13 @@ public class SurvivalGames implements Listener {
                     if (invited.contains(o.getUniqueId())) out.add(o.getName());
                 });
                 case "area" -> {
-                    if (editing() != null) out.addAll(areasIn(editing().getName()));
+                    if (editing() != null) {
+                        for (String n : areasIn(editing().getName())) if (typeOf(n) == commandType(args[0])) out.add(n);
+                    }
                 }
                 case "name" -> out.add("clear");
                 case "cop", "escape" -> out.addAll(List.of("undo", "clear"));
-                case "remove" -> out.addAll(names());
+                case "remove" -> out.addAll(namesOf(commandType(args[0])));
                 case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
                 }
@@ -474,13 +496,13 @@ public class SurvivalGames implements Listener {
 
     public void command(CommandSender s, String[] args) {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        Mode type = commandType(args[0]);
         if (sub.equals("info") || sub.equals("list")) {
-            if (names().isEmpty()) s.sendMessage("§eNo maps yet. /lg sg edit <folder>");
-            for (String n : names()) {
+            if (namesOf(type).isEmpty()) s.sendMessage("§eNo " + type.display + " maps yet. /lg " + commandFor(type) + " edit <folder>");
+            for (String n : namesOf(type)) {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
-                        + (isChamber(n) ? " §eone in the chamber" : "")
-                        + (isPrison(n) ? " §9prison §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
+                        + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
                         + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
             }
@@ -492,6 +514,7 @@ public class SurvivalGames implements Listener {
                 s.sendMessage("§c/lg sg remove <map> §7(see /lg sg list, you can't remove the one being set up)");
                 return;
             }
+            if (wrongType(s, n, type)) return;
             data.set("maps." + n, null);
             persist();
             refreshMenu();
@@ -518,7 +541,7 @@ public class SurvivalGames implements Listener {
             return;
         }
         if (sub.equals("edit")) {
-            edit(p, args.length > 2 ? args[2] : null);
+            edit(p, args.length > 2 ? args[2] : null, type);
             return;
         }
         if (sub.equals("join")) {
@@ -532,12 +555,15 @@ public class SurvivalGames implements Listener {
             return;
         }
         if (sub.equals("area")) {
-            area(p, w, args.length > 2 ? args[2] : null);
+            area(p, w, args.length > 2 ? args[2] : null, type);
             return;
         }
         String map = target();
-        // any setup done through /lg oitc makes this a One in the Chamber arena
-        if (args[0].equalsIgnoreCase("oitc")) data.set(key(map, "oitc"), true);
+        if (!sub.equals("save") && wrongType(p, map, type)) return;
+        if ((sub.equals("cop") || sub.equals("escape")) && type != Mode.COPSANDROBBERS) {
+            help(p);
+            return;
+        }
         List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
         switch (sub) {
             case "name" -> rename(p, map, args);
@@ -653,12 +679,13 @@ public class SurvivalGames implements Listener {
         refreshMenu();
     }
 
-    private void edit(Player p, String name) {
-        if (name == null && names().size() == 1) name = names().get(0);
+    private void edit(Player p, String name, Mode type) {
+        if (name == null && namesOf(type).size() == 1) name = namesOf(type).get(0);
         if (name == null) {
-            p.sendMessage("§c/lg sg edit <map> §7Maps: " + String.join(", ", names()));
+            p.sendMessage("§c/lg " + commandFor(type) + " edit <map> §7Maps: " + String.join(", ", namesOf(type)));
             return;
         }
+        if (names().contains(name) && wrongType(p, name, type)) return;
         String world = worldOf(name);
         if (editing() != null && !editing().getName().equals(world)) {
             p.sendMessage("§cSave " + editing().getName() + " first (stand in it, /lg sg save).");
@@ -687,7 +714,10 @@ public class SurvivalGames implements Listener {
         w.setAutoSave(true);
         data.set("editing", world);
         data.set("target", name);
-        if (!names().contains(name)) data.set(key(name, "size"), 600);
+        if (!names().contains(name)) {
+            data.set(key(name, "size"), 600);
+            data.set(key(name, "type"), type.name());
+        }
         persist();
         refreshMenu();
         boolean alreadyHere = p.getWorld().equals(w);
@@ -701,7 +731,7 @@ public class SurvivalGames implements Listener {
     }
 
     /** Adds a new play area inside the open world, or switches setup to one that's already there. */
-    private void area(Player p, World w, String name) {
+    private void area(Player p, World w, String name, Mode type) {
         if (name == null) {
             p.sendMessage("§c/lg sg area <name> §7Setting up: " + target() + ". In this world: " + String.join(", ", areasIn(w.getName())));
             return;
@@ -711,6 +741,7 @@ public class SurvivalGames implements Listener {
             p.sendMessage("§c" + name + " is already a map in another world.");
             return;
         }
+        if (exists && wrongType(p, name, type)) return;
         if (!exists) {
             if (!validName(name) || new File(Bukkit.getWorldContainer(), name).isDirectory()) {
                 p.sendMessage("§cUse a new lowercase name that isn't a world folder and doesn't start with " + plugin.worldPrefix());
@@ -722,6 +753,7 @@ public class SurvivalGames implements Listener {
             }
             data.set(key(name, "world"), w.getName());
             data.set(key(name, "size"), 150);
+            data.set(key(name, "type"), type.name());
         }
         data.set("target", name);
         persist();
@@ -907,6 +939,15 @@ public class SurvivalGames implements Listener {
     private boolean chamber(World w) {
         Match m = match(w);
         return m != null && m.mode == Mode.ONEINTHECHAMBER;
+    }
+
+    /** One in the Chamber: a sword hit kills too. The sweep around it does nothing. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onChamberSword(EntityDamageByEntityEvent e) {
+        if (!chamber(e.getEntity().getWorld()) || !(e.getEntity() instanceof Player)
+                || !(e.getDamager() instanceof Player attacker)) return;
+        if (e.getCause().name().equals("ENTITY_SWEEP_ATTACK")) e.setCancelled(true);
+        else if (attacker.getInventory().getItemInMainHand().getType() == Material.WOODEN_SWORD) e.setDamage(1000);
     }
 
     /** One in the Chamber: any arrow from another player kills. */
