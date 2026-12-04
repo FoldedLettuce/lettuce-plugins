@@ -153,9 +153,28 @@ public class FootballManager implements Listener, TabExecutor {
                 party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK),
                 party.settings.get(Setting.FB_PI) == 1);
         split(game, joining);
-        for (Player p : joining) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         games.add(game);
         joining.forEach(pack::offer);
+        long wait = Math.max(0, plugin.getConfig().getInt("football.resource-pack.wait-seconds", 60));
+        awaitPack(game, map, System.currentTimeMillis() + wait * 1000);
+    }
+
+    /** Teleporting closes the pack prompt, so nobody moves until everyone has answered or time runs out. */
+    private void awaitPack(FootballGame game, String map, long deadline) {
+        if (!games.contains(game) || game.ended()) return;
+        List<Player> waiting = pack.waitingOn(game.online());
+        long left = (deadline - System.currentTimeMillis() + 999) / 1000;
+        if (!waiting.isEmpty() && left > 0) {
+            String who = String.join(", ", waiting.stream().map(Player::getName).toList());
+            game.online().forEach(p -> p.sendActionBar("§eWaiting on the football pack: §f" + who + " §7(" + left + "s)"));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> awaitPack(game, map, deadline), 10L);
+            return;
+        }
+        load(game, map);
+    }
+
+    private void load(FootballGame game, String map) {
+        for (Player p : game.online()) p.sendMessage(FootballGame.TAG + "Loading §f" + map + "§7...");
         Path from = new File(maps.folder(map)).toPath().toAbsolutePath();
         String name = plugin.worldPrefix() + "fb_" + Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         Path to = from.resolveSibling(name);
@@ -206,6 +225,10 @@ public class FootballManager implements Listener, TabExecutor {
     }
 
     private void launch(FootballGame game, String name, Path folder, boolean copied) {
+        if (!games.contains(game) || game.ended()) {
+            plugin.deleteFolder(folder.toFile());
+            return;
+        }
         List<Player> waiting = new ArrayList<>();
         for (Player p : game.online()) if (plugin.matchFor(p.getWorld()) == null) waiting.add(p);
         game.players.keySet().removeIf(id -> waiting.stream().noneMatch(p -> p.getUniqueId().equals(id)));

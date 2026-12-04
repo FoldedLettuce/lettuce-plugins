@@ -762,6 +762,8 @@ football:
   # To host it yourself, put the zip from resourcepack/dist somewhere and set its address ({file} = zip name).
   resource-pack:
     enabled: true
+    # longest the start waits for players to answer the prompt and download
+    wait-seconds: 60
     url: ""
   kick-power: 2.0
   # jersey colors (hex)
