@@ -63,6 +63,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             p.sendMessage("§f/unmute <player> §7- remove a mute");
         }
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
+        if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
         p.sendMessage("§7More: §f/p help§7, §f/lg help§7 on Games. Other plugins: §f/help 1");
     }
 

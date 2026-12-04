@@ -1,7 +1,7 @@
 plugins { java }
 
 group = "xyz.foldedlettuce"
-version = "1.4.0"
+version = "1.4.1"
 
 repositories {
     mavenCentral()
