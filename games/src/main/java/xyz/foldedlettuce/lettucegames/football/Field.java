@@ -31,6 +31,11 @@ class Field {
         this.ground = fifty.getY();
     }
 
+    /** Height of the turf. */
+    double ground() {
+        return ground;
+    }
+
     double yard(Location l) {
         return 50 + l.toVector().subtract(mid).setY(0).dot(axis) / blocksPerYard;
     }
