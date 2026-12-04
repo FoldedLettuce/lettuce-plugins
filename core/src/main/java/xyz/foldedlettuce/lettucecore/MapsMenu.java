@@ -37,6 +37,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** /maps: a compass menu of Multiverse worlds. Only active on servers that have Multiverse-Core. */
 final class MapsMenu implements Listener, TabExecutor {
     private static final String ADMIN = "lettucecore.maps.admin";
+    private static final String PLOTS_SPAWN = ""; // slot marker, no world has an empty name
     private static final List<String> SUBS = List.of("help", "name", "icon", "hide", "show");
 
     private final JavaPlugin plugin;
@@ -51,7 +52,7 @@ final class MapsMenu implements Listener, TabExecutor {
         return plugin.getServer().getPluginManager().getPlugin("Multiverse-Core") != null;
     }
 
-    /** One menu. Slot number to world name, where null means the plots button. */
+    /** One menu. Slot number to world name, where null means My Plot and empty means the plot world spawn. */
     private static final class Holder implements InventoryHolder {
         final Map<Integer, String> slots = new HashMap<>();
         Inventory inventory;
@@ -70,6 +71,15 @@ final class MapsMenu implements Listener, TabExecutor {
         File file = new File(plugin.getDataFolder().getParentFile(), "PlotSquared/config/worlds.yml");
         var section = YamlConfiguration.loadConfiguration(file).getConfigurationSection("worlds");
         return section == null ? Set.of() : section.getKeys(false);
+    }
+
+    /** The first loaded PlotSquared world, or the main world if there isn't one. */
+    private World plotWorld() {
+        for (String name : plotWorlds()) {
+            World w = plugin.getServer().getWorld(name);
+            if (w != null) return w;
+        }
+        return plugin.getServer().getWorlds().get(0);
     }
 
     /** Every loaded world except the main world's three dimensions and plot worlds. */
@@ -115,20 +125,21 @@ final class MapsMenu implements Listener, TabExecutor {
     private void open(Player p) {
         Holder holder = new Holder();
         List<String> entries = new ArrayList<>();
+        entries.add(PLOTS_SPAWN);
         if (hasPlots()) entries.add(null);
         for (World w : mapWorlds()) {
             if (plugin.getConfig().getBoolean(path(w.getName(), "hidden"))) continue;
             if (p.hasPermission("multiverse.access." + w.getName())) entries.add(w.getName());
-        }
-        if (entries.isEmpty()) {
-            p.sendMessage("§cThere are no maps you can visit yet.");
-            return;
         }
         int size = Math.min(54, ((entries.size() + 8) / 9) * 9);
         holder.inventory = plugin.getServer().createInventory(holder, size, Component.text("Maps"));
         for (int i = 0; i < Math.min(size, entries.size()); i++) {
             String world = entries.get(i);
             holder.slots.put(i, world);
+            if (PLOTS_SPAWN.equals(world)) {
+                holder.inventory.setItem(i, item(Material.BRICKS, "Creative Plots", "Click to go to the plot world"));
+                continue;
+            }
             if (world == null) {
                 holder.inventory.setItem(i, item(Material.GRASS_BLOCK, "My Plot", "Click to go to your plot"));
                 continue;
@@ -187,7 +198,8 @@ final class MapsMenu implements Listener, TabExecutor {
         // run next tick, closing an inventory inside its own click event isn't safe
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             p.closeInventory();
-            p.performCommand(world == null ? "plot home" : "mv tp " + world);
+            if (PLOTS_SPAWN.equals(world)) p.teleportAsync(plotWorld().getSpawnLocation());
+            else p.performCommand(world == null ? "plot home" : "mv tp " + world);
         });
     }
 

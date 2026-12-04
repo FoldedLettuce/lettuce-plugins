@@ -17,7 +17,7 @@ Everything custom on the Lettuce MC network.
 |---|---|---|
 | `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
-| `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
+| `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, and LettuceChat refuses `/duty` |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
