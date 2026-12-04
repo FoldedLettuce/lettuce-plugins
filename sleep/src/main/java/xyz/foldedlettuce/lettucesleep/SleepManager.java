@@ -36,7 +36,7 @@ public final class SleepManager {
     public record Settings(Duration idle, Duration wakeTimeout, LocalTime maintenance, Duration maintenanceLength) {}
 
     /** Never put to sleep, even if someone adds them to the config. */
-    public static final Set<String> ALWAYS_ON = Set.of("lobby", "games");
+    public static final Set<String> ALWAYS_ON = Set.of("lobby", "games", "proxy");
 
     static final Duration START_RETRY = Duration.ofSeconds(30);
     static final Duration STOP_GRACE = Duration.ofSeconds(90);
@@ -46,7 +46,7 @@ public final class SleepManager {
         String state = "unknown";
         String error = "";
         Instant emptySince, wakeSince, lastStart, stopSent, awakeUntil;
-        boolean busy;
+        boolean busy, restarting;
         final Map<UUID, Instant> waiting = new LinkedHashMap<>();
         Server(String name, String id, String label) { this.name = name; this.id = id; this.label = label; }
     }
@@ -80,7 +80,16 @@ public final class SleepManager {
     /** True right after we told a server to stop, when it may still answer pings. */
     public synchronized boolean isStopping(String name) {
         Server s = servers.get(name);
-        return s != null && s.stopSent != null;
+        return s != null && (s.stopSent != null || s.restarting);
+    }
+
+    /** While a network restart owns a server, don't start or stop it, and queue anyone who tries to join. */
+    public synchronized void hold(String name, boolean held) {
+        Server s = servers.get(name);
+        if (s == null) return;
+        s.restarting = held;
+        s.emptySince = null;
+        if (held) s.stopSent = null;
     }
 
     /** Someone is being let through to this server, so restart its idle timer. */
@@ -124,6 +133,7 @@ public final class SleepManager {
     public synchronized String sleepNow(String name) {
         Server s = servers.get(name);
         if (s == null) return "&cThat server isn't managed by LettuceSleep.";
+        if (s.restarting) return "&c" + s.label + " is restarting.";
         if (platform.players(name) > 0) return "&c" + s.label + " has players on it.";
         s.awakeUntil = null;
         s.wakeSince = null;
@@ -213,6 +223,11 @@ public final class SleepManager {
         Instant now = clock.instant();
         s.state = state;
         s.error = "";
+        if (s.restarting) {
+            s.emptySince = null;
+            if (s.wakeSince != null) s.wakeSince = now; // the wake timeout starts after the restart
+            return;
+        }
         if (s.stopSent != null && (state.equals("offline") || Duration.between(s.stopSent, now).compareTo(STOP_GRACE) > 0)) s.stopSent = null;
 
         if (s.wakeSince != null) {
@@ -246,7 +261,7 @@ public final class SleepManager {
     }
 
     private void giveUpIfLate(Server s) {
-        if (s.wakeSince == null || Duration.between(s.wakeSince, clock.instant()).compareTo(settings.wakeTimeout()) < 0) return;
+        if (s.restarting || s.wakeSince == null || Duration.between(s.wakeSince, clock.instant()).compareTo(settings.wakeTimeout()) < 0) return;
         s.wakeSince = null;
         s.waiting.keySet().forEach(p -> platform.tell(p, "&c" + s.label + " didn't wake up in time. Try again, or tell an admin."));
         s.waiting.clear();

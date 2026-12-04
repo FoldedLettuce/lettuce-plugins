@@ -37,7 +37,7 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 /** Stops empty backends through the Pterodactyl panel and starts them again when someone wants in. */
-public final class LettuceSleep implements SleepManager.Platform {
+public final class LettuceSleep implements NetworkRestart.Platform {
     private static final List<String> SUBS = List.of("status", "wake", "now", "keepawake", "reload");
     private static final List<String> FALLBACKS = List.of("lobby", "games");
     private static final String DEFAULT_CONFIG = """
@@ -50,14 +50,21 @@ public final class LettuceSleep implements SleepManager.Platform {
             wake-timeout-seconds=180
 
             # daily window where every server is woken so updates and weekly restarts happen. Blank time = off
-            maintenance-time=05:45
-            maintenance-minutes=45
+            maintenance-time=05:15
+            maintenance-minutes=75
             timezone=America/Chicago
+
+            # how long players are warned before /restart goes through
+            restart-warning-seconds=15
 
             # optional Discord webhook, pinged when a server fails to wake
             discord-webhook=
 
-            # velocity server name = Pterodactyl server ID (the short code in the panel URL). Blank = never sleeps
+            # velocity server name = Pterodactyl server ID (first 8 characters). Blank = never sleeps, no /restart
+            # lobby, games and proxy are only used by /restart and never sleep
+            server.proxy=
+            server.lobby=
+            server.games=
             server.survival1=
             server.survival2=
             server.skyblock=
@@ -68,6 +75,7 @@ public final class LettuceSleep implements SleepManager.Platform {
     private final Path configFile;
     private final Logger log = Logger.getLogger("LettuceSleep");
     private volatile SleepManager manager;
+    private volatile NetworkRestart restarter;
     private volatile String problem = "not loaded";
     private volatile String webhook = "";
 
@@ -81,15 +89,20 @@ public final class LettuceSleep implements SleepManager.Platform {
     public void onInit(ProxyInitializeEvent event) {
         var commands = proxy.getCommandManager();
         commands.register(commands.metaBuilder("lsleep").plugin(this).build(), new SleepCommand());
+        commands.register(commands.metaBuilder("restart").plugin(this).build(), new RestartCommand());
         load();
         proxy.getScheduler().buildTask(this, () -> {
             SleepManager m = manager;
             if (m != null) m.tick();
+            NetworkRestart r = restarter;
+            if (r != null) r.tick();
         }).repeat(5, TimeUnit.SECONDS).schedule();
     }
 
     /** Reading the config again resets idle timers, keep-awake holds and wake queues. */
     private synchronized void load() {
+        if (restarter != null) restarter.cancel();
+        restarter = null;
         manager = null;
         try {
             if (!Files.exists(configFile)) {
@@ -109,14 +122,18 @@ public final class LettuceSleep implements SleepManager.Platform {
             for (String k : new TreeSet<>(p.stringPropertyNames())) {
                 if (k.startsWith("server.")) ids.put(k.substring(7).toLowerCase(), get(p, k, ""));
             }
-            String time = get(p, "maintenance-time", "05:45");
+            String time = get(p, "maintenance-time", "05:15");
             var settings = new SleepManager.Settings(
                     Duration.ofMinutes(Math.max(1, Long.parseLong(get(p, "idle-minutes", "20")))),
                     Duration.ofSeconds(Math.max(30, Long.parseLong(get(p, "wake-timeout-seconds", "180")))),
                     time.isEmpty() ? null : LocalTime.parse(time),
-                    Duration.ofMinutes(Long.parseLong(get(p, "maintenance-minutes", "45"))));
+                    Duration.ofMinutes(Long.parseLong(get(p, "maintenance-minutes", "75"))));
             Clock clock = Clock.system(ZoneId.of(get(p, "timezone", "America/Chicago")));
-            manager = new SleepManager(new PteroPanel(url, key), this, clock, settings, ids);
+            PteroPanel panel = new PteroPanel(url, key);
+            SleepManager built = new SleepManager(panel, this, clock, settings, ids);
+            restarter = new NetworkRestart(panel, this, built, clock, settings.wakeTimeout(),
+                    Duration.ofSeconds(Math.max(0, Long.parseLong(get(p, "restart-warning-seconds", "15")))), ids);
+            manager = built;
             problem = "";
             log.info("LettuceSleep managing: " + manager.names());
         } catch (Exception e) {
@@ -202,6 +219,15 @@ public final class LettuceSleep implements SleepManager.Platform {
     }
 
     @Override
+    public void warnPlayers(String server, String legacyText) {
+        if (server.equals("proxy")) {
+            proxy.getAllPlayers().forEach(p -> say(p, legacyText));
+        } else {
+            proxy.getServer(server).ifPresent(s -> s.getPlayersConnected().forEach(p -> say(p, legacyText)));
+        }
+    }
+
+    @Override
     public void info(String msg) {
         log.info(msg);
     }
@@ -228,6 +254,56 @@ public final class LettuceSleep implements SleepManager.Platform {
 
     private static List<String> matching(List<String> options, String typed) {
         return options.stream().filter(o -> o.startsWith(typed.toLowerCase())).toList();
+    }
+
+    /** /restart <server|backends|all> [now], /restart status | cancel | help */
+    private final class RestartCommand implements SimpleCommand {
+        @Override
+        public boolean hasPermission(Invocation inv) {
+            return inv.source().hasPermission("lettucesleep.restart");
+        }
+
+        @Override
+        public List<String> suggest(Invocation inv) {
+            String[] a = inv.arguments();
+            NetworkRestart r = restarter;
+            if (a.length <= 1) {
+                var options = new java.util.ArrayList<>(r == null ? List.<String>of() : r.targets());
+                options.addAll(List.of("status", "cancel", "help"));
+                return matching(options, a.length == 0 ? "" : a[0]);
+            }
+            boolean target = r != null && r.targets().contains(a[0].toLowerCase());
+            return a.length == 2 && target ? matching(List.of("now"), a[1]) : List.of();
+        }
+
+        @Override
+        public void execute(Invocation inv) {
+            CommandSource src = inv.source();
+            String[] a = inv.arguments();
+            String sub = a.length == 0 ? "help" : a[0].toLowerCase();
+            if (sub.equals("help")) {
+                say(src, "&aNetwork restart");
+                say(src, "&f/restart <server> [now] &7- restart one server, or the proxy");
+                say(src, "&f/restart backends [now] &7- every server except the proxy, one at a time");
+                say(src, "&f/restart all [now] &7- every server, then the proxy");
+                say(src, "&f/restart status &7- what's being restarted");
+                say(src, "&f/restart cancel &7- stop a restart that's waiting or in progress");
+                return;
+            }
+            NetworkRestart r = restarter;
+            if (r == null) {
+                say(src, "&cLettuceSleep: " + problem);
+                return;
+            }
+            if (sub.equals("status")) say(src, r.status());
+            else if (sub.equals("cancel")) say(src, r.cancel());
+            else if (a.length > 2 || (a.length == 2 && !a[1].equalsIgnoreCase("now"))) say(src, "&cUsage: /restart <server|backends|all> [now]");
+            else {
+                String who = src instanceof Player pl ? pl.getUsername() : "Console";
+                log.info(who + " ran restart " + String.join(" ", a));
+                say(src, r.request(sub, a.length == 2, text -> say(src, text)));
+            }
+        }
     }
 
     /** /lsleep status | wake | now | keepawake | reload | help */
