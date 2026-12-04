@@ -115,6 +115,7 @@ public class GameListener implements Listener {
     }
 
     private boolean canBuild(Player p) {
+        if (p.getGameMode() == GameMode.CREATIVE && plugin.sg().isEditor(p)) return true;
         return p.getGameMode() == GameMode.CREATIVE && (p.hasPermission("lettucegames.build") || AdminMenu.isAdmin(p));
     }
 
@@ -230,6 +231,9 @@ public class GameListener implements Listener {
             else if (left) m.cycleTrack(p);
             return;
         }
+
+        // map editing: hotbar items are just blocks and tools here
+        if (plugin.sg().isEditor(p)) return;
 
         // waiting area
         if (!canBuild(p) && a != Action.PHYSICAL) e.setCancelled(true);

@@ -215,6 +215,11 @@ public class LettuceGames extends JavaPlugin {
 
     public void leaveGame(Player p) {
         Match m = matchFor(p.getWorld());
+        if (m == null && sg.inEditMap(p)) {
+            sendToLobby(p);
+            Msg.send(p, Msg.GAME, "You left the map editor.");
+            return;
+        }
         if (m == null) {
             Msg.send(p, Msg.GAME, "§cYou're not in a game. §7Use §e/lobby §7to go to the network lobby.");
             return;
@@ -304,7 +309,7 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public void lobbyItems(Player p) {
-        if (matchFor(p.getWorld()) != null) return;
+        if (matchFor(p.getWorld()) != null || sg.inEditMap(p)) return;
         PlayerInventory inv = p.getInventory();
         // only touch slots that need it so the hotbar doesn't flicker
         int lbSlot = parties.enabled() ? 1 : 0;

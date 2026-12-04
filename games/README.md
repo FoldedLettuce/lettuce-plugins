@@ -47,7 +47,8 @@ Advancements earned during a game are announced to that game's chat only. To kee
 | `lettucegames.superadmin` | nobody, grant by hand | `/gadmin` menu and settings locking |
 | `lettucegames.build` | op | Building in creative outside games (waiting area, map editing) |
 
-While someone with `admin` or `superadmin` is inside the Survival Games map open for editing, they temporarily get `worldedit.*`.
+Admins (`admin` or `superadmin`) and invited helpers temporarily get `worldedit.*` and can build while inside the Survival
+Games map open for editing. An invite lasts until they're uninvited, disconnect or the map is saved. `/leave` exits the map.
 
 ## Survival Games maps
 
@@ -56,11 +57,18 @@ While someone with `admin` or `superadmin` is inside the Survival Games map open
 | `/lg sg help` | Lists these in game |
 | `/lg sg list` | Every map and whether it's ready |
 | `/lg sg edit <map>` | Open a map (a new folder name adds a map) |
+| `/lg sg area <name>` | Add or switch to a smaller map inside the open world |
 | `/lg sg remove <map>` | Take a map off the list, the world folder stays |
+| `/lg sg join` | Other admins join the map that's open |
+| `/lg sg invite <player>` / `uninvite <player>` | Bring in a non-admin to help edit, or remove them |
 | `/lg sg middle` | Set the middle where you stand |
 | `/lg sg spawn` / `undo` / `clear` | Add a spawn spot, remove the last one, remove all |
 | `/lg sg lever` | Set the lift lever you're looking at (leave it lowered) |
-| `/lg sg size <blocks>` | Border width, minimum 100 |
+| `/lg sg size <blocks>` | Border width, minimum 30 |
 | `/lg sg save` | Prepare the area, save and close the map |
 
-A new map is a world folder in the server's main directory. It needs a middle and at least 2 spawn spots, then `save`.
+One world can hold several maps, for example a few rides each in a big theme park. Open the world, run
+`/lg sg area <name>`, then set that area's middle, spawns, size and lever. `save` saves every area in the world.
+`/lg sg edit <name>` reopens the world on that area.
+
+A new map is a world folder in the server's main directory, or an area inside one. It needs a middle and at least 2 spawn spots, then `save`.
