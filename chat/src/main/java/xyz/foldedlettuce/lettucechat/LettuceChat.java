@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -29,6 +30,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -40,6 +42,7 @@ import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
+import xyz.foldedlettuce.common.Versions;
 
 /**
  * Network chat for Lettuce MC. Copies each chat message to players on the other
@@ -63,7 +66,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.10.0";
+    static final String VERSION = "1.11.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -76,6 +79,7 @@ public final class LettuceChat {
     /** players taken off duty by a game, who get it back afterwards. Saved so a proxy restart doesn't forget. */
     private final Map<UUID, String> dutyOwed = new ConcurrentHashMap<>();
     private final Path dutyFile;
+    private final Versions versions;
 
     private final ProxyServer proxy;
     private final Path webhookFile;
@@ -104,6 +108,7 @@ public final class LettuceChat {
     public LettuceChat(ProxyServer proxy, @DataDirectory Path dataDir) {
         this.proxy = proxy;
         this.dutyFile = dataDir.resolve("duty-restore.txt");
+        this.versions = new Versions(dataDir.toAbsolutePath().getParent());
         Path file = dataDir.resolve("discord-webhook.txt");
         Path legacyFile = Path.of("plugins", "lettucechat", "discord-webhook.txt"); // where 1.6.x looked
         this.webhookFile = (!Files.exists(file) && Files.exists(legacyFile)) ? legacyFile : file;
@@ -126,6 +131,7 @@ public final class LettuceChat {
         proxy.getChannelRegistrar().register(IN_GAME);
         cm.register(cm.metaBuilder("duty").plugin(this).build(), new DutyCommand());
         cm.register(cm.metaBuilder("lettucechat").plugin(this).build(), new AdminCommand());
+        cm.register(cm.metaBuilder("pversion").aliases("pver").plugin(this).build(), new VersionCommand());
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /lettucechat + restart-to-lobby");
     }
 
@@ -500,6 +506,56 @@ public final class LettuceChat {
                 tell(src, "&aUnmuted &f" + target + "&a.");
             }
             log.info((src instanceof Player pl ? pl.getUsername() : "Console") + " ran " + (mute ? "mute " : "unmute ") + String.join(" ", args));
+        }
+    }
+
+    /** Tells admins about newer proxy plugin releases a few seconds after they join the network. */
+    @Subscribe
+    public void onAdminLogin(PostLoginEvent event) {
+        Player p = event.getPlayer();
+        proxy.getScheduler().buildTask(this, () -> {
+            if (p.isActive() && p.hasPermission(Versions.PERMISSION)) showVersions(p, false);
+        }).delay(5, TimeUnit.SECONDS).schedule();
+    }
+
+    /** asked = /pversion, which lists everything. On join only outdated plugins are mentioned. */
+    private void showVersions(CommandSource to, boolean asked) {
+        var running = new TreeMap<String, String>();
+        for (var plugin : proxy.getPluginManager().getPlugins()) {
+            var about = plugin.getDescription();
+            String name = about.getName().orElse("");
+            if (name.startsWith("Lettuce")) running.put(name, about.getVersion().orElse("0"));
+        }
+        versions.check(running, asked).thenAccept(report -> {
+            if (asked) {
+                tell(to, "&a&lLettuce plugins on the proxy");
+                report.all().forEach(line -> tell(to, line));
+                if (!report.error().isEmpty()) tell(to, "&cUpdate check failed: " + report.error());
+            } else if (!report.outdated().isEmpty()) {
+                tell(to, "&e&lLettuce update needed on the proxy");
+                report.outdated().forEach(line -> tell(to, line));
+            } else if (!report.error().isEmpty()) {
+                log.warning("Update check failed: " + report.error());
+            }
+            if (!report.outdated().isEmpty()) tell(to, "&7Run &faup update&7 in the proxy console, then restart it.");
+        });
+    }
+
+    /** /pversion. Takes no arguments. */
+    private final class VersionCommand implements SimpleCommand {
+        @Override
+        public boolean hasPermission(Invocation inv) {
+            return inv.source().hasPermission(Versions.PERMISSION);
+        }
+
+        @Override
+        public java.util.List<String> suggest(Invocation inv) {
+            return java.util.List.of();
+        }
+
+        @Override
+        public void execute(Invocation inv) {
+            showVersions(inv.source(), true);
         }
     }
 

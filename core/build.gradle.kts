@@ -1,7 +1,7 @@
 plugins { java }
 
 group = "xyz.foldedlettuce"
-version = "1.6.0"
+version = "1.7.0"
 
 repositories {
     mavenCentral()
@@ -13,6 +13,8 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.211-stable")
     compileOnly("net.luckperms:api:5.4")
 }
+
+sourceSets.main { java.srcDir("../common/src") } // version check shared with the other plugins
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
