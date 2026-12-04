@@ -33,7 +33,9 @@ public final class NetworkRestart {
     private final Deque<String> queue = new ArrayDeque<>();
     private Consumer<String> reply = text -> {};
     private String current;
-    private Instant dueAt, sentAt;
+    private Instant dueAt, sentAt, updateAt;
+    private String updateCommand = "";
+    private Duration updateWait = Duration.ZERO;
     private boolean wentDown, busy;
     private int run;
 
@@ -51,6 +53,25 @@ public final class NetworkRestart {
         }
         // anything added to the config later goes first, so Lobby and proxy stay at the end
         configured.forEach((name, id) -> { if (!ORDER.contains(name) && !id.isBlank()) ids.put(name, id); });
+    }
+
+    /** Run this on each server's console and give it this long before restarting it. Blank = off. */
+    public synchronized void updateBeforeRestart(String command, Duration wait) {
+        updateCommand = command;
+        updateWait = wait;
+    }
+
+    /** Starts the update the first time through. True once it's had its time (or updates are off). */
+    private boolean updated(String name) {
+        if (updateCommand.isEmpty()) return true;
+        if (updateAt == null) {
+            updateAt = clock.instant();
+            say("&7Updating " + name + " first, restarting it in " + updateWait.toSeconds() + "s...");
+            panel.command(ids.get(name), updateCommand).whenComplete((x, error) -> {
+                if (error != null) platform.info("Couldn't run '" + updateCommand + "' on " + name + ": " + error.getMessage());
+            });
+        }
+        return Duration.between(updateAt, clock.instant()).compareTo(updateWait) >= 0;
     }
 
     public List<String> targets() {
@@ -113,6 +134,7 @@ public final class NetworkRestart {
             manager.hold(current, true);
         }
         if (current.equals("proxy")) {
+            if (!updated("proxy")) return;
             // nothing left to watch: this takes the plugin down with it
             say("&eRestarting the proxy now.");
             send("proxy");
@@ -147,6 +169,7 @@ public final class NetworkRestart {
                 finishCurrent();
                 return;
             }
+            if (!updated(name)) return;
             sentAt = clock.instant();
             say("&7Restarting " + name + "...");
             send(name);
@@ -192,6 +215,7 @@ public final class NetworkRestart {
         if (current != null) manager.hold(current, false);
         current = null;
         sentAt = null;
+        updateAt = null;
     }
 
     private void say(String text) {

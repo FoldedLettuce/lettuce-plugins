@@ -8,7 +8,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-/** The two Pterodactyl client API calls we need. */
+/** The few Pterodactyl client API calls we need. */
 final class PteroPanel implements SleepManager.Panel {
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
@@ -41,6 +41,13 @@ final class PteroPanel implements SleepManager.Panel {
     public CompletableFuture<String> state(String id) {
         return send(request(id + "/resources").GET().build()).thenApply(body ->
                 JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("attributes").get("current_state").getAsString());
+    }
+
+    @Override
+    public CompletableFuture<Void> command(String id, String command) {
+        String json = "{\"command\":\"" + command.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+        return send(request(id + "/command").POST(HttpRequest.BodyPublishers.ofString(json)).build())
+                .thenApply(body -> null);
     }
 
     @Override

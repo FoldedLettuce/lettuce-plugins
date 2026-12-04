@@ -43,6 +43,13 @@ public final class LettuceRestartVelocity implements RestartScheduler.Platform {
     }
 
     @Override
+    public boolean startUpdate() {
+        if (!server.getCommandManager().hasCommand("aup")) return false;
+        server.getCommandManager().executeAsync(server.getConsoleCommandSource(), "aup update");
+        return true;
+    }
+
+    @Override
     public void saveAndShutdown() {
         server.shutdown(); // Pterodactyl/Wings starts it back up
     }

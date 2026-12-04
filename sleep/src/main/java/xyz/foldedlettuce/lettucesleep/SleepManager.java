@@ -21,6 +21,8 @@ public final class SleepManager {
         /** offline, starting, running or stopping */
         CompletableFuture<String> state(String id);
         CompletableFuture<Void> power(String id, String signal);
+        /** Type a command into the server's console. */
+        default CompletableFuture<Void> command(String id, String command) { return CompletableFuture.completedFuture(null); }
     }
 
     public interface Platform {
@@ -45,7 +47,7 @@ public final class SleepManager {
         final String name, id, label;
         String state = "unknown";
         String error = "";
-        Instant emptySince, wakeSince, lastStart, stopSent, awakeUntil;
+        Instant emptySince, wakeSince, lastStart, stopSent, awakeUntil, updateSent;
         boolean busy, restarting;
         final Map<UUID, Instant> waiting = new LinkedHashMap<>();
         Server(String name, String id, String label) { this.name = name; this.id = id; this.label = label; }
@@ -57,6 +59,14 @@ public final class SleepManager {
     private final Settings settings;
     private final Map<String, Server> servers = new LinkedHashMap<>();
     private LocalDate maintenanceDone;
+    private String updateCommand = "";
+    private Duration updateWait = Duration.ZERO;
+
+    /** Run this on a server's console and give it this long before stopping it. Blank = off. */
+    public synchronized void updateBeforeStop(String command, Duration wait) {
+        updateCommand = command;
+        updateWait = wait;
+    }
 
     public SleepManager(Panel panel, Platform platform, Clock clock, Settings settings, Map<String, String> ids) {
         this.panel = panel;
@@ -138,8 +148,13 @@ public final class SleepManager {
         s.awakeUntil = null;
         s.wakeSince = null;
         s.waiting.clear();
-        stop(s);
-        return "&aPutting " + s.label + " to sleep.";
+        if (updateCommand.isEmpty()) {
+            stop(s);
+            return "&aPutting " + s.label + " to sleep.";
+        }
+        s.emptySince = clock.instant().minus(settings.idle());
+        startUpdate(s);
+        return "&aUpdating " + s.label + ", it'll sleep in " + updateWait.toSeconds() + "s.";
     }
 
     /** length null = until turned off or the proxy restarts. Zero = off. */
@@ -253,10 +268,17 @@ public final class SleepManager {
             s.emptySince = null;
             return;
         }
-        if (s.emptySince == null) s.emptySince = now;
-        else if (Duration.between(s.emptySince, now).compareTo(settings.idle()) >= 0) {
-            platform.info(s.name + " has been empty for " + settings.idle().toMinutes() + " minutes, stopping it");
-            stop(s);
+        if (s.emptySince == null) {
+            s.emptySince = now;
+            s.updateSent = null; // anyone joining resets the timer, so update again next time
+        } else if (Duration.between(s.emptySince, now).compareTo(settings.idle()) >= 0) {
+            if (!updateCommand.isEmpty() && s.updateSent == null) {
+                platform.info(s.name + " has been empty for " + settings.idle().toMinutes() + " minutes, updating before stopping");
+                startUpdate(s);
+            } else if (updateCommand.isEmpty() || Duration.between(s.updateSent, now).compareTo(updateWait) >= 0) {
+                platform.info("Stopping empty server " + s.name);
+                stop(s);
+            }
         }
     }
 
@@ -267,6 +289,14 @@ public final class SleepManager {
         s.waiting.clear();
         platform.alert(s.label + " failed to wake within " + settings.wakeTimeout().toSeconds() + "s"
                 + (s.error.isEmpty() ? " (state: " + s.state + ")" : " (" + s.error + ")"));
+    }
+
+    private void startUpdate(Server s) {
+        s.updateSent = clock.instant();
+        panel.command(s.id, updateCommand).whenComplete((x, error) -> {
+            // a failed update never keeps a server awake
+            if (error != null) platform.info("Couldn't run '" + updateCommand + "' on " + s.name + ": " + error.getMessage());
+        });
     }
 
     private void stop(Server s) {

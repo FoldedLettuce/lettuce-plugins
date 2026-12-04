@@ -70,6 +70,12 @@ public final class LettuceRestartPaper extends JavaPlugin implements RestartSche
     }
 
     @Override
+    public boolean startUpdate() {
+        // false when AutoUpdatePlugins isn't installed
+        return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "aup update");
+    }
+
+    @Override
     public void saveAndShutdown() {
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "save-all flush");
         Bukkit.shutdown(); // Pterodactyl/Wings starts it back up
