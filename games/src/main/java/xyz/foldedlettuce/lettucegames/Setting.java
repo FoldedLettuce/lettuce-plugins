@@ -199,6 +199,12 @@ public enum Setting {
     OITC_MAP(Cat.SETTINGS, "Arena", Material.FILLED_MAP,
             new String[]{"Which map to play."},
             new String[]{"Random"}, new int[]{0}, 0),
+    OITC_ARROWS(Cat.SETTINGS, "Starting Arrows", Material.ARROW,
+            new String[]{"Arrows you spawn with."},
+            new String[]{"1", "2", "3", "5"}, new int[]{1, 2, 3, 5}, 0),
+    OITC_REWARD(Cat.SETTINGS, "Arrows per Kill", Material.SPECTRAL_ARROW,
+            new String[]{"Arrows a kill earns you."},
+            new String[]{"1", "2", "3", "5"}, new int[]{1, 2, 3, 5}, 0),
 
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
@@ -472,7 +478,7 @@ public enum Setting {
         only(ds, SWAP_DELAY, SWAP_TIMER, FIRE_RES, FALL_RES, BED_BOMBING);
         only(java.util.EnumSet.of(DS, MH, HM, SR), BED_REDUCE, NETHER_ENTRY_RES, RANDOM_OP);
         only(java.util.EnumSet.of(DS, BS, DSH, Mode.ONEINTHECHAMBER), LIVES);
-        only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP);
+        only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP, OITC_ARROWS, OITC_REWARD);
         only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP, KEEP_INVENTORY);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT, AUTO_COOK);
         only(java.util.EnumSet.of(BS, DSH), ROUND_TIME, ELIMINATION_MODE, SAME_BLOCK);
