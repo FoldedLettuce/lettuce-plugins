@@ -28,6 +28,7 @@ import java.util.UUID;
 class FootballShow {
     private final LettuceGames plugin;
     private final BossBar bar = Bukkit.createBossBar("§a§lFOOTBALL", BarColor.GREEN, BarStyle.SOLID);
+    private final BossBar line = Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SOLID);
     private final List<ItemDisplay> flags = new ArrayList<>();
     private final Map<UUID, Integer> points = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
@@ -46,12 +47,24 @@ class FootballShow {
         viewers.forEach(bar::addPlayer);
     }
 
+    void stats(List<Player> viewers, String text) {
+        line.setTitle(text);
+        line.setVisible(true);
+        viewers.forEach(line::addPlayer);
+    }
+
+    void hideStats() {
+        line.setVisible(false);
+    }
+
     void hide(Player p) {
+        line.removePlayer(p);
         bar.removePlayer(p);
     }
 
     void close() {
         bar.removeAll();
+        line.removeAll();
         clearFlags();
     }
 
