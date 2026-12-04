@@ -1,5 +1,5 @@
 name: LettuceGames
-version: 2.56.0
+version: 2.57.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
 description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies and Football
@@ -58,7 +58,7 @@ commands:
   lettucegames:
     description: LettuceGames admin
     aliases: [lg]
-    permission: lettucegames.admin
+    permission: lettucegames.admin;lettucegames.superadmin
 permissions:
   lettucegames.admin:
     description: Admin commands

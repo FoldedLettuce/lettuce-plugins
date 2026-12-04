@@ -156,6 +156,8 @@ public class AdminMenu implements Listener, CommandExecutor {
                         n++;
                     }
                     say(p, "§eEnded " + n + " game(s).");
+                    plugin.football().command(p, new String[]{"football", "end"});
+                    plugin.zombies().command(p, new String[]{"zombies", "end"});
                 }
                 case 4, 5 -> {
                     boolean lock = raw == 4;
@@ -169,7 +171,7 @@ public class AdminMenu implements Listener, CommandExecutor {
                     return;
                 }
                 case 8 -> {
-                    if (plugin.matchFor(p.getWorld()) != null) say(p, "§cOnly in the waiting area.");
+                    if (plugin.inGameWorld(p)) say(p, "§cOnly in the waiting area.");
                     else if (p.getGameMode() == GameMode.CREATIVE) {
                         p.setGameMode(GameMode.ADVENTURE);
                         p.getInventory().clear();
@@ -189,6 +191,14 @@ public class AdminMenu implements Listener, CommandExecutor {
     }
 
     private void playerAction(Player p, Player t, boolean shift, boolean right) {
+        // while you're in a game: no teleporting to people, and no removing anyone from your own game
+        if (plugin.inGameWorld(p) && (shift || right)) {
+            boolean teleport = shift && !right;
+            if (teleport || !p.equals(t) && p.getWorld().equals(t.getWorld())) {
+                say(p, teleport ? "§cNo teleporting while you're in a game." : "§cNot on someone in your own game.");
+                return;
+            }
+        }
         if (shift && !right) {
             p.teleport(t.getLocation());
             return;
