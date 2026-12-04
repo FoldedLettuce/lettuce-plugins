@@ -80,6 +80,7 @@ class FootballGame {
     private final Map<UUID, Stats> stats = new java.util.HashMap<>();
     /** two players: both on offense, no opponents and no clocks */
     boolean practice;
+    int starters;
     /** whose numbers are on screen: the last player to have the ball */
     private UUID featured;
     /** everyone here has the resource pack, so use its looks and sounds */

@@ -744,8 +744,6 @@ zombies:
 
 # Football. Anything left out uses these values.
 football:
-  # with an odd number, one player is all-time offense
-  fewest-players: 3
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1
   sack-grace-seconds: 10

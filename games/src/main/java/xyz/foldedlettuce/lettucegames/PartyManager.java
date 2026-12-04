@@ -206,7 +206,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return;
         }
         if (!party.everyone) party.broadcast("§e" + p.getName() + " §7" + (quit ? "disconnected and left" : "left") + " the party.");
-        if (party.activeCount() < plugin.minPlayers()) cancelCountdown(party, "§cStart cancelled, not enough players.");
+        if (party.activeCount() < plugin.minPlayers() && !plugin.testStart(party)) cancelCountdown(party, "§cStart cancelled, not enough players.");
         if (party.leader.equals(id)) {
             party.leader = party.members.iterator().next();
             if (!party.everyone) party.broadcast("§e" + party.leaderName() + " §7is the new party leader.");
@@ -374,7 +374,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         for (Player m : party.online()) plugin.lobbyItems(m);
         plugin.menus().refreshParty(party);
 
-        if (nowReady && party.allReady() && party.activeCount() < plugin.minPlayers()) {
+        if (nowReady && party.allReady() && party.activeCount() < plugin.minPlayers() && !plugin.testStart(party)) {
             Msg.tellraw(p, "[" + Msg.plain("You need at least " + plugin.minPlayers() + " players to start. ", "red") + ","
                     + Msg.suggest("[Invite someone]", "yellow", "/p invite ", "Fills in /p invite") + "]");
             return;
@@ -388,7 +388,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return;
         }
         if (party.inGame() || party.countdown != null) return;
-        if (party.allReady() && party.activeCount() >= plugin.minPlayers()) startCountdown(party);
+        if (party.allReady() && (party.activeCount() >= plugin.minPlayers() || plugin.testStart(party))) startCountdown(party);
     }
 
     /** Sit out of games (you join as a spectator when everyone readies up) until you toggle it off. Sticks across games. */
@@ -462,7 +462,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return;
         }
         if (nowOut) {
-            if (party.countdown != null && party.activeCount() < plugin.minPlayers()) {
+            if (party.countdown != null && party.activeCount() < plugin.minPlayers() && !plugin.testStart(party)) {
                 cancelCountdown(party, "§cStart cancelled, not enough players.");
             } else {
                 checkReady(party);
@@ -486,7 +486,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 return;
             }
             party.ready.add(p.getUniqueId());
-            if (party.ready.size() < plugin.minPlayers() && !p.hasPermission("lettucegames.admin")) {
+            if (party.ready.size() < plugin.minPlayers() && !plugin.canTest(p)) {
                 Msg.send(p, Msg.SYS, "§cAt least " + plugin.minPlayers() + " people need to be ready.");
                 return;
             }
@@ -497,7 +497,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return;
         }
         if (party.countdown != null) return;
-        if (party.activeCount() < plugin.minPlayers() && !p.hasPermission("lettucegames.admin")) {
+        if (party.activeCount() < plugin.minPlayers() && !plugin.canTest(p)) {
             Msg.send(p, Msg.PARTY, "§cYou need at least " + plugin.minPlayers() + " players to start.");
             return;
         }
@@ -542,7 +542,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         party.countdown = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (party.members.isEmpty()) { cancelCountdown(party, null); return; }
             if (party.countdownLeft <= 0) {
-                if (party.everyone && party.ready.size() < plugin.minPlayers() && !party.forced) {
+                if (party.everyone && party.ready.size() < plugin.minPlayers() && !party.forced && !plugin.testStart(party)) {
                     cancelCountdown(party, "§cNot enough people ready (need " + plugin.minPlayers()
                             + "). Ready up again to restart the countdown.");
                     party.ready.clear();
@@ -556,7 +556,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 return;
             }
             // everyone's ready (however that happened): no reason to sit through the long countdown
-            if (party.everyone && party.countdownLeft > 5 && party.allReady() && party.ready.size() >= plugin.minPlayers()) {
+            if (party.everyone && party.countdownLeft > 5 && party.allReady() && (party.ready.size() >= plugin.minPlayers() || plugin.testStart(party))) {
                 party.countdownLeft = 5;
                 party.broadcast("§aEveryone's ready, starting in 5!");
             }
