@@ -3,6 +3,8 @@ title: '&8» &a&lLettuce MC &8«'
 rows: 3
 # where the backends listen, used to show who's online
 host: 10.0.12.11
+# put everyone at the world spawn when they join the Lobby (the compass ports below)
+spawn-on-join: true
 
 compass:
   name: '&a&lServer Selector &7(Right Click)'

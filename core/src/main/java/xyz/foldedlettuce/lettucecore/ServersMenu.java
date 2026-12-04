@@ -180,7 +180,15 @@ final class ServersMenu implements Listener, TabExecutor {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        giveSoon(event.getPlayer());
+        Player p = event.getPlayer();
+        if (config.getBoolean("spawn-on-join", true)
+                && config.getIntegerList("compass.ports").contains(plugin.getServer().getPort())) {
+            // for everyone: with every permission (on /duty) other plugins' spawn-on-join can treat you as exempt
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) p.teleportAsync(plugin.getServer().getWorlds().get(0).getSpawnLocation().add(0.5, 0, 0.5));
+            }, 2L);
+        }
+        giveSoon(p);
     }
 
     @EventHandler
@@ -251,7 +259,7 @@ final class ServersMenu implements Listener, TabExecutor {
             DataOutputStream out = new DataOutputStream(bytes);
             out.writeUTF("Connect");
             out.writeUTF(e.server());
-            p.sendMessage(text("&aSending you to " + e.name() + "&a..."));
+            p.sendMessage(text("&7Connecting you to " + e.name() + "&7."));
             p.sendPluginMessage(plugin, "BungeeCord", bytes.toByteArray());
         } catch (IOException ex) {
             p.sendMessage(text("&cCouldn't connect you to " + e.name() + "&c."));
