@@ -178,6 +178,11 @@ public class SurvivalGames implements Listener {
         return !data.getStringList(key(map, "cops")).isEmpty() || !data.getStringList(key(map, "escape")).isEmpty();
     }
 
+    /** An arena set up with /lg oitc. */
+    private boolean isChamber(String map) {
+        return data.getBoolean(key(map, "oitc"));
+    }
+
     public List<Location> copSpots(String map, World w) {
         List<Location> out = new ArrayList<>();
         for (String s : data.getStringList(key(map, "cops"))) out.add(read(w, s));
@@ -210,9 +215,16 @@ public class SurvivalGames implements Listener {
     }
 
     /** The map for a new game: the one asked for if it's ready, otherwise any ready one. Null if none are. */
-    public String pick(String wanted, boolean prison) {
+    public String pick(String wanted, Mode mode) {
         List<String> ready = new ArrayList<>(names());
-        ready.removeIf(n -> isPrison(n) != prison || problem(n) != null);
+        ready.removeIf(n -> problem(n) != null);
+        if (mode == Mode.COPSANDROBBERS) ready.removeIf(n -> !isPrison(n));
+        else if (mode == Mode.SURVIVALGAMES) ready.removeIf(n -> isPrison(n) || isChamber(n));
+        else {
+            // One in the Chamber borrows the Survival Games maps until it has one of its own
+            ready.removeIf(this::isPrison);
+            if (ready.stream().anyMatch(this::isChamber)) ready.removeIf(n -> !isChamber(n));
+        }
         if (ready.isEmpty()) return null;
         String chosen = byTitle(wanted);
         if (ready.contains(chosen)) return chosen;
@@ -259,7 +271,15 @@ public class SurvivalGames implements Listener {
     private void refreshMenu() {
         List<String> labels = new ArrayList<>(List.of("Random"));
         List<String> prisons = new ArrayList<>(List.of("Random"));
-        for (String n : names()) (isPrison(n) ? prisons : labels).add(title(n));
+        List<String> chambers = new ArrayList<>(List.of("Random"));
+        for (String n : names()) {
+            if (isPrison(n)) prisons.add(title(n));
+            else {
+                chambers.add(title(n));
+                if (!isChamber(n)) labels.add(title(n));
+            }
+        }
+        Setting.OITC_MAP.options(chambers.toArray(new String[0]));
         Setting.SG_MAP.options(labels.toArray(new String[0]));
         Setting.CR_MAP.options(prisons.toArray(new String[0]));
     }
@@ -403,6 +423,7 @@ public class SurvivalGames implements Listener {
             "§9Cops and Robbers prisons §7(§f/lg cr§7 works the same, §fspawn§7 marks a cell):",
             "§f/lg cr cop [undo|clear] §7- add a cop spawn where you stand",
             "§f/lg cr escape [undo|clear] §7- add an escape point where you stand",
+            "§eOne in the Chamber arenas: §7use §f/lg oitc §7for the same setup commands",
             "§f/lg sg size <blocks> §7- border width",
             "§f/lg sg save §7- save and close the map");
 
@@ -458,6 +479,7 @@ public class SurvivalGames implements Listener {
             for (String n : names()) {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
+                        + (isChamber(n) ? " §eone in the chamber" : "")
                         + (isPrison(n) ? " §9prison §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
                         + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
@@ -514,6 +536,8 @@ public class SurvivalGames implements Listener {
             return;
         }
         String map = target();
+        // any setup done through /lg oitc makes this a One in the Chamber arena
+        if (args[0].equalsIgnoreCase("oitc")) data.set(key(map, "oitc"), true);
         List<String> spawns = new ArrayList<>(data.getStringList(key(map, "spawns")));
         switch (sub) {
             case "name" -> rename(p, map, args);
@@ -878,6 +902,50 @@ public class SurvivalGames implements Listener {
         back.setYaw(to.getYaw());
         back.setPitch(to.getPitch());
         e.setTo(back);
+    }
+
+    private boolean chamber(World w) {
+        Match m = match(w);
+        return m != null && m.mode == Mode.ONEINTHECHAMBER;
+    }
+
+    /** One in the Chamber: any arrow from another player kills. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onChamberArrow(EntityDamageByEntityEvent e) {
+        if (!chamber(e.getEntity().getWorld()) || !(e.getEntity() instanceof Player victim)) return;
+        if (e.getDamager() instanceof org.bukkit.entity.AbstractArrow a && a.getShooter() instanceof Player shooter
+                && !shooter.equals(victim)) {
+            e.setDamage(1000);
+            a.remove();
+        }
+    }
+
+    /** no wasting arrows during the countdown, and fired ones can't be picked back up */
+    @EventHandler(ignoreCancelled = true)
+    public void onShoot(org.bukkit.event.entity.EntityShootBowEvent e) {
+        Match m = match(e.getEntity().getWorld());
+        if (m == null) return;
+        if (m.elapsed < COUNTDOWN) e.setCancelled(true);
+        else if (m.mode == Mode.ONEINTHECHAMBER && e.getProjectile() instanceof org.bukkit.entity.AbstractArrow a) {
+            a.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
+        }
+    }
+
+    /** arrows that miss disappear instead of littering the arena */
+    @EventHandler
+    public void onArrowLand(org.bukkit.event.entity.ProjectileHitEvent e) {
+        if (e.getHitBlock() != null && e.getEntity() instanceof org.bukkit.entity.AbstractArrow a && chamber(a.getWorld())) a.remove();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onChamberDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
+        if (chamber(e.getPlayer().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onChamberOpen(InventoryOpenEvent e) {
+        if (e.getPlayer() instanceof Player p && chamber(p.getWorld()) && e.getInventory().getLocation() != null
+                && match(p.getWorld()).alive.contains(p.getUniqueId())) e.setCancelled(true);
     }
 
     /** no hitting or shooting during the countdown */

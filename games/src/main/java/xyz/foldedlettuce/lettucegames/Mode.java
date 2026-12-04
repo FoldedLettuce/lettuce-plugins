@@ -23,7 +23,9 @@ public enum Mode {
     SURVIVALGAMES("Survival Games", "Survival Games", "survivalgames", Material.STONE_SWORD, "§6§lSURVIVAL GAMES",
             "Loot chests on a classic arena map.", "Last one alive wins."),
     COPSANDROBBERS("Cops and Robbers", "Cops & Robbers", "copsandrobbers", Material.IRON_BARS, "§9§lCOPS AND ROBBERS",
-            "Robbers try to break out of prison.", "One escape wins it, cops hold them until time's up.");
+            "Robbers try to break out of prison.", "One escape wins it, cops hold them until time's up."),
+    ONEINTHECHAMBER("One in the Chamber", "One in the Chamber", "oneinthechamber", Material.BOW, "§e§lONE IN THE CHAMBER",
+            "One arrow hit kills. Kills earn arrows.", "Last one with lives left wins.");
 
     public final String display;
     public final String shortName;
@@ -44,7 +46,7 @@ public enum Mode {
 
     /** Modes played on a saved map set up with /lg sg or /lg cr. */
     public boolean isArena() {
-        return this == SURVIVALGAMES || this == COPSANDROBBERS;
+        return this == SURVIVALGAMES || this == COPSANDROBBERS || this == ONEINTHECHAMBER;
     }
 
     /** Manhunt and Hitman: runners/survivors vs hunters/hitmen. */

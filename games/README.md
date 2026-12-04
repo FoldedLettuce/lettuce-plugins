@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber
 
-**Current version:** 2.42.0
+**Current version:** 2.43.0
 
 ## Building
 
@@ -37,7 +37,7 @@ Advancements earned during a game are announced to that game's chat only. To kee
 
 `/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `memory`, `hologram`
+`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `memory`, `hologram`
 
 ## Permissions
 
@@ -65,6 +65,14 @@ Prisons are set up with the Survival Games map tools, and `/lg cr` is the same c
 6. `/lg cr save`
 
 A map with a cop spot or escape point is only offered in Cops and Robbers.
+
+## One in the Chamber
+
+3 lives, Swiftness II, a wooden sword, a bow and 3 arrows. Any arrow hit kills, each kill earns 3 more arrows,
+and dying resets your inventory. Last one standing wins.
+
+Arenas use the same setup as Survival Games through `/lg oitc` (`edit`, `middle`, `size`, `spawn` x2 or more, `save`).
+Until one is ready, the Survival Games maps are used.
 
 ## Survival Games maps
 
