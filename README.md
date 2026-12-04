@@ -22,6 +22,7 @@ Everything custom on the Lettuce MC network.
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
 | `/lsleep status\|wake\|now\|keepawake\|reload\|help` | Sleep | Server sleep and wake admin |
+| `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |
 
