@@ -195,6 +195,11 @@ public enum Setting {
             new String[]{"Off: the map is protected apart", "from plants and webs.", "On: robbers can dig their way out."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
+    // ---------- one in the chamber ----------
+    OITC_MAP(Cat.SETTINGS, "Arena", Material.FILLED_MAP,
+            new String[]{"Which map to play."},
+            new String[]{"Random"}, new int[]{0}, 0),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -466,7 +471,8 @@ public enum Setting {
         only(java.util.EnumSet.of(RIC, MH, HM), HUNGER);
         only(ds, SWAP_DELAY, SWAP_TIMER, FIRE_RES, FALL_RES, BED_BOMBING);
         only(java.util.EnumSet.of(DS, MH, HM, SR), BED_REDUCE, NETHER_ENTRY_RES, RANDOM_OP);
-        only(java.util.EnumSet.of(DS, BS, DSH), LIVES);
+        only(java.util.EnumSet.of(DS, BS, DSH, Mode.ONEINTHECHAMBER), LIVES);
+        only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP);
         only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP, KEEP_INVENTORY);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT, AUTO_COOK);
         only(java.util.EnumSet.of(BS, DSH), ROUND_TIME, ELIMINATION_MODE, SAME_BLOCK);
@@ -474,12 +480,12 @@ public enum Setting {
         only(java.util.EnumSet.of(DSH), MORE_DEATHS);
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS)), MAP_SIZE);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), MAP_SIZE);
         only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BREAKING);
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS)), GRACE);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES, Mode.COPSANDROBBERS)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
         only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
         only(mh, HEAD_START);
@@ -506,6 +512,8 @@ public enum Setting {
                 GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
         defaults(Mode.COPSANDROBBERS, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
                 GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
+        defaults(Mode.ONEINTHECHAMBER, LIVES, 2, HUNGER, 0, WORLD_LOOT, 0, MOB_LOOT, 0, CRAFTING, 0, WEAPON_CRAFTING, 0,
+                GROUND_SWEEP, 0, GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
         defaults(Mode.MANHUNT, MAP_SIZE, 4, NETHER, 1);
         defaults(Mode.HITMAN, MAP_SIZE, 0, NETHER, 0);
         defaults(Mode.SPEEDRUN, MAP_SIZE, 3, NETHER, 1, TIME_LIMIT, 5);

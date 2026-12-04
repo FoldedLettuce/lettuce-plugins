@@ -681,6 +681,11 @@ public class GameListener implements Listener {
             if (voidDeath && !m.alive.contains(p.getUniqueId())) p.teleport(m.world.getSpawnLocation().add(0, 10, 0));
             return;
         }
+        if (m.mode == Mode.ONEINTHECHAMBER) {
+            m.chamberDeath(p, msg);
+            if (voidDeath && !m.alive.contains(p.getUniqueId())) p.teleport(m.world.getSpawnLocation().add(0, 10, 0));
+            return;
+        }
         if (m.mode == Mode.DEATHSHUFFLE) {
             m.dshDeath(p, msg, cause, src[0], src[1]);
             return;
