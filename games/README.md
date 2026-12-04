@@ -131,9 +131,11 @@ The `start` zone is open from the beginning. Buying a door opens its zone. `/lg 
 
 ## Football
 
-Exactly 2 players starts an offensive practice (no defense or clocks, drives restart at your 20). A second bar shows the stats of whoever has the ball (QB, WR or defense).
+Admins (`lettucegames.admin` or `lettucegames.superadmin`) can start any mode below the player minimum, even alone.
 
-Whizzers against Claudes, at least 3 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
+2 players, or an admin alone, starts an offensive practice (no defense or clocks, drives restart at your 20). A second bar shows the stats of whoever has the ball (QB, WR or defense).
+
+Whizzers against Claudes, at least 2 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
 
 Field setup (needs WorldEdit):
 

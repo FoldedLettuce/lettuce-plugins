@@ -426,6 +426,17 @@ public class LettuceGames extends JavaPlugin {
                 parties.enabled() ? "§7The party leader makes the changes." : "§7Anyone can change them."));
     }
 
+    /** Admins can start any game short handed, even alone, to test it. */
+    public boolean canTest(Player p) {
+        return p.hasPermission("lettucegames.admin") || AdminMenu.isAdmin(p);
+    }
+
+    /** An admin is among those about to play, so the player minimum doesn't apply. */
+    public boolean testStart(Party party) {
+        return party.online().stream().anyMatch(p -> canTest(p) && !Party.sittingOut(p.getUniqueId())
+                && (!party.everyone || party.ready.contains(p.getUniqueId())));
+    }
+
     public int minPlayers() {
         return Math.max(1, getConfig().getInt("min-players", 2));
     }
