@@ -5,9 +5,33 @@ Everything custom on the Lettuce MC network.
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
 | `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle) | Games server (Paper) | Gradle, Java 25 |
-| `core/` | LettuceCore: /lobby, /hub, network mutes | Paper backends | Gradle, Java 25 |
+| `core/` | LettuceCore: /lobby, /hub, /help, network mutes | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `restart/` | LettuceRestart: weekly restart when the server is empty | Paper and Velocity | `build.sh` (plain JDK) |
+
+## Commands
+
+| Command | Plugin | What it does |
+|---|---|---|
+| `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
+| `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
+| `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
+| `/duty` | Chat | Toggle the `admin` group. Forced off and blocked while in a game on Games, spectators included (needs LettuceGames too) |
+| `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
+| `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
+| `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |
+
+## Command standard
+
+Every new or changed command ships with both of these, in the same change:
+
+1. **Help.** Give it a `description` in `plugin.yml` (that's what plain `/help` lists) and add subcommands to their
+   help text (`/lg help`, `/lg sg help`, `/p help`). Proxy commands aren't in any `plugin.yml` on the backends, so add
+   them by hand to `onHelp` in `core/.../LettuceCore.java`.
+2. **Full tab completion** for every argument. Paper: `onTabComplete`. Velocity: `suggest`. A command with no
+   arguments returns an empty list so it doesn't suggest player names.
+
+Update this README (and the plugin's own) when commands change.
 
 ## Building
 

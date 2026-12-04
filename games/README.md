@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games
 
-**Current version:** 2.22.1
+**Current version:** 2.37.0
 
 ## Building
 
@@ -30,4 +30,32 @@ Releases before this repo were compiled against hand-written API stubs, because 
 
 ## Commands
 
-`/lg` (admin: setlobby, list, end, reload, pool, maps, memory, hologram), `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`
+`/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
+
+`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `memory`, `hologram`
+
+## Permissions
+
+| Permission | Default | Gives |
+|---|---|---|
+| `lettucegames.admin` | op | `/lg` commands |
+| `lettucegames.superadmin` | nobody, grant by hand | `/gadmin` menu and settings locking |
+| `lettucegames.build` | op | Building in creative outside games (waiting area, map editing) |
+
+While someone with `admin` or `superadmin` is inside the Survival Games map open for editing, they temporarily get `worldedit.*`.
+
+## Survival Games maps
+
+| Command | What it does |
+|---|---|
+| `/lg sg help` | Lists these in game |
+| `/lg sg list` | Every map and whether it's ready |
+| `/lg sg edit <map>` | Open a map (a new folder name adds a map) |
+| `/lg sg remove <map>` | Take a map off the list, the world folder stays |
+| `/lg sg middle` | Set the middle where you stand |
+| `/lg sg spawn` / `undo` / `clear` | Add a spawn spot, remove the last one, remove all |
+| `/lg sg lever` | Set the lift lever you're looking at (leave it lowered) |
+| `/lg sg size <blocks>` | Border width, minimum 100 |
+| `/lg sg save` | Prepare the area, save and close the map |
+
+A new map is a world folder in the server's main directory. It needs a middle and at least 2 spawn spots, then `save`.
