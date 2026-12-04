@@ -115,7 +115,7 @@ public class GameListener implements Listener {
     }
 
     private boolean canBuild(Player p) {
-        if (p.getGameMode() == GameMode.CREATIVE && plugin.sg().isEditor(p)) return true;
+        if (p.getGameMode() == GameMode.CREATIVE && (plugin.sg().isEditor(p) || plugin.zombies().isEditor(p))) return true;
         return p.getGameMode() == GameMode.CREATIVE && (p.hasPermission("lettucegames.build") || AdminMenu.isAdmin(p));
     }
 
@@ -233,7 +233,7 @@ public class GameListener implements Listener {
         }
 
         // map editing: hotbar items are just blocks and tools here
-        if (plugin.sg().isEditor(p)) return;
+        if (plugin.sg().isEditor(p) || plugin.zombies().isEditor(p) || plugin.zombies().isGameWorld(p.getWorld())) return;
 
         // waiting area
         if (!canBuild(p) && a != Action.PHYSICAL) e.setCancelled(true);
@@ -599,7 +599,7 @@ public class GameListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player victim)) return;
+        if (!(e.getEntity() instanceof Player victim) || plugin.zombies().isGameWorld(victim.getWorld())) return;
         Match m = plugin.matchFor(victim.getWorld());
         if (m == null) {
             e.setCancelled(true);
@@ -644,7 +644,7 @@ public class GameListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p)) return;
+        if (!(e.getEntity() instanceof Player p) || plugin.zombies().isGameWorld(p.getWorld())) return;
         Match m = plugin.matchFor(p.getWorld());
         if (m == null) {
             if (e.getCause().name().equals("VOID")) {

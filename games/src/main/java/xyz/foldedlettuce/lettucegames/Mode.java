@@ -25,7 +25,9 @@ public enum Mode {
     COPSANDROBBERS("Cops and Robbers", "Cops & Robbers", "copsandrobbers", Material.IRON_BARS, "§9§lCOPS AND ROBBERS",
             "Robbers try to break out of prison.", "One escape wins it, cops hold them until time's up."),
     ONEINTHECHAMBER("One in the Chamber", "One in the Chamber", "oneinthechamber", Material.BOW, "§e§lONE IN THE CHAMBER",
-            "One arrow hit kills. Kills earn arrows.", "Last one with lives left wins.");
+            "One arrow hit kills. Kills earn arrows.", "Last one with lives left wins."),
+    ZOMBIES("Zombies", "Zombies", "zombies", Material.ZOMBIE_HEAD, "§2§lZOMBIES",
+            "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends.");
 
     public final String display;
     public final String shortName;

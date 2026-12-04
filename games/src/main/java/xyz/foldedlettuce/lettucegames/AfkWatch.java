@@ -50,9 +50,10 @@ public class AfkWatch implements Listener {
             }
             if (Party.sittingOut(id)) continue;
             Match m = plugin.matchFor(p.getWorld());
-            boolean playing = m != null && m.alive.contains(id);
+            boolean zombie = plugin.zombies().playing(p);
+            boolean playing = zombie || m != null && m.alive.contains(id);
             // can't hold it against them while they're held still, loading or dead
-            if (p.isDead() || (playing && (m.loading || m.ended || m.isFrozen(id)))) {
+            if (p.isDead() || (m != null && playing && (m.loading || m.ended || m.isFrozen(id)))) {
                 lastActive.put(id, now);
                 continue;
             }
@@ -60,7 +61,8 @@ public class AfkWatch implements Listener {
             if (limit <= 0) continue;
             long idle = (now - lastActive.computeIfAbsent(id, k -> now)) / 1000L;
             if (idle >= limit) {
-                if (playing) m.benchPlayer(p, "went AFK");
+                if (zombie) plugin.zombies().leave(p);
+                else if (playing) m.benchPlayer(p, "went AFK");
                 plugin.parties().markAfk(p);
                 p.sendTitle("§e§lAFK", "§7You're sitting out until you move.", 5, 80, 20);
             } else if (limit > WARN_SECONDS && idle >= limit - WARN_SECONDS) {

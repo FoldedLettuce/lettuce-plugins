@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies
 
-**Current version:** 2.44.1
+**Current version:** 2.45.0
 
 ## Building
 
@@ -37,7 +37,7 @@ Advancements earned during a game are announced to that game's chat only. To kee
 
 `/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `memory`, `hologram`
+`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `memory`, `hologram`
 
 ## Permissions
 
@@ -97,3 +97,21 @@ One world can hold several maps, for example a few rides each in a big theme par
 `/lg sg edit <name>` reopens the world on that area.
 
 A new map is a world folder in the server's main directory, or an area inside one. It needs a middle and at least 2 spawn spots, then `save`.
+
+## Zombies (phase 1)
+
+Co-op round survival: points, boarded windows, doors, pistol, SMG, shotgun and rifle, downs and revives. Pick the mode in
+Game Settings and ready up. Right-click shoots, the drop key reloads, sneak revives and repairs. The code lives in the
+`zombies` package so it can move to its own server later. Tuning is under `zombies` in `config.yml`.
+
+Map setup: put a world folder starting with `zm_` in the server's main directory, then:
+
+1. `/lg zombies edit zm_<name>`
+2. `/lg zombies set spawn` where players start (up to one per player)
+3. `/lg zombies set spawner [zone]` where zombies appear (a zone with windows only sends them through the windows)
+4. `/lg zombies set window [zone]`: stand in a 1 wide, 2 high opening, facing outside. Needs a spawner behind it
+5. `/lg zombies set door pos1` and `pos2` while looking at the corners, then `set door add <price> <zone>`
+6. `/lg zombies set wallbuy <gun>` while looking at a block
+7. `/lg zombies save`
+
+The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
