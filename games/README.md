@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber
 
-**Current version:** 2.45.0
+**Current version:** 2.46.0
 
 ## Building
 
@@ -37,6 +37,11 @@ Advancements earned during a game are announced to that game's chat only. To kee
 
 Winners ride an ender dragon when a match ends, steering by looking, and it smashes through the map.
 Tune or turn it off under `victory-dragon` in `config.yml`.
+
+## Game modes
+
+Right-click the mode button to go down the list, left-click to go up (same on the leaderboard book).
+Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml`.
 
 ## Commands
 
