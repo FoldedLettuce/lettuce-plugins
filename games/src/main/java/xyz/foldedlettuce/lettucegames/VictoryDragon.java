@@ -1,18 +1,22 @@
 package xyz.foldedlettuce.lettucegames;
 
 import io.papermc.paper.entity.TeleportFlag;
+import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.ComplexEntityPart;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -31,6 +35,7 @@ public class VictoryDragon implements Listener {
 
     private static final class Ride {
         EnderDragon dragon;
+        Location pos;
         BukkitTask task;
     }
 
@@ -60,7 +65,9 @@ public class VictoryDragon implements Listener {
         at.setYaw(at.getYaw() + 180f); // the dragon model faces backwards
         at.setPitch(0);
         EnderDragon dragon = p.getWorld().spawn(at, EnderDragon.class, d -> {
-            d.setAI(false);
+            // AI has to stay on: without it the client never updates the dragon model's heading.
+            // fly() overrides wherever the AI tries to take it.
+            d.setAI(true);
             d.setInvulnerable(true);
             d.setPersistent(false);
             d.setPhase(EnderDragon.Phase.HOVER);
@@ -73,6 +80,7 @@ public class VictoryDragon implements Listener {
         p.setInvulnerable(true);
         Ride r = new Ride();
         r.dragon = dragon;
+        r.pos = at.clone();
         rides.put(p.getUniqueId(), r);
         r.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> fly(p, r), 1L, 1L);
         return true;
@@ -85,11 +93,13 @@ public class VictoryDragon implements Listener {
         }
         double speed = Math.max(0.1, Math.min(2.0, plugin.getConfig().getDouble("victory-dragon.speed", 0.7)));
         Vector dir = p.getLocation().getDirection();
-        Location next = r.dragon.getLocation().add(dir.multiply(speed));
+        Location next = r.pos.clone().add(dir.multiply(speed));
         World w = next.getWorld();
         next.setY(Math.max(w.getMinHeight() + 5, Math.min(w.getMaxHeight() + 40, next.getY())));
         next.setYaw(p.getLocation().getYaw() + 180f);
         next.setPitch(0);
+        r.pos = next;
+        r.dragon.setVelocity(new Vector());
         r.dragon.teleport(next, TeleportFlag.EntityState.RETAIN_PASSENGERS);
         if (plugin.getConfig().getBoolean("victory-dragon.break-blocks", true)) smash(next);
     }
@@ -128,6 +138,30 @@ public class VictoryDragon implements Listener {
             Player p = Bukkit.getPlayer(id);
             if (p != null) stop(p);
         }
+    }
+
+    private boolean isRideDragon(Entity e) {
+        if (e instanceof ComplexEntityPart part) e = part.getParent();
+        for (Ride r : rides.values()) {
+            if (r.dragon.equals(e)) return true;
+        }
+        return false;
+    }
+
+    /** The dragon's own AI would hurt, shove and grief. smash() is the only block breaking we want. */
+    @EventHandler
+    public void onDragonDamage(EntityDamageByEntityEvent e) {
+        if (isRideDragon(e.getDamager())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDragonPush(EntityPushedByEntityAttackEvent e) {
+        if (isRideDragon(e.getPushedBy())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDragonGrief(EntityExplodeEvent e) {
+        if (isRideDragon(e.getEntity())) e.setCancelled(true);
     }
 
     /** Sneaking doesn't get you off. Anything else (being moved by a command) still can. */
