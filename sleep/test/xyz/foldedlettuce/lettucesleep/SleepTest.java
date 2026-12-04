@@ -12,6 +12,10 @@ public final class SleepTest {
     static int players = 0;
     static final List<String> sent = new ArrayList<>(), moved = new ArrayList<>(), alerts = new ArrayList<>();
 
+    static SleepManager.Panel lastPanel;
+    static NetworkRestart.Platform lastPlatform;
+    static Clock lastClock;
+
     static SleepManager make(LocalTime maintenance) {
         state = "running"; up = true; broken = false; players = 0; sent.clear(); moved.clear(); alerts.clear();
         var panel = new SleepManager.Panel() {
@@ -20,7 +24,8 @@ public final class SleepTest {
             }
             public CompletableFuture<Void> power(String id, String signal) { sent.add(signal); return CompletableFuture.completedFuture(null); }
         };
-        var platform = new SleepManager.Platform() {
+        var platform = new NetworkRestart.Platform() {
+            public void warnPlayers(String s, String t) { }
             public int players(String s) { return players; }
             public CompletableFuture<Boolean> ping(String s) { return CompletableFuture.completedFuture(up); }
             public void tell(UUID p, String t) { }
@@ -34,9 +39,16 @@ public final class SleepTest {
             public Instant instant() { return now; }
         };
         var settings = new SleepManager.Settings(Duration.ofMinutes(20), Duration.ofSeconds(180), maintenance, Duration.ofMinutes(45));
+        lastPanel = panel; lastPlatform = platform; lastClock = clock;
         return new SleepManager(panel, platform, clock, settings, Map.of("skyblock", "abc", "lobby", "never"));
     }
 
+    static NetworkRestart restarter(SleepManager m) {
+        return new NetworkRestart(lastPanel, lastPlatform, m, lastClock, Duration.ofSeconds(180), Duration.ofSeconds(15),
+                Map.of("proxy", "p", "lobby", "l", "skyblock", "abc"));
+    }
+
+    static void step(NetworkRestart r, long seconds) { now = now.plusSeconds(seconds); r.tick(); }
     static void pass(SleepManager m, long seconds) { now = now.plusSeconds(seconds); m.tick(); }
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what + " " + sent); System.out.println("ok " + what); }
 
@@ -76,5 +88,34 @@ public final class SleepTest {
         check(sent.size() == 1, "held during window");
         pass(m, 1200); pass(m, 1201);
         check(sent.equals(List.of("start", "stop")), "sleeps after window");
+
+        m = make(null);
+        var r = restarter(m);
+        r.request("all", false, x -> { });
+        r.tick();
+        check(sent.isEmpty(), "restart waits for warning");
+        step(r, 16);
+        check(sent.equals(List.of("restart")), "restarts first server");
+        check(m.isStopping("skyblock"), "held while restarting");
+        state = "offline"; up = false; m.queue("skyblock", UUID.randomUUID()); pass(m, 5); step(r, 5);
+        check(sent.size() == 1, "sleep logic doesn't interfere");
+        state = "running"; up = true; step(r, 30);
+        check(!m.isStopping("skyblock"), "released when back");
+        pass(m, 5);
+        check(moved.equals(List.of("skyblock")), "queued player moved after restart");
+        step(r, 20);
+        check(sent.size() == 2, "then the lobby");
+        state = "offline"; up = false; step(r, 5); state = "running"; up = true; step(r, 30); step(r, 20);
+        check(sent.size() == 3, "proxy last");
+
+        m = make(null); r = restarter(m); r.request("all", true, x -> { });
+        step(r, 1); step(r, 70);
+        check(sent.size() == 1 && alerts.size() == 1 && r.status().contains("Nothing"), "aborts if a server never goes down");
+
+        m = make(null); r = restarter(m); state = "offline"; r.request("skyblock", true, x -> { }); step(r, 5);
+        check(sent.isEmpty(), "skips sleeping servers");
+
+        m = make(null); r = restarter(m); r.request("backends", false, x -> { }); r.cancel(); step(r, 60);
+        check(sent.isEmpty(), "cancel works");
     }
 }
