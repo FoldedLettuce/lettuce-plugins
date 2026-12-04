@@ -66,7 +66,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.11.0";
+    static final String VERSION = "1.12.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -131,8 +131,11 @@ public final class LettuceChat {
         proxy.getChannelRegistrar().register(IN_GAME);
         cm.register(cm.metaBuilder("duty").plugin(this).build(), new DutyCommand());
         cm.register(cm.metaBuilder("lettucechat").plugin(this).build(), new AdminCommand());
+        CommandSpy spy = new CommandSpy(proxy, dutyFile.resolveSibling("commandspy.txt"), log, this::text);
+        proxy.getEventManager().register(this, spy);
+        cm.register(cm.metaBuilder("cmdspy").plugin(this).build(), spy);
         cm.register(cm.metaBuilder("pversion").aliases("pver").plugin(this).build(), new VersionCommand());
-        log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /lettucechat + restart-to-lobby");
+        log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
     }
 
     @Subscribe

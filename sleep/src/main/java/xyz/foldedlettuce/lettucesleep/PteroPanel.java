@@ -2,10 +2,14 @@ package xyz.foldedlettuce.lettucesleep;
 
 import com.google.gson.JsonParser;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /** The few Pterodactyl client API calls we need. */
@@ -48,6 +52,19 @@ final class PteroPanel implements SleepManager.Panel {
         String json = "{\"command\":\"" + command.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
         return send(request(id + "/command").POST(HttpRequest.BodyPublishers.ofString(json)).build())
                 .thenApply(body -> null);
+    }
+
+    @Override
+    public CompletableFuture<Map<String, Long>> files(String id, String directory) {
+        String query = URLEncoder.encode(directory, StandardCharsets.UTF_8);
+        return send(request(id + "/files/list?directory=" + query).GET().build()).thenApply(body -> {
+            Map<String, Long> out = new LinkedHashMap<>();
+            for (var element : JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("data")) {
+                var file = element.getAsJsonObject().getAsJsonObject("attributes");
+                if (file.get("is_file").getAsBoolean()) out.put(file.get("name").getAsString(), file.get("size").getAsLong());
+            }
+            return out;
+        });
     }
 
     @Override

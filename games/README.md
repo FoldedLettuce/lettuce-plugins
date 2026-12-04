@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football
 
-**Current version:** 2.50.0
+**Current version:** 2.51.2
 
 ## Building
 
@@ -47,7 +47,7 @@ Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml
 
 `/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`
 
 ## Permissions
 
@@ -129,9 +129,13 @@ Map setup: put a world folder starting with `zm_` in the server's main directory
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
 
-## American Football
+## Football
 
-Whizzers against Claudes, at least 4 players, two halves (Half Length setting). Code is in the `football` package.
+Admins (`lettucegames.admin` or `lettucegames.superadmin`) can start any mode below the player minimum, even alone.
+
+2 players, or an admin alone, starts an offensive practice (no defense or clocks, drives restart at your 20). A second bar shows the stats of whoever has the ball (QB, WR or defense).
+
+Whizzers against Claudes, at least 2 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
 
 Field setup (needs WorldEdit):
 
@@ -142,8 +146,11 @@ Field setup (needs WorldEdit):
 5. Stand on the middle of each 10 and the 50: `/lg football set ten 1`, `ten 2`, `fifty`
 6. `/lg football save`
 
-Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. 10 second play clock, right-click the
-gold helmet to be quarterback, sneak to snap. Punts give the other team the ball at their own 30. Field goals are
-thrown through the uprights. 10 seconds of sack protection while the quarterback is behind the line. Touchdown 7,
-field goal 3, safety 2. A pass that hits a defender is intercepted. Flags: false start, offside, delay of game (5),
-pass interference (spot), roughing the passer or kicker (15). 3 timeouts per half. Tied games go to one overtime.
+Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. play clock set by the Play Clock setting (Off or 10 to 40s, default 20), right-click the
+gold helmet to be quarterback, left-click the ball to snap. Nobody can cross the line of scrimmage before the snap. Punts give the other team the ball at their own 30. Field goals are
+thrown through the uprights. 10 seconds of sack protection, over for good once the quarterback crosses the line (then it's a run, no throwing). On a regular play the quarterback can punch a teammate behind the line to hand off, once per play. A flying ball can also be caught by left-clicking it. Touchdown 6,
+extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5), roughing the passer (15), and pass interference (spot) if turned on. 3 timeouts per half. Tied games go to one overtime.
+
+Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
+
+Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.

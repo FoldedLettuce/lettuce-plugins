@@ -7,6 +7,7 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
@@ -37,8 +38,8 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 /** Stops empty backends through the Pterodactyl panel and starts them again when someone wants in. */
-public final class LettuceSleep implements NetworkRestart.Platform {
-    private static final List<String> SUBS = List.of("status", "wake", "now", "keepawake", "reload");
+public final class LettuceSleep implements NetworkRestart.Platform, AutoUpdater.Platform {
+    private static final List<String> SUBS = List.of("status", "wake", "now", "keepawake", "updates", "reload");
     private static final List<String> FALLBACKS = List.of("lobby", "games");
     private static final String DEFAULT_CONFIG = """
             # LettuceSleep. Edit, then run /lsleep reload
@@ -57,6 +58,13 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             # run on a server's console before it's stopped or restarted. Blank command = off
             update-command=aup update
             update-wait-seconds=60
+
+            # watch GitHub releases and update every server on its own. Only empty servers are restarted
+            auto-update=true
+            update-check-minutes=10
+            github-repo=FoldedLettuce/lettuce-plugins
+            # only needed if the repo is private (read-only token)
+            github-token=
 
             # how long players are warned before /restart goes through
             restart-warning-seconds=15
@@ -82,11 +90,15 @@ public final class LettuceSleep implements NetworkRestart.Platform {
     private volatile NetworkRestart restarter;
     private volatile String problem = "not loaded";
     private volatile String webhook = "";
+    private volatile AutoUpdater updater;
+    private Thread updateThread;
+    private final Path stateFile;
 
     @Inject
     public LettuceSleep(ProxyServer proxy, @DataDirectory Path dataDir) {
         this.proxy = proxy;
         this.configFile = dataDir.resolve("config.properties");
+        this.stateFile = dataDir.resolve("updates.properties");
     }
 
     @Subscribe
@@ -108,6 +120,9 @@ public final class LettuceSleep implements NetworkRestart.Platform {
         if (restarter != null) restarter.cancel();
         restarter = null;
         manager = null;
+        if (updateThread != null) updateThread.interrupt();
+        updateThread = null;
+        updater = null;
         try {
             if (!Files.exists(configFile)) {
                 Files.createDirectories(configFile.getParent());
@@ -143,10 +158,85 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             restarter.updateBeforeRestart(update, updateWait);
             manager = built;
             problem = "";
+            if (Boolean.parseBoolean(get(p, "auto-update", "true")) && !update.isEmpty()) {
+                startUpdater(p, panel, built, clock, ids, update, settings.wakeTimeout());
+            }
             log.info("LettuceSleep managing: " + manager.names());
         } catch (Exception e) {
             problem = "bad config: " + e.getMessage();
             log.severe("LettuceSleep " + problem);
+        }
+    }
+
+    private void startUpdater(Properties p, PteroPanel panel, SleepManager sleep, Clock clock,
+                              Map<String, String> ids, String command, Duration bootTimeout) throws IOException {
+        Properties state = new Properties();
+        if (Files.exists(stateFile)) {
+            try (Reader in = Files.newBufferedReader(stateFile)) { state.load(in); }
+        }
+        NetworkRestart restarts = restarter;
+        var built = new AutoUpdater(panel, this, sleep, restarts::active,
+                new GitHubReleases(get(p, "github-repo", "FoldedLettuce/lettuce-plugins"), get(p, "github-token", "")), clock,
+                new AutoUpdater.Settings(command, Duration.ofMinutes(2), bootTimeout,
+                        Duration.ofMinutes(Math.max(2, Long.parseLong(get(p, "update-check-minutes", "10")))), Duration.ofHours(6)),
+                ids, state);
+        Thread thread = new Thread(() -> {
+            try {
+                Thread.sleep(60_000); // give the network a minute after a proxy start
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        built.run();
+                    } catch (RuntimeException e) {
+                        log.warning("Auto update: " + e);
+                    }
+                    for (int i = 0; i < 12; i++) {
+                        Thread.sleep(5_000);
+                        if (built.takeCheckRequest()) break;
+                    }
+                }
+            } catch (InterruptedException ignored) {
+                // reload
+            }
+        }, "LettuceSleep-updates");
+        thread.setDaemon(true);
+        thread.start();
+        updater = built;
+        updateThread = thread;
+    }
+
+    @Subscribe
+    public void onAdminLogin(PostLoginEvent event) {
+        Player p = event.getPlayer();
+        proxy.getScheduler().buildTask(this, () -> {
+            AutoUpdater u = updater;
+            if (u == null || !p.isActive() || !p.hasPermission("lettucesleep.admin") || u.pending().isEmpty()) return;
+            say(p, "&e&lPlugin updates");
+            u.pending().forEach(line -> say(p, line));
+        }).delay(5, TimeUnit.SECONDS).schedule();
+    }
+
+    @Override
+    public int networkPlayers() {
+        return proxy.getPlayerCount();
+    }
+
+    @Override
+    public void tellAdmins(String legacyText) {
+        proxy.getAllPlayers().stream().filter(p -> p.hasPermission("lettucesleep.admin"))
+                .forEach(p -> say(p, "&2[Updates] " + legacyText));
+    }
+
+    @Override
+    public void pause(Duration time) throws InterruptedException {
+        Thread.sleep(time.toMillis());
+    }
+
+    @Override
+    public synchronized void save(Properties state) {
+        try (var out = Files.newBufferedWriter(stateFile)) {
+            state.store(out, "LettuceSleep auto update state");
+        } catch (IOException e) {
+            log.warning("Couldn't save " + stateFile + ": " + e.getMessage());
         }
     }
 
@@ -306,7 +396,9 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             if (sub.equals("status")) say(src, r.status());
             else if (sub.equals("cancel")) say(src, r.cancel());
             else if (a.length > 2 || (a.length == 2 && !a[1].equalsIgnoreCase("now"))) say(src, "&cUsage: /restart <server|backends|all> [now]");
-            else {
+            else if (updater != null && updater.working() != null) {
+                say(src, "&cAuto update is working on " + updater.working() + ", try again in a minute.");
+            } else {
                 String who = src instanceof Player pl ? pl.getUsername() : "Console";
                 log.info(who + " ran restart " + String.join(" ", a));
                 say(src, r.request(sub, a.length == 2, text -> say(src, text)));
@@ -331,6 +423,7 @@ public final class LettuceSleep implements NetworkRestart.Platform {
                 return matching(subs, a.length == 0 ? "" : a[0]);
             }
             String sub = a[0].toLowerCase();
+            if (a.length == 2 && sub.equals("updates")) return matching(List.of("check", "on", "off"), a[1]);
             if (a.length == 2 && m != null && (sub.equals("wake") || sub.equals("now") || sub.equals("keepawake"))) {
                 return matching(m.names(), a[1]);
             }
@@ -354,6 +447,7 @@ public final class LettuceSleep implements NetworkRestart.Platform {
                 say(src, "&f/lsleep wake <server> &7- start a server");
                 say(src, "&f/lsleep now <server> &7- put an empty server to sleep");
                 say(src, "&f/lsleep keepawake <server> <minutes|on|off> &7- hold a server awake");
+                say(src, "&f/lsleep updates [check|on|off] &7- plugin versions and auto update");
                 say(src, "&f/lsleep reload &7- reload the config");
                 return;
             }
@@ -364,6 +458,20 @@ public final class LettuceSleep implements NetworkRestart.Platform {
             }
             if (sub.equals("status")) {
                 m.status().forEach(line -> say(src, line));
+                return;
+            }
+            if (sub.equals("updates")) {
+                AutoUpdater u = updater;
+                String action = a.length < 2 ? "" : a[1].toLowerCase();
+                if (u == null) say(src, "&cAuto update is disabled in config.properties.");
+                else if (action.equals("check")) {
+                    u.checkSoon();
+                    say(src, "&aChecking for updates...");
+                } else if (action.equals("on") || action.equals("off")) {
+                    u.setEnabled(action.equals("on"));
+                    say(src, "&aAuto update " + action + ".");
+                } else if (action.isEmpty()) u.status().forEach(line -> say(src, line));
+                else say(src, "&cUsage: /lsleep updates [check|on|off]");
                 return;
             }
             if (a.length < 2) {

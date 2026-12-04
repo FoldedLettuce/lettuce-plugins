@@ -31,8 +31,24 @@ class Field {
         this.ground = fifty.getY();
     }
 
+    /** Height of the turf. */
+    double ground() {
+        return ground;
+    }
+
     double yard(Location l) {
         return 50 + l.toVector().subtract(mid).setY(0).dot(axis) / blocksPerYard;
+    }
+
+    /** How many yards a distance in blocks is. */
+    double yards(double blocks) {
+        return blocks / blocksPerYard;
+    }
+
+    /** The same spot moved along the field to another yard. */
+    Location withYard(Location l, double yard) {
+        Vector v = l.toVector().add(axis.clone().multiply((yard - yard(l)) * blocksPerYard));
+        return new Location(l.getWorld(), v.getX(), v.getY(), v.getZ(), l.getYaw(), l.getPitch());
     }
 
     /** A spot on the field. across runs -1 (one sideline) to 1 (the other). dir is the way the player should face. */
@@ -42,6 +58,20 @@ class Field {
         Location l = new Location(w, v.getX(), ground, v.getZ());
         l.setDirection(axis.clone().multiply(dir));
         return l;
+    }
+
+    /** Spots one block wide from sideline to sideline at this yard, on the turf. */
+    java.util.List<Location> line(World w, double yard) {
+        Vector at = mid.clone().add(axis.clone().multiply((yard - 50) * blocksPerYard));
+        // centered on the selected field, wherever across it the 50 was marked from
+        at.add(side.clone().multiply(play.getCenter().subtract(at).dot(side)));
+        java.util.List<Location> out = new java.util.ArrayList<>();
+        for (double t = -halfWidth + 0.25; t < halfWidth; t += 0.5) {
+            Vector v = at.clone().add(side.clone().multiply(t));
+            Location l = new Location(w, v.getX(), ground - 0.05, v.getZ());
+            if (flat(play, l)) out.add(l);
+        }
+        return out;
     }
 
     private static boolean flat(BoundingBox b, Location l) {

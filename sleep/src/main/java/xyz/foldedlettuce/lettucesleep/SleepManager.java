@@ -23,6 +23,8 @@ public final class SleepManager {
         CompletableFuture<Void> power(String id, String signal);
         /** Type a command into the server's console. */
         default CompletableFuture<Void> command(String id, String command) { return CompletableFuture.completedFuture(null); }
+        /** File names and sizes in a folder on the server. */
+        default CompletableFuture<Map<String, Long>> files(String id, String directory) { return CompletableFuture.completedFuture(Map.of()); }
     }
 
     public interface Platform {
@@ -100,6 +102,12 @@ public final class SleepManager {
         s.restarting = held;
         s.emptySince = null;
         if (held) s.stopSent = null;
+    }
+
+    /** Players queued for this server. */
+    public synchronized int waiting(String name) {
+        Server s = servers.get(name);
+        return s == null ? 0 : s.waiting.size();
     }
 
     /** Someone is being let through to this server, so restart its idle timer. */

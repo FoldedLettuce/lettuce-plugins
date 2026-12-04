@@ -742,16 +742,28 @@ zombies:
     shotgun: {price: 1500, damage: 45, clip: 6, reserve: 48, fire-ticks: 18, reload-ticks: 40}
     rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
 
-# American Football. Anything left out uses these values.
+# Football. Anything left out uses these values.
 football:
-  min-players: 4
-  play-clock-seconds: 10
+  # extra run speed for the defense, 0.1 is 10%
+  defense-speed-boost: 0.1
   sack-grace-seconds: 10
   timeouts-per-half: 3
-  timeout-seconds: 30
+  timeout-length: 10
   halftime-seconds: 30
   pass-power: 1.6
+  # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
+  punch-reach: 4.5
+  punch-radius: 1.0
+  # yellow ring on the turf where a thrown ball is headed
+  landing-marker: true
+  # custom uniforms, ball, icons and sounds. A blank url downloads from GitHub, which needs the repo to be public.
+  # To host it yourself, put the zip from resourcepack/dist somewhere and set its address ({file} = zip name).
+  resource-pack:
+    enabled: true
+    # longest the start waits for players to answer the prompt and download
+    wait-seconds: 60
+    url: ""
   kick-power: 2.0
   # jersey colors (hex)
-  whizzers-color: "2E8B2E"
-  claudes-color: "E07020"
+  whizzers-color: "1E7A4A"
+  claudes-color: "DA7756"

@@ -20,6 +20,17 @@ Before an auto-sleep, `/lsleep now` or `/restart`, the plugin types `aup update`
 waits 60 seconds (`update-command` and `update-wait-seconds`, blank command = off). Someone joining during the wait
 cancels an auto-sleep. The panel's own Stop and Restart buttons skip this.
 
+## Auto update
+
+Every 10 minutes the plugin looks at the latest GitHub release. Any server with an older Lettuce plugin gets
+`aup update`, and is restarted only when it's empty (the proxy only when the whole network is empty). Sleeping
+servers are woken, updated and put back to sleep. A new jar counts as downloaded when its size matches the release.
+If it never shows up, nothing is restarted, admins are told, and it tries again in 6 hours.
+
+The panel user also needs **file read** on every server, plus **console**, **start**, **stop** and **restart**, and
+all `server.*` IDs filled in, including proxy, lobby and games. `auto-update=false` turns it off. If the repo goes
+private, set `github-token`. Only Lettuce plugins trigger it.
+
 ## Commands (permission `lettucesleep.admin`)
 
 | Command | What it does |
@@ -28,6 +39,7 @@ cancels an auto-sleep. The panel's own Stop and Restart buttons skip this.
 | `/lsleep wake <server>` | Start a server |
 | `/lsleep now <server>` | Put an empty server to sleep |
 | `/lsleep keepawake <server> <minutes\|on\|off>` | Hold a server awake |
+| `/lsleep updates [check\|on\|off]` | Versions per server, check now, or switch auto update |
 | `/lsleep reload` | Reload the config |
 | `/lsleep help` | List these |
 

@@ -21,6 +21,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 public class LettuceGames extends JavaPlugin {
@@ -426,6 +427,17 @@ public class LettuceGames extends JavaPlugin {
                 parties.enabled() ? "§7The party leader makes the changes." : "§7Anyone can change them."));
     }
 
+    /** Admins can start any game short handed, even alone, to test it. */
+    public boolean canTest(Player p) {
+        return p.hasPermission("lettucegames.admin") || AdminMenu.isAdmin(p);
+    }
+
+    /** An admin is among those about to play, so the player minimum doesn't apply. */
+    public boolean testStart(Party party) {
+        return party.online().stream().anyMatch(p -> canTest(p) && !Party.sittingOut(p.getUniqueId())
+                && (!party.everyone || party.ready.contains(p.getUniqueId())));
+    }
+
     public int minPlayers() {
         return Math.max(1, getConfig().getInt("min-players", 2));
     }
@@ -558,7 +570,7 @@ public class LettuceGames extends JavaPlugin {
             out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(start));
             return out;
         }
-        if (!s.hasPermission("lettucegames.admin")) return List.of();
+        if (!mayUseAdmin(s)) return List.of();
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
@@ -572,10 +584,13 @@ public class LettuceGames extends JavaPlugin {
         } else if (args.length == 2) {
             switch (sub) {
                 case "sitout" -> Bukkit.getOnlinePlayers().forEach(p -> options.add(p.getName()));
-                case "end" -> matches.forEach(m -> {
-                    options.add(m.id);
-                    options.add(m.party.leaderName());
-                });
+                case "end" -> {
+                    options.addAll(List.of("all", "football", "zombies"));
+                    matches.forEach(m -> {
+                        options.add(m.id);
+                        options.add(m.party.leaderName());
+                    });
+                }
                 case "memory" -> options.add("gc");
                 case "hologram", "holo" -> {
                     for (Stats.Board b : Stats.Board.values()) options.add(b.name().toLowerCase(Locale.ROOT));
@@ -587,12 +602,53 @@ public class LettuceGames extends JavaPlugin {
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
+        if (limited(s)) {
+            if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "zombies", "football").contains(o));
+            else if (args.length == 2) options.removeIf(o -> !fair(new String[]{args[0], o}));
+            else if (!fair(args)) options.clear();
+        }
         return options;
     }
 
+    /** Playing or spectating in any game. */
+    public boolean inGameWorld(Player p) {
+        return matchFor(p.getWorld()) != null || zombies.isGameWorld(p.getWorld()) || football.isGameWorld(p.getWorld());
+    }
+
+    /** /lg commands that only look at things or stop them, so they can't give anyone an edge. */
+    private static final Set<String> FAIR = Set.of("help", "list", "end", "sitout", "maps", "pool", "memory");
+    private static final Set<String> FAIR_MAPS = Set.of("help", "list", "check");
+
+    private static boolean fair(String[] args) {
+        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        if (FAIR.contains(sub)) return true;
+        String next = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help";
+        return switch (sub) {
+            case "sg", "cr", "oitc" -> FAIR_MAPS.contains(next);
+            case "zombies", "football" -> FAIR_MAPS.contains(next) || next.equals("end");
+            default -> false;
+        };
+    }
+
+    /**
+     * Only the fair commands: for the superadmin while off duty (which includes every game), and for anyone
+     * with full admin permission while they're in a game.
+     */
+    private boolean limited(CommandSender s) {
+        return !s.hasPermission("lettucegames.admin") || s instanceof Player p && inGameWorld(p);
+    }
+
+    private boolean mayUseAdmin(CommandSender s) {
+        return s.hasPermission("lettucegames.admin") || s instanceof Player p && AdminMenu.isAdmin(p);
+    }
+
     private boolean admin(CommandSender s, String[] args) {
-        if (!s.hasPermission("lettucegames.admin")) {
+        if (!mayUseAdmin(s)) {
             s.sendMessage("§cNo permission.");
+            return true;
+        }
+        if (limited(s) && !fair(args)) {
+            s.sendMessage("§cThat one could give an advantage, so it's off in games and without duty. §7/lg help");
             return true;
         }
         String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
@@ -633,6 +689,10 @@ public class LettuceGames extends JavaPlugin {
                 Player t = Bukkit.getPlayerExact(args[1]);
                 if (t == null) { s.sendMessage("§c" + args[1] + " isn't online here."); return true; }
                 boolean forced = !Party.FORCED.contains(t.getUniqueId());
+                if (forced && s instanceof Player p && !p.equals(t) && inGameWorld(p) && p.getWorld().equals(t.getWorld())) {
+                    s.sendMessage("§cYou can't sit out someone in your own game. §7/lg end stops it for everyone.");
+                    return true;
+                }
                 Match m = matchFor(t.getWorld());
                 if (forced && m != null) m.benchPlayer(t, "was sat out by an admin");
                 if (forced && zombies.busy(t)) zombies.leave(t);
@@ -648,14 +708,30 @@ public class LettuceGames extends JavaPlugin {
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
             case "list" -> {
-                if (matches.isEmpty()) s.sendMessage("§7No games running.");
+                if (matches.isEmpty() && zombies.activeGames() + football.activeGames() == 0) s.sendMessage("§7No games running.");
+                football.summaries().forEach(s::sendMessage);
+                if (zombies.activeGames() > 0) s.sendMessage("§2Zombies games: §f" + zombies.activeGames() + " §7(/lg end zombies)");
                 for (Match m : matches) {
                     s.sendMessage("§e" + m.id + " §7leader §f" + m.party.leaderName() + " §7alive §f" + m.alive.size()
                             + " §7time §f" + Msg.time(m.elapsed) + " §7world §f" + m.worldName());
                 }
             }
             case "end" -> {
-                if (args.length < 2) { s.sendMessage("§c/lg end <game id or leader name>"); return true; }
+                if (args.length < 2) { s.sendMessage("§c/lg end <all|football|zombies|game id|leader name>"); return true; }
+                String which = args[1].toLowerCase(Locale.ROOT);
+                boolean all = which.equals("all");
+                if (all || which.equals("football")) football.command(s, new String[]{"football", "end"});
+                if (all || which.equals("zombies")) zombies.command(s, new String[]{"zombies", "end"});
+                if (all) {
+                    int n = 0;
+                    for (Match m : new ArrayList<>(matches)) {
+                        if (m.ended) continue;
+                        m.end(null, "Ended by an admin.");
+                        n++;
+                    }
+                    s.sendMessage("§aEnded " + n + " other game(s).");
+                }
+                if (all || which.equals("football") || which.equals("zombies")) return true;
                 for (Match m : new ArrayList<>(matches)) {
                     if (m.id.equalsIgnoreCase(args[1]) || m.party.leaderName().equalsIgnoreCase(args[1])) {
                         m.end(null, "Ended by an admin.");
@@ -681,19 +757,24 @@ public class LettuceGames extends JavaPlugin {
             }
             default -> {
                 s.sendMessage("§a§lLettuceGames admin");
-                s.sendMessage("§f/lg setlobby §7- set the waiting area spawn to where you stand");
                 s.sendMessage("§f/lg list §7- running games");
-                s.sendMessage("§f/lg end <id|leader> §7- force end a game");
+                s.sendMessage("§f/lg end <all|football|zombies|id|leader> §7- force end games");
                 s.sendMessage("§f/lg sitout <player> §7- make someone sit out (again to undo)");
-                s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
+                s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
+                if (limited(s)) {
+                    s.sendMessage("§f/lg <sg|cr|oitc|zombies|football> <list|check> §7- map status");
+                    s.sendMessage("§7Setup commands are hidden in games and without duty.");
+                    return true;
+                }
+                s.sendMessage("§f/lg setlobby §7- set the waiting area spawn to where you stand");
+                s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
                 s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison");
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
-                s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 s.sendMessage("§f/lg hologram <wins|kills|kd|...> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");
             }

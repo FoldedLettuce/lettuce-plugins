@@ -4,7 +4,7 @@ Everything custom on the Lettuce MC network.
 
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
-| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies, American Football and more) | Games server (Paper) | Gradle, Java 25 |
+| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies, Football and more) | Games server (Paper) | Gradle, Java 25 |
 | `core/` | LettuceCore: /lobby, /hub, /help, /servers, /maps, network mutes | Paper backends | Gradle, Java 25 |
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
@@ -22,10 +22,11 @@ Everything custom on the Lettuce MC network.
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, LettuceChat refuses `/duty`, and gives duty back once you're out of the game or off the server |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
+| `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
 | `/lversion`, `/lver` | Core | Versions of every Lettuce plugin on this server, and which need updating. Needs `lettuce.updates`, which also gets an update notice on join |
 | `/pversion`, `/pver` | Chat | The same for the proxy plugins |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
-| `/lsleep status\|wake\|now\|keepawake\|reload\|help` | Sleep | Server sleep and wake admin |
+| `/lsleep status\|wake\|now\|keepawake\|updates\|reload\|help` | Sleep | Server sleep and wake admin |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/football`, `/fb` | Games | Pick a football team, check the score (`/football help`) |
@@ -58,7 +59,7 @@ It reads the GitHub token from `updates.key` in the AutoUpdatePlugins config on 
 
 ## Releasing
 
-Every push to `main` builds and publishes a release named `vYYYY.MM.DD-b<run number>` with all six jars. Nothing to run.
+Every push to `main` builds and publishes a release named `vYYYY.MM.DD-r<run number, 5 digits>` with all six jars. Nothing to run.
 Pushing a `v*` tag by hand also works and uses that tag name.
 
 ## Deploying
