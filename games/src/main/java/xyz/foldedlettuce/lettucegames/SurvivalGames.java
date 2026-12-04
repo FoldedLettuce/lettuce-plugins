@@ -443,11 +443,14 @@ public class SurvivalGames implements Listener {
                 c + "name <display name> §7- what players see (clear to reset)",
                 c + "middle §7- set the middle where you stand",
                 c + "spawn §7- add a " + (type == Mode.COPSANDROBBERS ? "cell" : "spawn spot") + " where you stand",
+                c + "spawn list §7- numbered spots, click one to teleport",
+                c + "spawn tp <#> §7- teleport to that spot",
+                c + "spawn delete <#> §7- delete that spot",
                 c + "undo §7- remove the last one",
                 c + "clear §7- remove all of them"));
         if (type == Mode.COPSANDROBBERS) {
-            out.add(c + "cop [undo|clear] §7- add a cop spawn where you stand");
-            out.add(c + "escape [undo|clear] §7- add an escape point where you stand");
+            out.add(c + "cop [list|tp <#>|delete <#>|undo|clear] §7- cop spawns (no word adds one here)");
+            out.add(c + "escape [list|tp <#>|delete <#>|undo|clear] §7- escape points (no word adds one here)");
         }
         if (type == Mode.SURVIVALGAMES) out.add(c + "lever §7- set the lift lever you're looking at");
         out.add(c + "size <blocks> §7- border width");
@@ -479,13 +482,7 @@ public class SurvivalGames implements Listener {
                     Mode type = commandType(args[0]);
                     out.addAll(namesOf(type));
                     // world folders that could be added as new maps
-                    File[] folders = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
-                    if (folders != null) {
-                        for (File f : folders) {
-                            String n = f.getName();
-                            if (!names().contains(n) && n.startsWith(commandFor(type) + "_")) out.add(n);
-                        }
-                    }
+                    for (String n : plugin.worldFolders(commandFor(type) + "_")) if (!names().contains(n)) out.add(n);
                 }
                 case "invite" -> Bukkit.getOnlinePlayers().forEach(o -> {
                     if (!isEditor(o)) out.add(o.getName());
@@ -499,12 +496,18 @@ public class SurvivalGames implements Listener {
                     }
                 }
                 case "name" -> out.add("clear");
-                case "cop", "escape" -> out.addAll(List.of("undo", "clear"));
+                case "spawn" -> out.addAll(List.of("list", "tp", "delete"));
+                case "cop", "escape" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
                 case "remove" -> out.addAll(namesOf(commandType(args[0])));
                 case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
                 }
             }
+        }
+        if (args.length == 4 && (args[2].equalsIgnoreCase("tp") || args[2].equalsIgnoreCase("delete"))
+                && listFor(args[1]) != null && editing() != null) {
+            int count = data.getStringList(key(target(), listFor(args[1]))).size();
+            for (int i = 1; i <= count; i++) out.add(String.valueOf(i));
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
@@ -590,21 +593,8 @@ public class SurvivalGames implements Listener {
                 w.setSpawnLocation(p.getLocation());
                 p.sendMessage("§aMiddle set for " + map + ".");
             }
-            case "spawn" -> {
-                spawns.add(write(p.getLocation()));
-                data.set(key(map, "spawns"), spawns);
-                p.sendMessage("§aSpot #" + spawns.size() + " added to " + map + ".");
-            }
-            case "cop", "escape" -> {
-                String what = sub.equals("cop") ? "cops" : "escape";
-                String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
-                List<String> list = new ArrayList<>(data.getStringList(key(map, what)));
-                if (action.equals("clear")) list.clear();
-                else if (action.equals("undo")) {
-                    if (!list.isEmpty()) list.remove(list.size() - 1);
-                } else list.add(write(p.getLocation()));
-                data.set(key(map, what), list);
-                p.sendMessage("§a" + map + " now has " + list.size() + (sub.equals("cop") ? " cop spot(s)." : " escape point(s)."));
+            case "spawn", "cop", "escape" -> {
+                if (!spots(p, w, map, type, sub, args)) return;
             }
             case "lever" -> {
                 Block b = p.getTargetBlockExact(6);
@@ -648,6 +638,72 @@ public class SurvivalGames implements Listener {
         }
         persist();
         refreshMenu();
+    }
+
+    /** The saved list a spot command works on, or null if it isn't one. */
+    private static String listFor(String sub) {
+        return switch (sub.toLowerCase(Locale.ROOT)) {
+            case "spawn" -> "spawns";
+            case "cop" -> "cops";
+            case "escape" -> "escape";
+            default -> null;
+        };
+    }
+
+    /** /lg cr spawn|cop|escape [list|tp #|delete #|undo|clear]. No word adds one. @return true if the list changed */
+    private boolean spots(Player p, World w, String map, Mode type, String sub, String[] args) {
+        String what = listFor(sub);
+        String label = sub.equals("cop") ? "cop spot" : sub.equals("escape") ? "escape point" : "spawn";
+        String base = cmd(type) + " " + sub;
+        String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        List<String> list = new ArrayList<>(data.getStringList(key(map, what)));
+        switch (action) {
+            case "" -> {
+                list.add(write(p.getLocation()));
+                p.sendMessage("§aAdded " + label + " #" + list.size() + " to " + map + ".");
+            }
+            case "list" -> {
+                if (list.isEmpty()) p.sendMessage("§e" + map + " has no " + label + "s.");
+                for (int i = 0; i < list.size(); i++) {
+                    Location l = read(w, list.get(i));
+                    String run = base + " tp " + (i + 1);
+                    Msg.tellraw(p, "[" + Msg.button("#" + (i + 1) + " ", "green", run, "Teleport there") + ","
+                            + Msg.plain(l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ(), "gray") + "]");
+                }
+                return false;
+            }
+            case "tp", "delete" -> {
+                int n;
+                try {
+                    n = Integer.parseInt(args.length > 3 ? args[3] : "");
+                } catch (NumberFormatException e) {
+                    n = 0;
+                }
+                if (n < 1 || n > list.size()) {
+                    p.sendMessage("§c" + base + " " + action + " <1-" + list.size() + "> §7(see " + base + " list)");
+                    return false;
+                }
+                if (action.equals("tp")) {
+                    p.teleport(read(w, list.get(n - 1)));
+                    p.sendMessage("§aAt " + label + " #" + n + ". §7Delete it with §f" + base + " delete " + n);
+                    return false;
+                }
+                list.remove(n - 1);
+                p.sendMessage("§eDeleted " + label + " #" + n + ". " + list.size() + " left"
+                        + (n <= list.size() ? ", the ones after it moved down a number." : "."));
+            }
+            case "undo", "clear" -> {
+                if (action.equals("clear")) list.clear();
+                else if (!list.isEmpty()) list.remove(list.size() - 1);
+                p.sendMessage("§e" + map + " now has " + list.size() + " " + label + "(s).");
+            }
+            default -> {
+                p.sendMessage("§c" + base + " [list|tp <#>|delete <#>]");
+                return false;
+            }
+        }
+        data.set(key(map, what), list);
+        return true;
     }
 
     private boolean saving = false;
@@ -718,10 +774,10 @@ public class SurvivalGames implements Listener {
             return;
         }
         String saved = data.getString(key(name, "folder"), "");
-        boolean known = Bukkit.getWorld(world) != null || new File(Bukkit.getWorldContainer(), world).isDirectory()
+        boolean known = Bukkit.getWorld(world) != null || plugin.hasWorldFolder(world)
                 || (!saved.isEmpty() && new File(saved).isDirectory());
         if (!known) {
-            p.sendMessage("§cNo folder called " + world + " in the server's main directory.");
+            p.sendMessage("§cNo world folder called " + world + ".");
             return;
         }
         World w = Bukkit.createWorld(new WorldCreator(world));
@@ -761,7 +817,7 @@ public class SurvivalGames implements Listener {
         }
         if (exists && wrongType(p, name, type)) return;
         if (!exists) {
-            if (!validName(name) || new File(Bukkit.getWorldContainer(), name).isDirectory()) {
+            if (!validName(name) || plugin.hasWorldFolder(name)) {
                 p.sendMessage("§cUse a new lowercase name that isn't a world folder and doesn't start with " + plugin.worldPrefix());
                 return;
             }
@@ -1027,8 +1083,8 @@ public class SurvivalGames implements Listener {
     public void onBreak(BlockBreakEvent e) {
         Match m = match(e.getBlock().getWorld());
         if (m == null) return;
-        boolean digging = m.mode == Mode.COPSANDROBBERS && m.s.on(Setting.CR_BREAKING) && !m.isCop(e.getPlayer().getUniqueId());
-        if (m.elapsed < COUNTDOWN || (!digging && !breakable(e.getBlock().getType()))) {
+        // nothing at all breaks in Cops and Robbers
+        if (m.mode == Mode.COPSANDROBBERS || m.elapsed < COUNTDOWN || !breakable(e.getBlock().getType())) {
             e.setCancelled(true);
             return;
         }

@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, American Football
 
-**Current version:** 2.49.0
+**Current version:** 2.50.0
 
 ## Building
 
@@ -70,9 +70,12 @@ Prisons are set up with the Survival Games map tools, and `/lg cr` is the same c
 1. Put the world folder in the server's main directory, then `/lg cr edit <folder>`
 2. `/lg cr middle` and `/lg cr size <blocks>`
 3. `/lg cr spawn` in each cell
-4. `/lg cr cop` where cops start (`undo` / `clear` to fix mistakes)
-5. `/lg cr escape` at each way out (`undo` / `clear`)
+4. `/lg cr cop` where cops start
+5. `/lg cr escape` at each way out
 6. `/lg cr save`
+
+`spawn`, `cop` and `escape` each take `list`, `tp <#>` and `delete <#>` to fix one spot (`undo` and `clear` still work).
+No blocks can be broken during a Cops and Robbers game.
 
 ## One in the Chamber
 

@@ -165,6 +165,28 @@ public class LettuceGames extends JavaPlugin {
     private FootballManager football;
     public FootballManager football() { return football; }
 
+    /** Where 26.x keeps extra worlds: <level>/dimensions/minecraft. */
+    private File dimensionsFolder() {
+        return new File(Bukkit.getServer().getLevelDirectory().toFile(), "dimensions/minecraft");
+    }
+
+    /** A world that can be opened by name, whether it's a fresh upload or already in the dimensions folder. */
+    public boolean hasWorldFolder(String name) {
+        return new File(Bukkit.getWorldContainer(), name).isDirectory() || new File(dimensionsFolder(), name).isDirectory();
+    }
+
+    /** Names of worlds on disk starting with a prefix, for map setup tab completion. */
+    public List<String> worldFolders(String prefix) {
+        List<String> out = new ArrayList<>();
+        File[] uploads = Bukkit.getWorldContainer().listFiles(f -> new File(f, "level.dat").isFile());
+        File[] dims = dimensionsFolder().listFiles(File::isDirectory);
+        for (File[] group : new File[][]{uploads, dims}) {
+            if (group == null) continue;
+            for (File f : group) if (f.getName().startsWith(prefix) && !out.contains(f.getName())) out.add(f.getName());
+        }
+        return out;
+    }
+
     public String worldPrefix() {
         return getConfig().getString("world-prefix", "lg_");
     }

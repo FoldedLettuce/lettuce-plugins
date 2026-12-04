@@ -191,9 +191,6 @@ public enum Setting {
     CR_RESPAWN(Cat.SETTINGS, "Respawn Time", Material.RESPAWN_ANCHOR,
             new String[]{"Wait before cops and caught", "robbers come back."},
             new String[]{"Instant", "5s", "10s", "20s", "30s"}, new int[]{0, 5, 10, 20, 30}, 2),
-    CR_BREAKING(Cat.SETTINGS, "Robbers Break Blocks", Material.IRON_PICKAXE,
-            new String[]{"Off: the map is protected apart", "from plants and webs.", "On: robbers can dig their way out."},
-            new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
     // ---------- one in the chamber ----------
     OITC_MAP(Cat.SETTINGS, "Arena", Material.FILLED_MAP,
@@ -500,7 +497,7 @@ public enum Setting {
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), MAP_SIZE);
-        only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BREAKING);
+        only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN);
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
