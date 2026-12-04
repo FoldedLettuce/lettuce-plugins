@@ -34,6 +34,13 @@ import java.util.UUID;
  */
 public class Stats implements CommandExecutor {
 
+    /** Stats sections to show: everything except archived modes. */
+    public static List<String> shownModes() {
+        List<String> out = new ArrayList<>(MODES.keySet());
+        for (Mode m : Mode.values()) if (m.hidden()) out.remove(m.key);
+        return out;
+    }
+
     /** Raw counters saved per player per mode. */
     public enum Stat {
         GAMES, WINS, KILLS, DEATHS, TOP3, BEST_KILLS, WIN_STREAK, BEST_STREAK, TIME, DROPS, PLACE_SUM, BEST_TIME;
@@ -314,6 +321,7 @@ public class Stats implements CommandExecutor {
         sender.sendMessage("§a§l" + e.name + "'s Stats");
         for (Map.Entry<String, String> mode : MODES.entrySet()) {
             String m = mode.getKey();
+            if (!shownModes().contains(m)) continue;
             long games = e.get(m, Stat.GAMES);
             if (games == 0 && !m.equals("all")) continue;
             sender.sendMessage("§6" + mode.getValue() + "§7:");
@@ -418,7 +426,7 @@ public class Stats implements CommandExecutor {
     private List<String> playedModes() {
         List<String> out = new ArrayList<>();
         out.add("all");
-        for (String m : MODES.keySet()) {
+        for (String m : shownModes()) {
             if (m.equals("all")) continue;
             for (Entry e : data.values()) {
                 if (e.get(m, Stat.GAMES) > 0) {

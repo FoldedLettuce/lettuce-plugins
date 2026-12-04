@@ -38,6 +38,9 @@ start-countdown-seconds: 5
 # Seconds to stay in the finished game before everyone goes back to the waiting area
 end-delay-seconds: 10
 
+# Game modes left out of the menus and leaderboards (stats are kept). Use [] to bring them all back.
+disabled-modes: [bingo, hitman, deathshuffle]
+
 # BedWars style ending: winners ride an ender dragon and steer it by looking.
 victory-dragon:
   enabled: true
