@@ -310,6 +310,8 @@ public class LettuceGames extends JavaPlugin {
 
     public void lobbyItems(Player p) {
         if (matchFor(p.getWorld()) != null || sg.inEditMap(p)) return;
+        // creative means building or editing: never wipe what they're holding when someone readies up
+        if (p.getGameMode() == GameMode.CREATIVE) return;
         PlayerInventory inv = p.getInventory();
         // only touch slots that need it so the hotbar doesn't flicker
         int lbSlot = parties.enabled() ? 1 : 0;
