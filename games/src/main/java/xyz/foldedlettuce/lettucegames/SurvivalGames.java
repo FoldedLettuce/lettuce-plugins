@@ -32,11 +32,15 @@ import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.PermissionAttachment;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,8 +48,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -65,6 +72,48 @@ public class SurvivalGames implements Listener {
         this.data = YamlConfiguration.loadConfiguration(file);
         migrate();
         refreshMenu();
+    }
+
+    // ------------------------------------------------------------------ WorldEdit while editing
+
+    /** temporary WorldEdit grants, only held while an admin is inside the map being edited */
+    private final Map<UUID, PermissionAttachment> editPerms = new HashMap<>();
+
+    private void syncEditPerms(Player p) {
+        World w = editing();
+        boolean should = w != null && p.getWorld().equals(w)
+                && (p.hasPermission("lettucegames.admin") || AdminMenu.isAdmin(p));
+        PermissionAttachment held = editPerms.get(p.getUniqueId());
+        if (should == (held != null)) return;
+        if (should) {
+            PermissionAttachment a = p.addAttachment(plugin);
+            a.setPermission("worldedit.*", true);
+            editPerms.put(p.getUniqueId(), a);
+            p.sendMessage("§7WorldEdit enabled while you're in this map.");
+        } else {
+            dropEditPerms(p);
+        }
+        p.updateCommands();
+    }
+
+    private void dropEditPerms(Player p) {
+        PermissionAttachment a = editPerms.remove(p.getUniqueId());
+        if (a != null) p.removeAttachment(a);
+    }
+
+    @EventHandler
+    public void onEditorWorldChange(PlayerChangedWorldEvent e) {
+        syncEditPerms(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onEditorJoin(PlayerJoinEvent e) {
+        syncEditPerms(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onEditorQuit(PlayerQuitEvent e) {
+        dropEditPerms(e.getPlayer());
     }
 
     // ------------------------------------------------------------------ arenas
@@ -405,6 +454,7 @@ public class SurvivalGames implements Listener {
         refreshMenu();
         p.teleport(data.contains(key(name, "middle")) ? middle(name, w) : w.getSpawnLocation());
         p.setGameMode(GameMode.CREATIVE);
+        syncEditPerms(p); // covers running edit while already standing in the map
         p.sendMessage("§aEditing " + name + ". Set §f/lg sg middle§a, §fspawn§a, §fsize§a (and §flever§a if it has a lift), then §fsave§a.");
     }
 
