@@ -1,0 +1,15 @@
+name: LettuceParkour
+version: 1.0.0
+main: xyz.foldedlettuce.lettuceparkour.LettuceParkour
+api-version: '1.21'
+description: Lettuce MC lobby parkour, played like Hypixel's
+author: FoldedLettuce
+commands:
+  parkour:
+    description: Parkour - start, reset, checkpoint, cancel, top (/parkour help)
+    aliases: [pk]
+    usage: /parkour help
+permissions:
+  lettuceparkour.admin:
+    description: Create and edit parkour courses
+    default: op
