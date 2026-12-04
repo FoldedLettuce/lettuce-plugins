@@ -149,4 +149,4 @@ extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punc
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 
-Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts and used only once everyone in the game has it.
+Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.

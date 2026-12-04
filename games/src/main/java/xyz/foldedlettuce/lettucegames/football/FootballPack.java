@@ -15,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ class FootballPack {
 
     private final LettuceGames plugin;
     private final Set<UUID> loaded = new HashSet<>();
+    /** who has loaded, declined or failed since they were last offered it */
+    private final Set<UUID> answered = new HashSet<>();
     private String file;
     private byte[] hash;
 
@@ -48,12 +51,14 @@ class FootballPack {
         if (hash == null || !plugin.getConfig().getBoolean("football.resource-pack.enabled", true)) return;
         String url = plugin.getConfig().getString("football.resource-pack.url", "");
         if (url.isEmpty()) url = HOME + file;
+        answered.remove(p.getUniqueId());
         // {file} lets a self-hosted address follow new versions
         p.addResourcePack(ID, url.replace("{file}", file), hash, "§a§lFootball §funiforms, ball and sounds", false);
     }
 
     void drop(Player p) {
         loaded.remove(p.getUniqueId());
+        answered.remove(p.getUniqueId());
         p.removeResourcePack(ID);
     }
 
@@ -61,15 +66,25 @@ class FootballPack {
         if (!ID.equals(e.getID())) return;
         Player p = e.getPlayer();
         switch (e.getStatus()) {
-            case SUCCESSFULLY_LOADED -> loaded.add(p.getUniqueId());
+            case SUCCESSFULLY_LOADED -> {
+                loaded.add(p.getUniqueId());
+                answered.add(p.getUniqueId());
+            }
             case DECLINED, FAILED_DOWNLOAD, FAILED_RELOAD, INVALID_URL -> {
                 loaded.remove(p.getUniqueId());
+                answered.add(p.getUniqueId());
                 p.sendMessage(FootballGame.TAG + "§eThe football pack didn't load, so this game uses the plain look.");
                 plugin.getLogger().info("Football pack for " + p.getName() + ": " + e.getStatus());
             }
             default -> {
             }
         }
+    }
+
+    /** Who is still looking at the prompt or downloading. Nobody, if the pack isn't being offered. */
+    List<Player> waitingOn(Collection<Player> players) {
+        if (hash == null || !plugin.getConfig().getBoolean("football.resource-pack.enabled", true)) return List.of();
+        return players.stream().filter(p -> !answered.contains(p.getUniqueId())).toList();
     }
 
     /** Custom looks are only used when everyone can see them, otherwise they'd show as missing textures. */

@@ -1238,7 +1238,8 @@ class FootballGame {
         manager.pack.drop(p);
         speed(p, false);
         broadcast("§f" + p.getName() + " §7left the " + t.tag() + ".");
-        if (phase == Phase.OVER) return;
+        // not on the field yet: launching checks both teams still have someone
+        if (phase == Phase.OVER || world == null) return;
         if (allTime != null) {
             // a side with nobody of its own gets the all-time player for good
             for (Team side : Team.values()) {
@@ -1290,6 +1291,16 @@ class FootballGame {
     void end(String why) {
         if (phase == Phase.OVER) return;
         broadcast("§c" + why);
+        if (world == null) {
+            // still waiting to start, so there's nothing to wrap up
+            phase = Phase.OVER;
+            for (Player p : online()) {
+                release(p);
+                plugin.lobbyItems(p);
+            }
+            manager.close(this);
+            return;
+        }
         finish();
     }
 
