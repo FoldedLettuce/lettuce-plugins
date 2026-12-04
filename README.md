@@ -24,7 +24,7 @@ Everything custom on the Lettuce MC network.
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
-| `/lsleep status\|wake\|now\|keepawake\|reload\|help` | Sleep | Server sleep and wake admin |
+| `/lsleep status\|wake\|now\|keepawake\|updates\|reload\|help` | Sleep | Server sleep and wake admin |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/football`, `/fb` | Games | Pick a football team, check the score (`/football help`) |

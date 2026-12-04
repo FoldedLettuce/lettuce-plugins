@@ -106,6 +106,10 @@ public final class NetworkRestart {
         return "&aRestarting " + String.join(", ", names) + (wait.isZero() ? "." : " in " + wait.toSeconds() + "s. &7/restart cancel to stop");
     }
 
+    public synchronized boolean active() {
+        return current != null || !queue.isEmpty();
+    }
+
     public synchronized String status() {
         if (current == null && queue.isEmpty()) return "&7Nothing is restarting.";
         return "&aRestarting: &f" + (current == null ? "starting soon" : current)

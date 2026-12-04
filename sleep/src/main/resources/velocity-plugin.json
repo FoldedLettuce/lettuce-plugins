@@ -1,1 +1,1 @@
-{"id":"lettucesleep","name":"LettuceSleep","version":"1.2.0","description":"Stops idle Lettuce MC servers and wakes them when someone joins","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucesleep.LettuceSleep"}
+{"id":"lettucesleep","name":"LettuceSleep","version":"1.3.0","description":"Stops idle Lettuce MC servers and wakes them when someone joins","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucesleep.LettuceSleep"}
