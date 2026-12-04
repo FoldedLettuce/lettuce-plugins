@@ -744,11 +744,13 @@ zombies:
 
 # American Football. Anything left out uses these values.
 football:
-  min-players: 4
-  play-clock-seconds: 10
+  # with an odd number, one player is all-time defense
+  fewest-players: 3
+  # extra run speed for the defense, 0.1 is 10%
+  defense-speed-boost: 0.1
   sack-grace-seconds: 10
   timeouts-per-half: 3
-  timeout-seconds: 30
+  timeout-length: 10
   halftime-seconds: 30
   pass-power: 1.6
   kick-power: 2.0

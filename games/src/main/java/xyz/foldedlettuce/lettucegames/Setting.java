@@ -215,6 +215,12 @@ public enum Setting {
     FB_HALF(Cat.SETTINGS, "Half Length", Material.CLOCK,
             new String[]{"Game clock for each of the two halves."},
             new String[]{"2m", "3m", "5m", "8m", "10m", "12m", "15m"}, new int[]{2, 3, 5, 8, 10, 12, 15}, 2),
+    FB_CLOCK(Cat.SETTINGS, "Play Clock", Material.REPEATER,
+            new String[]{"Time to snap the ball before it's", "delay of game. Off: take your time."},
+            new String[]{"Off", "10s", "15s", "20s", "25s", "30s", "40s"}, new int[]{0, 10, 15, 20, 25, 30, 40}, 3),
+    FB_SPEED(Cat.SETTINGS, "Defense Speed Boost", Material.SUGAR,
+            new String[]{"On: whoever is on defense", "runs a little faster."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 1),
 
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
@@ -540,8 +546,8 @@ public enum Setting {
     public boolean in(Mode m) {
         // zombies has its own rules in config.yml, only the map is picked in the menu
         if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
-        // football only has its field and half length
-        boolean football = this == FB_MAP || this == FB_HALF;
+        // football only has its own settings
+        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
