@@ -2,6 +2,10 @@ package xyz.foldedlettuce.lettucegames;
 
 import org.bukkit.Material;
 
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
 /** The game modes. Each has its own settings, sidebar, stats section and rules. */
 public enum Mode {
     RIC("Random Items Challenge", "Random Items", "ric", Material.CHEST, "§c§lRANDOM ITEM CHALLENGE",
@@ -83,8 +87,30 @@ public enum Mode {
                 .replace("Hunter", "Hitman").replace("hunter", "hitman");
     }
 
-    public Mode next() {
+    /** Archived modes (disabled-modes in config.yml): kept in the code, left out of the menus. */
+    private static final Set<Mode> HIDDEN = EnumSet.noneOf(Mode.class);
+
+    public static void loadHidden(List<String> keys) {
+        HIDDEN.clear();
+        for (Mode m : values()) if (keys.stream().anyMatch(m.key::equalsIgnoreCase)) HIDDEN.add(m);
+        if (HIDDEN.size() == values().length) HIDDEN.clear();
+    }
+
+    public boolean hidden() {
+        return HIDDEN.contains(this);
+    }
+
+    /** The next shown mode going down the list (step 1) or up it (step -1). */
+    public Mode step(int step) {
         Mode[] all = values();
-        return all[(ordinal() + 1) % all.length];
+        for (int i = 1; i <= all.length; i++) {
+            Mode m = all[Math.floorMod(ordinal() + step * i, all.length)];
+            if (!m.hidden()) return m;
+        }
+        return this;
+    }
+
+    public static Mode first() {
+        return values()[values().length - 1].step(1);
     }
 }

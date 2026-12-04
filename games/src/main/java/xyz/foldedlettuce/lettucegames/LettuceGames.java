@@ -36,6 +36,7 @@ public class LettuceGames extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        Mode.loadHidden(getConfig().getStringList("disabled-modes"));
         saveDefaultConfig();
         Match.clearNoPushTeam();
         // registered first so it sees every world unload, including ones during startup
@@ -596,6 +597,7 @@ public class LettuceGames extends JavaPlugin {
             }
             case "reload" -> {
                 reloadConfig();
+                Mode.loadHidden(getConfig().getStringList("disabled-modes"));
                 pool.build();
                 s.sendMessage("§aConfig reloaded and item pool rebuilt.");
             }
