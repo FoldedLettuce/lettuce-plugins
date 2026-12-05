@@ -86,6 +86,8 @@ class FootballGame {
     private final Map<UUID, Stats> stats = new java.util.HashMap<>();
     /** two players: both on offense, no opponents and no clocks */
     boolean practice;
+    /** just watching this halftime show, then the game closes */
+    String preview;
     int starters;
     private long startedAt;
     /** whose numbers are on screen: the last player to have the ball */
@@ -325,6 +327,16 @@ class FootballGame {
             p.sendMessage(TAG + side + ". §e/football help §7for how to play.");
         }
         openingReceiver = Math.random() < 0.5 ? Team.WHIZZERS : Team.CLAUDES;
+        if (preview != null) {
+            offense = openingReceiver = Team.WHIZZERS;
+            clock = halfSeconds;
+            for (Team t : Team.values()) timeouts.put(t, 0);
+            task = Bukkit.getScheduler().runTaskTimer(plugin, this::run, STEP, STEP);
+            int ticks = Math.max(20, num("halftime-show-seconds", 60)) * 20;
+            deadBall("§d§lHalftime show", "Sit back and enjoy", ticks, this::finish);
+            startHalftime(preview, ticks);
+            return;
+        }
         if (practice) {
             offense = openingReceiver = Team.WHIZZERS;
             clock = halfSeconds;
@@ -742,7 +754,7 @@ class FootballGame {
         cheer();
         int w = score.get(Team.WHIZZERS), c = score.get(Team.CLAUDES);
         String result = w == c ? "§e§lTie game" : (w > c ? "§a§lWhizzers win" : "§6§lClaudes win");
-        if (practice) result = "§e§lPractice over";
+        if (practice) result = preview != null ? "§d§lThat's the show" : "§e§lPractice over";
         title(result, scoreLine());
         broadcast(result + " §7" + scoreLine());
         if (!practice) {
@@ -1573,7 +1585,7 @@ class FootballGame {
                 p.sendActionBar(game.substring(0, game.length() - 5));
             } else if (halftime != null || phase == Phase.DEAD && half == 1 && clock <= 0 && !practice) {
                 p.sendActionBar((halftime != null ? "§dHalftime show" : "§eHalftime") + " §8• §f"
-                        + (practice ? "Back to practice in " : "Second half in ") + playClock);
+                        + (preview != null ? "Ends in " : practice ? "Back to practice in " : "Second half in ") + playClock);
             }
             Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
             Objective o = b.registerNewObjective("fb", org.bukkit.scoreboard.Criteria.DUMMY, "§a§lFOOTBALL");

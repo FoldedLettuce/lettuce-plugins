@@ -66,7 +66,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.12.0";
+    static final String VERSION = "1.13.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -615,13 +615,8 @@ public final class LettuceChat {
             return;
         }
         inGame.add(p.getUniqueId());
-        // second byte: LettuceGames already removed the group itself
-        if (data.length > 1 && data[1] == 1) oweDuty(p);
-        if (p.hasPermission("group.admin")) {
-            oweDuty(p);
-            setDuty(p, false);
-            tell(p, "&7You're in a game, so duty is &cOFF&7.");
-        }
+        // games don't take duty away anymore: anyone an older version took it from gets it straight back
+        restoreDuty(p);
     }
 
     @Subscribe
@@ -644,7 +639,7 @@ public final class LettuceChat {
         if (dutyOwed.remove(p.getUniqueId()) == null) return;
         saveDutyOwed();
         setDuty(p, true);
-        tell(p, "&7Game over for you, duty is back &aON&7.");
+        tell(p, "&7Duty is back &aON&7.");
     }
 
     private synchronized void loadDutyOwed() {
@@ -686,10 +681,6 @@ public final class LettuceChat {
         public void execute(Invocation inv) {
             if (!(inv.source() instanceof Player p)) {
                 tell(inv.source(), "&cOnly players can go on duty.");
-                return;
-            }
-            if (inGame.contains(p.getUniqueId())) {
-                tell(p, "&cYou can't use /duty while you're in a game.");
                 return;
             }
             boolean onDuty = p.hasPermission("group.admin");

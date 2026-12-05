@@ -52,7 +52,7 @@ kill totals) and has a Highest Round board. Football practice and Zombies games 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
@@ -178,7 +178,7 @@ extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punc
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 
-Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted into an invisible barrier sky box over the sideline at the 50 (`football.halftime-view-height` / `-distance`), watches the show, sees the first-half leaders, and is put back afterwards (the box is removed). Shows rotate game to game through `football.halftime-shows`: `bands` (marching bands, rings, team letters on the turf), `drones` (drone light show: football, team letters, globe, score, LETTUCE MC) and `concert` (stage, screen, lights and performers wearing the players' heads). Halftime lasts `football.halftime-show-seconds` (60) when shows are on. With the pack everyone hears the show's own original track and sees the pack's instruments, drones and screen; without it a vanilla music disc plays. `/lg football halftime [show]` jumps your game straight to a show for testing (works in solo practice too).
+Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted into an invisible barrier sky box over the sideline at the 50 (`football.halftime-view-height` / `-distance`), watches the show, sees the first-half leaders, and is put back afterwards (the box is removed). Shows rotate game to game through `football.halftime-shows`: `bands` (marching bands, rings, team letters on the turf), `drones` (drone light show: football, team letters, globe, score, LETTUCE MC) and `concert` (stage, screen, lights and performers wearing the players' heads). Halftime lasts `football.halftime-show-seconds` (60) when shows are on. With the pack everyone hears the show's own original track and sees the pack's instruments, drones and screen; without it a vanilla music disc plays. `/lg football halftime [show]` jumps your game straight to a show, or if you're not in a game, loads a field just for you to watch it (nothing counts for stats).
 
 Teams: sides are picked by `TeamPicker`, which remembers recent games (`teams.yml`) and favors new teammate combos, and gives the all-time offense spot to whoever has had it least lately. Cops and Robbers cops and the Manhunt runner rotate the same way. `/football team` picks still win.
 
