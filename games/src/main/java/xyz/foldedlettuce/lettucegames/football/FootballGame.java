@@ -658,8 +658,8 @@ class FootballGame {
         stopHalftime();
         var ctx = new HalftimeAct.Ctx(world, field, show, dressed, this::armor, this::online, score,
                 new java.util.LinkedHashMap<>(players), null);
-        halftime = new HalftimeShow(key, ctx, ticks, plugin.getConfig().getDouble("football.halftime-view-height", 22),
-                plugin.getConfig().getDouble("football.halftime-view-distance", 14), this::leaders);
+        halftime = new HalftimeShow(key, ctx, ticks, plugin.getConfig().getDouble("football.halftime-view-height", 20),
+                plugin.getConfig().getDouble("football.halftime-view-distance", 10), this::leaders);
         halftime.start();
     }
 
