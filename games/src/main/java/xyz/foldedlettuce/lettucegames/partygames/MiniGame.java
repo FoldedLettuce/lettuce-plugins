@@ -425,7 +425,7 @@ public abstract class MiniGame {
         return Material.valueOf(color(id).name() + "_CONCRETE");
     }
 
-    protected Player owner(Entity shooter) {
+    protected Player owner(Object shooter) {
         return shooter instanceof Player p && players.contains(p.getUniqueId()) ? p : null;
     }
 
