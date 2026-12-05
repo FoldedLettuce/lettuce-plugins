@@ -1,5 +1,7 @@
 package xyz.foldedlettuce.lettucegames.zombies;
 
+import xyz.foldedlettuce.lettucegames.Mode;
+import xyz.foldedlettuce.lettucegames.Stats.Stat;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -44,7 +46,7 @@ class ZombieGame {
     private static final int STEP = 2;
 
     static class Data {
-        int points, kills, headshots, downs, revives, repairPoints;
+        int points, kills, headshots, downs, deaths, revives, repairPoints;
         boolean down, dead;
         long bleedUntil, reviveTicks, lastHurt, nextShot, reloadDone;
         Gun reloading;
@@ -92,6 +94,8 @@ class ZombieGame {
     private long nextSpawn, roundStartsAt;
     private boolean betweenRounds = true;
     boolean ended;
+    /** a round was skipped for testing, so nothing goes into /stats */
+    boolean testing;
 
     ZombieGame(LettuceGames plugin, ZombieManager manager, String map) {
         this.plugin = plugin;
@@ -653,6 +657,7 @@ class ZombieGame {
     private void die(Player p, Data d) {
         d.down = false;
         d.dead = true;
+        d.deaths++;
         getUp(p);
         p.getInventory().clear();
         p.setGameMode(GameMode.SPECTATOR);
@@ -672,6 +677,10 @@ class ZombieGame {
         Data d = players.remove(p.getUniqueId());
         if (d == null) return;
         getUp(p);
+        if (!ended) {
+            record(p.getUniqueId(), p.getName(), d);
+            plugin.stats().gameDone();
+        }
         broadcast("§e" + p.getName() + " §7left the game.");
         if (!ended) {
             if (players.isEmpty()) end("Everyone left.");
@@ -691,7 +700,27 @@ class ZombieGame {
             broadcast("§f" + (p == null ? "?" : p.getName()) + " §7kills §f" + d.kills + " §7headshots §f" + d.headshots
                     + " §7downs §f" + d.downs + " §7revives §f" + d.revives);
         });
+        players.forEach((id, d) -> {
+            Player p = Bukkit.getPlayer(id);
+            record(id, p == null ? null : p.getName(), d);
+        });
+        plugin.stats().gameDone();
         if (plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, () -> manager.close(this), 160L);
+    }
+
+    /** Adds one player's game to /stats. Co-op, so nobody wins or places. */
+    private void record(UUID id, String name, Data d) {
+        if (testing || round < 1) return;
+        var all = plugin.stats();
+        String key = Mode.ZOMBIES.key;
+        all.add(id, name, key, Stat.GAMES, 1);
+        all.finishGame(id, name, key, false, 0, d.kills, (int) (tick / 20));
+        all.add(id, name, key, Stat.KILLS, d.kills);
+        all.add(id, name, key, Stat.HEADSHOTS, d.headshots);
+        all.add(id, name, key, Stat.DOWNS, d.downs);
+        all.add(id, name, key, Stat.DEATHS, d.deaths);
+        all.add(id, name, key, Stat.REVIVES, d.revives);
+        all.max(id, name, key, Stat.BEST_ROUND, round);
     }
 
     private void removeMobs() {

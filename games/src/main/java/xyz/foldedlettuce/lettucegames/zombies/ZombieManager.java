@@ -518,6 +518,7 @@ public class ZombieManager implements Listener {
             try {
                 int r = Integer.parseInt(arg);
                 if (g == null || g.world == null || g.ended || r < 1 || r > 255) throw new NumberFormatException();
+                g.testing = true;
                 g.startRound(r);
             } catch (NumberFormatException e) {
                 p.sendMessage("§c" + CMD + "skip <round> §7(while you're in a game)");

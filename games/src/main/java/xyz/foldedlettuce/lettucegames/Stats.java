@@ -43,11 +43,15 @@ public class Stats implements CommandExecutor {
 
     /** Raw counters saved per player per mode. */
     public enum Stat {
-        GAMES, WINS, KILLS, DEATHS, TOP3, BEST_KILLS, WIN_STREAK, BEST_STREAK, TIME, DROPS, PLACE_SUM, BEST_TIME;
+        GAMES, WINS, KILLS, DEATHS, TOP3, BEST_KILLS, WIN_STREAK, BEST_STREAK, TIME, DROPS, PLACE_SUM, BEST_TIME,
+        // zombies
+        BEST_ROUND, HEADSHOTS, DOWNS, REVIVES,
+        // football
+        TOUCHDOWNS, PASS_YARDS, REC_YARDS, TACKLES, INTERCEPTIONS;
 
         /** these take the max across modes instead of adding up */
         boolean isMax() {
-            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK;
+            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK || this == BEST_ROUND;
         }
     }
 
@@ -67,6 +71,8 @@ public class Stats implements CommandExecutor {
         MODES.put("survivalgames", "Survival Games");
         MODES.put("copsandrobbers", "Cops and Robbers");
         MODES.put("oneinthechamber", "One in the Chamber");
+        MODES.put("zombies", "Zombies");
+        MODES.put("football", "Football");
     }
 
     public static class Entry {
@@ -76,7 +82,10 @@ public class Stats implements CommandExecutor {
         public long get(String mode, Stat s) {
             if (mode.equals("all")) {
                 long v = 0;
-                for (Map<Stat, Long> m : modes.values()) {
+                for (Map.Entry<String, Map<Stat, Long>> en : modes.entrySet()) {
+                    // zombie mobs would swamp the player kill totals
+                    if (en.getKey().equals("zombies") && (s == Stat.KILLS || s == Stat.BEST_KILLS)) continue;
+                    Map<Stat, Long> m = en.getValue();
                     long x = m.getOrDefault(s, 0L);
                     v = s.isMax() ? Math.max(v, x) : v + x;
                 }
@@ -84,6 +93,11 @@ public class Stats implements CommandExecutor {
             }
             Map<Stat, Long> m = modes.get(mode);
             return m == null ? 0 : m.getOrDefault(s, 0L);
+        }
+
+        /** Games that could be won. Zombies is co-op with no winner, so it doesn't drag down the overall numbers. */
+        long versusGames(String mode) {
+            return get(mode, Stat.GAMES) - (mode.equals("all") ? get("zombies", Stat.GAMES) : 0);
         }
 
         void add(String mode, Stat s, long amt) {
@@ -99,12 +113,13 @@ public class Stats implements CommandExecutor {
     public enum Board {
         WINS("Wins", Material.GOLD_INGOT, 0, (e, m) -> e.get(m, Stat.WINS), false),
         KILLS("Kills", Material.IRON_SWORD, 0, (e, m) -> e.get(m, Stat.KILLS), false),
-        WINRATE("Win %", Material.EMERALD, 3, (e, m) -> 100.0 * e.get(m, Stat.WINS) / Math.max(1, e.get(m, Stat.GAMES)), true),
+        WINRATE("Win %", Material.EMERALD, 3, (e, m) -> 100.0 * e.get(m, Stat.WINS) / Math.max(1, e.versusGames(m)), true),
         GAMES("Games Played", Material.MAP, 0, (e, m) -> e.get(m, Stat.GAMES), false),
         TOP3("Top 3 Finishes", Material.IRON_INGOT, 0, (e, m) -> e.get(m, Stat.TOP3), false),
         BEST_STREAK("Best Win Streak", Material.BLAZE_POWDER, 0, (e, m) -> e.get(m, Stat.BEST_STREAK), false),
         BEST_KILLS("Most Kills in a Game", Material.DIAMOND_SWORD, 0, (e, m) -> e.get(m, Stat.BEST_KILLS), false),
-        TIME("Time Played", Material.CLOCK, 0, (e, m) -> e.get(m, Stat.TIME), false);
+        TIME("Time Played", Material.CLOCK, 0, (e, m) -> e.get(m, Stat.TIME), false),
+        BEST_ROUND("Highest Zombies Round", Material.ZOMBIE_HEAD, 0, (e, m) -> e.get(m, Stat.BEST_ROUND), false);
 
         public final String display;
         public final Material icon;
@@ -279,6 +294,7 @@ public class Stats implements CommandExecutor {
         for (Map.Entry<UUID, Entry> en : data.entrySet()) {
             Entry e = en.getValue();
             if (e.get(mode, Stat.GAMES) < Math.max(1, b.minGames)) continue;
+            if (b == Board.BEST_ROUND && b.of(e, mode) <= 0) continue;
             rows.add(new Row(en.getKey(), e.name, b.of(e, mode)));
         }
         rows.sort((a, c) -> Double.compare(c.value, a.value));
@@ -325,17 +341,36 @@ public class Stats implements CommandExecutor {
             long games = e.get(m, Stat.GAMES);
             if (games == 0 && !m.equals("all")) continue;
             sender.sendMessage("§6" + mode.getValue() + "§7:");
+            if (m.equals("zombies")) {
+                sender.sendMessage("  §fGames §a" + games + " §8• §fHighest Round §a" + e.get(m, Stat.BEST_ROUND));
+                sender.sendMessage("  §fKills §a" + e.get(m, Stat.KILLS) + " §8• §fHeadshots §a" + e.get(m, Stat.HEADSHOTS)
+                        + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
+                sender.sendMessage("  §fDowns §a" + e.get(m, Stat.DOWNS) + " §8• §fRevives §a" + e.get(m, Stat.REVIVES)
+                        + " §8• §fDeaths §a" + e.get(m, Stat.DEATHS));
+                sender.sendMessage("  §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
+                continue;
+            }
             sender.sendMessage("  §fWins §a" + e.get(m, Stat.WINS) + " §8• §fGames §a" + games
                     + " §8• §fWin % §a" + Board.WINRATE.format(Board.WINRATE.of(e, m)));
-            sender.sendMessage("  §fKills §a" + e.get(m, Stat.KILLS) + " §8• §fDeaths §a" + e.get(m, Stat.DEATHS)
-                    + "");
-            long placeSum = e.get(m, Stat.PLACE_SUM);
-            String avg = games == 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / games);
-            sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
-                    + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
-            sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")"
-                    + " §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
-            if (e.get(m, Stat.BEST_TIME) > 0) sender.sendMessage("  §fBest Speedrun §b" + Msg.time((int) e.get(m, Stat.BEST_TIME)));
+            if (m.equals("football")) {
+                sender.sendMessage("  §fTouchdowns §a" + e.get(m, Stat.TOUCHDOWNS) + " §8• §fPass Yds §a" + e.get(m, Stat.PASS_YARDS)
+                        + " §8• §fRec Yds §a" + e.get(m, Stat.REC_YARDS));
+                sender.sendMessage("  §fTackles §a" + e.get(m, Stat.TACKLES) + " §8• §fInterceptions §a" + e.get(m, Stat.INTERCEPTIONS));
+            } else {
+                sender.sendMessage("  §fKills §a" + e.get(m, Stat.KILLS) + " §8• §fDeaths §a" + e.get(m, Stat.DEATHS)
+                        + "");
+                long placeSum = e.get(m, Stat.PLACE_SUM);
+                // football and zombies have no finishing places
+                long placed = games - (m.equals("all") ? e.get("football", Stat.GAMES) + e.get("zombies", Stat.GAMES) : 0);
+                String avg = placed <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / placed);
+                sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
+                        + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
+                sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")"
+                        + " §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
+                if (e.get(m, Stat.BEST_TIME) > 0) sender.sendMessage("  §fBest Speedrun §b" + Msg.time((int) e.get(m, Stat.BEST_TIME)));
+            }
+            if (m.equals("football")) sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best "
+                    + e.get(m, Stat.BEST_STREAK) + ") §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
             if (id != null && m.equals("all")) {
                 int r = rank(id, Board.WINS, "all");
                 if (r > 0) sender.sendMessage("  §7Rank §e#" + r + " §7in wins");

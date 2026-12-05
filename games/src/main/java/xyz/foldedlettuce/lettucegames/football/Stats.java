@@ -5,6 +5,7 @@ class Stats {
     int attempts, completions, passYards, passTds, interceptionsThrown;
     int catches, recYards, recTds;
     int tackles, interceptions, blocks;
+    int touchdowns;
 
     String passing() {
         long pct = attempts == 0 ? 0 : Math.round(100.0 * completions / attempts);
