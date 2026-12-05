@@ -1,23 +1,33 @@
 package xyz.foldedlettuce.lettucegames.partygames;
 
+import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.HashSet;
 
-/** Fly a chicken through the rings by looking. Each ring hit speeds you up, a miss resets your speed. */
+/**
+ * Fly a chicken through the rings with the movement keys. Each ring hit speeds you up, a miss resets your speed.
+ * Your next ring shows lime, ones you made turn green and ones you missed red.
+ */
 class ChickenRings extends MiniGame {
-    private static final int RINGS = 16, GAP = 22, START = 18;
-    private static final double BASE = 0.45, BOOST = 0.07, MAX = 1.2, RADIUS = 3.5;
+    private static final int RINGS = 30, GAP = 22, START = 18;
+    private static final double BASE = 0.6, BOOST = 0.1, MAX = 1.6, RADIUS = 3.0;
     private final int[][] rings = new int[RINGS][2];
+    private final List<List<int[]>> blocks = new ArrayList<>();
     private final Map<UUID, Chicken> chickens = new HashMap<>();
     private final Map<UUID, Integer> next = new HashMap<>();
     private final Map<UUID, Double> speed = new HashMap<>();
+    private final Map<UUID, Set<Integer>> missed = new HashMap<>();
 
     ChickenRings(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -29,22 +39,34 @@ class ChickenRings extends MiniGame {
 
     private int ringX(int i) { return START + i * GAP; }
 
+    private int finishX() { return ringX(RINGS - 1) + 16; }
+
     @Override
     protected void build() {
         int half = Math.max(4, players.size() * 2);
         fill(-3, 9, -half, 1, 9, half, Material.GLASS);
         int y = 10, z = 0;
         for (int i = 0; i < RINGS; i++) {
-            y = Math.max(2, Math.min(24, y + rnd.nextInt(13) - 6));
-            z = Math.max(-12, Math.min(12, z + rnd.nextInt(15) - 7));
+            y = Math.max(2, Math.min(26, y + rnd.nextInt(13) - 6));
+            z = Math.max(-14, Math.min(14, z + rnd.nextInt(13) - 6));
             rings[i][0] = y;
             rings[i][1] = z;
-            Material m = i == RINGS - 1 ? Material.EMERALD_BLOCK : Material.GOLD_BLOCK;
+            List<int[]> ring = new ArrayList<>();
             for (int a = 0; a < 360; a += 6) {
                 int dy = (int) Math.round(Math.sin(Math.toRadians(a)) * (RADIUS + 0.6));
                 int dz = (int) Math.round(Math.cos(Math.toRadians(a)) * (RADIUS + 0.6));
-                set(ringX(i), y + dy, z + dz, m);
+                set(ringX(i), y + dy, z + dz, Material.MOSS_BLOCK);
+                ring.add(new int[]{ringX(i), y + dy, z + dz});
             }
+            blocks.add(ring);
+        }
+        // finish line
+        for (int fz = -18; fz <= 18; fz++) {
+            for (int fy : new int[]{0, 30}) set(finishX(), fy, fz, (fz & 1) == 0 ? Material.BLACK_WOOL : Material.WHITE_WOOL);
+        }
+        for (int fy = 1; fy < 30; fy++) {
+            set(finishX(), fy, -18, (fy & 1) == 0 ? Material.BLACK_WOOL : Material.WHITE_WOOL);
+            set(finishX(), fy, 18, (fy & 1) == 0 ? Material.BLACK_WOOL : Material.WHITE_WOOL);
         }
     }
 
@@ -72,39 +94,64 @@ class ChickenRings extends MiniGame {
         return "§fRing: §e" + Math.min(RINGS, next.getOrDefault(id, 0) + 1) + "/" + RINGS + " §8• §fSpeed §a" + fmt(Math.round(speed.getOrDefault(id, BASE) * 20));
     }
 
+    /** Recolors one ring for one player only. */
+    private void paint(Player p, int i, Material m) {
+        if (i < 0 || i >= RINGS) return;
+        for (int[] b : blocks.get(i)) p.sendBlockChange(new Location(w, ox + b[0], oy + b[1], oz + b[2]), m.createBlockData());
+    }
+
     @Override
     protected void tick() {
         for (Player p : live()) {
-            Chicken c = chickens.get(p.getUniqueId());
+            UUID id = p.getUniqueId();
+            Chicken c = chickens.get(id);
             if (c == null || !c.isValid()) continue;
-            double s = speed.getOrDefault(p.getUniqueId(), BASE);
+            double s = speed.getOrDefault(id, BASE);
+            Input in = p.getCurrentInput();
+            // forward is automatic, the keys move you across and up or down
+            double side = 0.3 + s * 0.2, climb = 0.28 + s * 0.18;
             Location from = c.getLocation();
-            Location to = steer(c, p, s, false);
+            Location to = from.clone().add(s, 0, 0);
+            if (in.isLeft()) to.add(0, 0, -side);
+            if (in.isRight()) to.add(0, 0, side);
+            if (in.isForward() || in.isJump()) to.add(0, climb, 0);
+            if (in.isBackward()) to.add(0, -climb, 0);
             to.setY(Math.max(oy - 2, Math.min(oy + 34, to.getY())));
-            to.setZ(Math.max(oz - 30, Math.min(oz + 30, to.getZ())));
-            if (to.getX() < ox - 4) to.setX(ox - 4);
+            to.setZ(Math.max(oz - 17, Math.min(oz + 17, to.getZ())));
+            to.setYaw(-90f);
+            to.setPitch(0f);
             drive(c, to);
             if (ticks % 3 == 0) particle(Particle.CLOUD, from, 1, 0.05);
-            int i = next.get(p.getUniqueId());
-            if (i >= RINGS) continue;
+            int i = next.getOrDefault(id, 0);
+            score.put(id, i + Math.min(0.99, to.getX() - ox <= 0 ? 0 : (to.getX() - ox) / (finishX() * 100.0)));
+            if (ticks % 10 == 0 && i < RINGS) {
+                // chunks further along load as you fly, so keep sending the colors
+                paint(p, i, Material.LIME_WOOL);
+                for (int k = Math.max(0, i - 3); k < i; k++) paint(p, k, missed.getOrDefault(id, Set.of()).contains(k) ? Material.RED_WOOL : Material.GREEN_WOOL);
+            }
+            if (i >= RINGS) {
+                if (to.getX() >= ox + finishX()) finish(p);
+                continue;
+            }
             double rx = ox + ringX(i) + 0.5;
             if (from.getX() < rx && to.getX() >= rx) {
                 double frac = (rx - from.getX()) / Math.max(1.0E-4, to.getX() - from.getX());
                 double y = from.getY() + (to.getY() - from.getY()) * frac + 0.4;
                 double z = from.getZ() + (to.getZ() - from.getZ()) * frac;
                 double dy = y - (oy + rings[i][0] + 0.5), dz = z - (oz + rings[i][1] + 0.5);
-                boolean hit = Math.sqrt(dy * dy + dz * dz) <= RADIUS + 0.5;
-                next.put(p.getUniqueId(), i + 1);
-                score.put(p.getUniqueId(), (double) (i + 1));
+                boolean hit = Math.sqrt(dy * dy + dz * dz) <= RADIUS + 0.3;
+                next.put(id, i + 1);
                 if (hit) {
-                    speed.put(p.getUniqueId(), Math.min(MAX, s + BOOST));
-                    sound(p, "entity.experience_orb.pickup", 1f, 1f + i * 0.04f);
+                    speed.put(id, Math.min(MAX, s + BOOST));
+                    sound(p, "entity.experience_orb.pickup", 1f, 1f + i * 0.03f);
                 } else {
-                    speed.put(p.getUniqueId(), BASE);
+                    missed.computeIfAbsent(id, k -> new HashSet<>()).add(i);
+                    speed.put(id, BASE);
                     sound(p, "entity.chicken.hurt", 1f, 0.8f);
                     p.sendActionBar("§cMissed! §7Speed reset.");
                 }
-                if (i + 1 >= RINGS) finish(p);
+                paint(p, i, hit ? Material.GREEN_WOOL : Material.RED_WOOL);
+                paint(p, i + 1, Material.LIME_WOOL);
             }
         }
     }

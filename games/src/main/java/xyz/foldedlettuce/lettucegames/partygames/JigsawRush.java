@@ -19,10 +19,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Copy the 3x3 picture onto your board. Everyone gets the same three puzzles. Left-click a placed block to get it back.
+ * Copy the 3x3 picture on the right onto the board on the left. Everyone gets the same three puzzles. Left-click a placed block to get it back.
  */
 class JigsawRush extends MiniGame {
-    private static final int PUZZLES = 3, SPACING = 7, BOARD_Z = 3;
+    private static final int PUZZLES = 3, SPACING = 11, BOARD_Z = 3;
     private static final Material[] PALETTE = {Material.RED_WOOL, Material.BLUE_WOOL, Material.LIME_WOOL,
             Material.YELLOW_WOOL, Material.ORANGE_WOOL, Material.PURPLE_WOOL, Material.CYAN_WOOL, Material.PINK_WOOL};
     private final List<Material[]> puzzles = new ArrayList<>();
@@ -52,21 +52,23 @@ class JigsawRush extends MiniGame {
         int n = players.size();
         for (int i = 0; i < n; i++) {
             int cx = (int) Math.round(rowX(i, n, SPACING));
-            fill(cx - 3, -1, -3, cx + 3, -1, BOARD_Z, Material.SMOOTH_STONE);
-            walls(cx - 3, -3, cx + 3, BOARD_Z, 0, 3, Material.BARRIER);
-            // white backing to place against, the board frame, and the picture panel above it
-            fill(cx - 3, -1, BOARD_Z + 1, cx + 3, 12, BOARD_Z + 1, Material.WHITE_CONCRETE);
-            fill(cx - 2, 0, BOARD_Z, cx + 2, 4, BOARD_Z, Material.BLACK_CONCRETE);
-            fill(cx - 1, 1, BOARD_Z, cx + 1, 3, BOARD_Z, Material.AIR);
-            fill(cx - 3, 5, BOARD_Z, cx + 3, 12, BOARD_Z, Material.GRAY_CONCRETE);
+            fill(cx - 5, -1, -3, cx + 5, -1, BOARD_Z, Material.SMOOTH_STONE);
+            walls(cx - 5, -3, cx + 5, BOARD_Z, 0, 3, Material.BARRIER);
+            // a stone hall wall, with your board and the picture side by side in matching wood frames
+            fill(cx - 5, -1, BOARD_Z + 1, cx + 5, 6, BOARD_Z + 1, Material.STONE_BRICKS);
+            fill(cx - 5, 0, BOARD_Z, cx + 5, 5, BOARD_Z, Material.STONE_BRICKS);
+            // looking toward +z, higher x is on your left
+            fill(cx, 0, BOARD_Z, cx + 4, 4, BOARD_Z, Material.SPRUCE_PLANKS);
+            fill(cx + 1, 1, BOARD_Z, cx + 3, 3, BOARD_Z, Material.AIR);
+            fill(cx + 1, 1, BOARD_Z + 1, cx + 3, 3, BOARD_Z + 1, Material.WHITE_CONCRETE);
+            fill(cx - 4, 0, BOARD_Z, cx, 4, BOARD_Z, Material.DARK_OAK_PLANKS);
             showPicture(cx, 0);
         }
     }
 
     private void showPicture(int cx, int which) {
         Material[] pic = puzzles.get(which);
-        // supersized: every cell of the puzzle is 2x2 up here
-        for (int r = 0; r < 6; r++) for (int c = 0; c < 6; c++) set(cx - 3 + c, 11 - r, BOARD_Z, pic[r / 2 * 3 + c / 2]);
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) set(cx - 1 - c, 3 - r, BOARD_Z, pic[r * 3 + c]);
     }
 
     private int stationX(UUID id) {
@@ -76,9 +78,9 @@ class JigsawRush extends MiniGame {
     @Override
     protected Location spawn(int i, int n) {
         station.put(players.get(i), i);
-        Location l = at(rowX(i, n, SPACING), 0, -1);
+        Location l = at(Math.round(rowX(i, n, SPACING)), 0, -1);
         l.setYaw(0f);
-        l.setPitch(-15f);
+        l.setPitch(-5f);
         return l;
     }
 
@@ -108,7 +110,7 @@ class JigsawRush extends MiniGame {
 
     private boolean inBoard(UUID id, Block b) {
         int cx = ox + stationX(id);
-        return b.getZ() == oz + BOARD_Z && b.getX() >= cx - 1 && b.getX() <= cx + 1 && b.getY() >= oy + 1 && b.getY() <= oy + 3;
+        return b.getZ() == oz + BOARD_Z && b.getX() >= cx + 1 && b.getX() <= cx + 3 && b.getY() >= oy + 1 && b.getY() <= oy + 3;
     }
 
     @Override
@@ -137,19 +139,19 @@ class JigsawRush extends MiniGame {
         Material[] pic = puzzles.get(which);
         int cx = stationX(id);
         int right = 0;
-        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) if (block(cx - 1 + c, 3 - r, BOARD_Z).getType() == pic[r * 3 + c]) right++;
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) if (block(cx + 3 - c, 3 - r, BOARD_Z).getType() == pic[r * 3 + c]) right++;
         score.put(id, which * 10.0 + right);
         if (right < 9) return;
         which++;
         solved.put(id, which);
-        particle(Particle.HAPPY_VILLAGER, at(cx, 2, BOARD_Z - 1), 20, 0.8);
+        particle(Particle.HAPPY_VILLAGER, at(cx + 2, 2, BOARD_Z - 1), 20, 0.8);
         if (which >= PUZZLES) {
             finish(p);
             return;
         }
         sound(p, "entity.player.levelup", 1f, 1.5f);
         p.sendTitle("", "§aPuzzle " + which + " done!", 0, 20, 5);
-        fill(cx - 1, 1, BOARD_Z, cx + 1, 3, BOARD_Z, Material.AIR);
+        fill(cx + 1, 1, BOARD_Z, cx + 3, 3, BOARD_Z, Material.AIR);
         showPicture(cx, which);
         hand(p);
     }

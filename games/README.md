@@ -227,7 +227,12 @@ minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and com
 There's nothing to set up. Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards) and every minigame
 builds its own arena in it, 1600 blocks apart so no other arena is ever in view, when its round starts.
 
-A boss bar across the top shows the time left, your score and your stars.
+A boss bar across the top shows the time left, your score and your stars. Each player has their points (during
+point games) or stars floating over their head. After the last game everyone lands on a winners' podium.
+
+Controls worth knowing: Chicken Rings flies with A/D, W or jump to climb and S to dive. Super Sheep boosts while W is
+held (XP bar). Lawn Moower is punching double tall grass from a cow. Workshop is breaking shelf blocks, smelting at the
+furnace (instant), crafting at the workbench and right-clicking your Foreman with the item.
 
 Minigames: Animal Slaughter, Anvil Spleef, Avalanche, Bombardment, Cannon Painting, Chicken Rings, Dive, Fire Leapers,
 Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, Lawn Moower, Minecart Racing, Pig Fishing,

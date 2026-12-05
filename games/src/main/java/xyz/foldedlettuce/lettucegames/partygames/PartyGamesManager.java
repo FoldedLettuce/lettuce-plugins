@@ -286,7 +286,8 @@ public class PartyGamesManager implements Listener {
         MiniGame m = live(e.getEntity().getWorld());
         if (m != null) m.onDamage(e);
         else if (e.getEntity() instanceof Player p && e.getCause() == EntityDamageEvent.DamageCause.VOID) {
-            p.teleport(g.current != null ? g.current.viewpoint() : g.world.getSpawnLocation());
+            p.setFallDistance(0f);
+            p.teleport(g.finalSpot != null ? g.finalSpot : g.current != null ? g.current.viewpoint() : g.world.getSpawnLocation());
         }
     }
 

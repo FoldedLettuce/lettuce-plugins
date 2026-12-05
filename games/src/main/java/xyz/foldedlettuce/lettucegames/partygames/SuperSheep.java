@@ -13,15 +13,15 @@ import java.util.UUID;
 
 /** Slither on sheep. Yours leaves a glass trail that fades. Touch any trail, a wall or the pillar and you're out. */
 class SuperSheep extends MiniGame {
-    private static final int R = 32, TRAIL = 160, BOOST = 20, RECHARGE = 160, TANK = 3;
+    private static final int R = 40, TRAIL = 100;
+    private static final double DRAIN = 0.025, REFILL = 0.007;
     private final Map<UUID, Sheep> sheep = new HashMap<>();
     /** the block each sheep is in, so the trail is only laid once it moves on */
     private final Map<UUID, Long> cellOf = new HashMap<>();
-
     /** trail blocks oldest first, as {x, z, tick laid} */
     private final java.util.ArrayDeque<int[]> trail = new java.util.ArrayDeque<>();
-    private final Map<UUID, Integer> gas = new HashMap<>();
-    private final Map<UUID, Integer> boostUntil = new HashMap<>();
+    /** boost left, 0 to 1, shown on the XP bar */
+    private final Map<UUID, Double> boost = new HashMap<>();
 
     SuperSheep(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -33,20 +33,20 @@ class SuperSheep extends MiniGame {
 
     @Override
     protected void build() {
-        fill(-R, -1, -R, R, -1, R, Material.BLACK_CONCRETE);
-        for (int i = -R; i <= R; i += 4) {
-            fill(i, -1, -R, i, -1, R, Material.GRAY_CONCRETE);
-            fill(-R, -1, i, R, -1, i, Material.GRAY_CONCRETE);
+        fill(-R, -1, -R, R, -1, R, Material.LIGHT_GRAY_CONCRETE);
+        for (int i = -R; i <= R; i += 8) {
+            fill(i, -1, -R, i, -1, R, Material.PURPUR_BLOCK);
+            fill(-R, -1, i, R, -1, i, Material.PURPUR_BLOCK);
         }
-        fill(-3, -1, -3, 3, -1, 3, Material.GRAY_CONCRETE);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 0, 1, Material.LIGHT_BLUE_STAINED_GLASS);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 2, 3, Material.BARRIER);
-        fill(-1, 0, -1, 1, 3, 1, Material.OBSIDIAN);
+        walls(-R - 1, -R - 1, R + 1, R + 1, 0, 1, Material.PURPUR_BLOCK);
+        walls(-R - 1, -R - 1, R + 1, R + 1, 2, 6, Material.PURPLE_STAINED_GLASS);
+        fill(-2, 0, -2, 2, 8, 2, Material.PURPUR_PILLAR);
+        fill(-2, 9, -2, 2, 9, 2, Material.SEA_LANTERN);
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        return ring(i, n, R - 3, 0);
+        return ring(i, n, R - 4, 0);
     }
 
     @Override
@@ -58,23 +58,15 @@ class SuperSheep extends MiniGame {
 
     @Override
     protected void begin(Player p) {
-        gas.put(p.getUniqueId(), TANK);
-        p.getInventory().setItem(0, item(Material.FEATHER, "§e§lGas", "§7Right-click to sprint"));
+        boost.put(p.getUniqueId(), 1.0);
+        p.setLevel(0);
+        p.setExp(1f);
     }
 
     @Override
     protected String yourLine(UUID id) {
-        return "§fGas: §a" + gas.getOrDefault(id, 0) + "/" + TANK;
-    }
-
-    @Override
-    protected void onInteract(org.bukkit.event.player.PlayerInteractEvent e) {
-        if (!e.getAction().isRightClick()) return;
-        UUID id = e.getPlayer().getUniqueId();
-        if (gas.getOrDefault(id, 0) <= 0 || ticks < boostUntil.getOrDefault(id, 0)) return;
-        gas.merge(id, -1, Integer::sum);
-        boostUntil.put(id, ticks + BOOST);
-        sound(e.getPlayer(), "entity.firework_rocket.launch", 0.8f, 1.4f);
+        int bars = (int) Math.round(boost.getOrDefault(id, 1.0) * 10);
+        return "§fBoost §a" + "|".repeat(bars) + "§8" + "|".repeat(10 - bars);
     }
 
     private double speed() {
@@ -89,8 +81,12 @@ class SuperSheep extends MiniGame {
         }
         for (Player p : live()) {
             UUID id = p.getUniqueId();
-            if (ticks % RECHARGE == 0) gas.merge(id, 1, (a, b) -> Math.min(TANK, a + b));
-            double sp = speed() * (ticks < boostUntil.getOrDefault(id, 0) ? 1.6 : 1);
+            double meter = boost.getOrDefault(id, 1.0);
+            boolean boosting = p.getCurrentInput().isForward() && meter > 0;
+            meter = Math.max(0, Math.min(1, meter + (boosting ? -DRAIN : REFILL)));
+            boost.put(id, meter);
+            p.setExp((float) Math.min(0.999, meter));
+            double sp = speed() * (boosting ? 1.7 : 1);
             Sheep s = sheep.get(id);
             if (s == null || !s.isValid()) continue;
             Location from = s.getLocation();
@@ -101,10 +97,11 @@ class SuperSheep extends MiniGame {
             long nowKey = key(now.getX(), 0, now.getZ());
             long nextKey = key(next.getX(), 0, next.getZ());
             if (nextKey != nowKey && next.getType() != Material.AIR) {
-                crash(p, s, next.getType().name().endsWith("_GLASS") ? "crashed into a trail" : "crashed");
+                crash(p, s, next.getType().name().endsWith("_STAINED_GLASS") ? "crashed into a trail" : "crashed");
                 continue;
             }
             drive(s, to);
+            if (boosting && ticks % 3 == 0) particle(Particle.CLOUD, from, 2, 0.2);
             Long was = cellOf.put(id, nextKey);
             if (was != null && was != nextKey) {
                 now.setType(Material.valueOf(color(id).name() + "_STAINED_GLASS"), false);
@@ -117,6 +114,13 @@ class SuperSheep extends MiniGame {
         particle(Particle.EXPLOSION, s.getLocation(), 1, 0);
         sound(s.getLocation(), "entity.sheep.hurt", 1f, 0.8f);
         s.remove();
+        p.setExp(0f);
         eliminate(p, why);
+    }
+
+    @Override
+    void cleanup() {
+        for (Player p : all()) p.setExp(0f);
+        super.cleanup();
     }
 }

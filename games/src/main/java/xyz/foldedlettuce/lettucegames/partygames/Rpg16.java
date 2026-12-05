@@ -18,8 +18,8 @@ import java.util.UUID;
 
 /** Fire pig rockets that follow where you look. Three hits and you respawn. Most kills wins, fewer deaths breaks ties. */
 class Rpg16 extends MiniGame {
-    private static final int R = 26, LIVES = 3, FUSE = 140, JUMP_WAIT = 80;
-    private static final double ROCKET_SPEED = 0.55, BLAST = 3.2;
+    private static final int R = 26, LIVES = 3, FUSE = 100, JUMP_WAIT = 80;
+    private static final double ROCKET_SPEED = 0.85, BLAST = 3.2;
 
     private static final class Rocket {
         final Pig pig;
