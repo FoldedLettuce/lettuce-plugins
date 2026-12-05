@@ -206,6 +206,26 @@ public enum Setting {
             new String[]{"Arrows a kill earns you."},
             new String[]{"1", "2", "3", "5"}, new int[]{1, 2, 3, 5}, 0),
 
+    // ---------- hide and seek ----------
+    HS_MAP(Cat.SETTINGS, "Hide and Seek Map", Material.FILLED_MAP,
+            new String[]{"Which map to play."},
+            new String[]{"Random"}, new int[]{0}, 0),
+    HS_SEEKERS(Cat.SETTINGS, "Seekers", Material.IRON_SWORD,
+            new String[]{"How many seekers start. Pick the Red", "team to volunteer. There's always at", "least one hider."},
+            new String[]{"1", "2", "3"}, new int[]{1, 2, 3}, 0),
+    HS_HIDE(Cat.SETTINGS, "Hiding Time", Material.ENDER_EYE,
+            new String[]{"How long the seekers are held,", "blind, while the hiders run off."},
+            new String[]{"20s", "30s", "45s", "1m"}, new int[]{20, 30, 45, 60}, 1),
+    HS_TIME(Cat.SETTINGS, "Seeking Time", Material.CLOCK,
+            new String[]{"Hiders win if anyone's still hidden", "when this runs out. Starts once the", "seekers are let go."},
+            new String[]{"3m", "4m", "5m", "7m", "10m"}, new int[]{180, 240, 300, 420, 600}, 1),
+    HS_HITS(Cat.SETTINGS, "Hits to Find", Material.WOODEN_SWORD,
+            new String[]{"Seeker hits it takes to find a hider."},
+            new String[]{"1", "2", "3", "4", "5"}, new int[]{1, 2, 3, 4, 5}, 2),
+    HS_FOUND(Cat.SETTINGS, "Found Hiders", Material.ZOMBIE_HEAD,
+            new String[]{"What happens to a hider who's found."},
+            new String[]{"Become seekers", "Eliminated"}, new int[]{0, 1}, 0),
+
     // ---------- zombies ----------
     ZM_MAP(Cat.SETTINGS, "Zombies Map", Material.FILLED_MAP,
             new String[]{"Which map to play."},
@@ -545,6 +565,8 @@ public enum Setting {
                 GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
         defaults(Mode.ONEINTHECHAMBER, LIVES, 2, HUNGER, 0, WORLD_LOOT, 0, MOB_LOOT, 0, CRAFTING, 0, WEAPON_CRAFTING, 0,
                 GROUND_SWEEP, 0, GRACE, 0, NETHER, 0, THROWN_ITEMS, 2);
+        // hide and seek doesn't show these, they just have to stay out of its way
+        defaults(Mode.HIDEANDSEEK, HUNGER, 0, GRACE, 0, NETHER, 0, DEATH_LOOT, 0, LIVES, 0);
         defaults(Mode.MANHUNT, MAP_SIZE, 4, NETHER, 1);
         defaults(Mode.HITMAN, MAP_SIZE, 0, NETHER, 0);
         defaults(Mode.SPEEDRUN, MAP_SIZE, 3, NETHER, 1, TIME_LIMIT, 5);
@@ -558,6 +580,9 @@ public enum Setting {
         // football only has its own settings
         boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
+        // hide and seek only has its own settings
+        boolean hs = this == HS_MAP || this == HS_SEEKERS || this == HS_HIDE || this == HS_TIME || this == HS_HITS || this == HS_FOUND;
+        if (m == Mode.HIDEANDSEEK || hs) return m == Mode.HIDEANDSEEK && hs;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
     }

@@ -179,6 +179,7 @@ public class SurvivalGames implements Listener {
         if (!saved.isEmpty()) return Mode.valueOf(saved);
         // maps set up before types were stored
         if (data.getBoolean(key(map, "oitc")) || map.startsWith("oitc_")) return Mode.ONEINTHECHAMBER;
+        if (map.startsWith("hs_")) return Mode.HIDEANDSEEK;
         if (!data.getStringList(key(map, "cops")).isEmpty() || !data.getStringList(key(map, "escape")).isEmpty()
                 || map.startsWith("cr_")) return Mode.COPSANDROBBERS;
         return Mode.SURVIVALGAMES;
@@ -189,12 +190,18 @@ public class SurvivalGames implements Listener {
         return switch (root.toLowerCase(Locale.ROOT)) {
             case "cr" -> Mode.COPSANDROBBERS;
             case "oitc" -> Mode.ONEINTHECHAMBER;
+            case "hs" -> Mode.HIDEANDSEEK;
             default -> Mode.SURVIVALGAMES;
         };
     }
 
     private static String commandFor(Mode type) {
-        return type == Mode.COPSANDROBBERS ? "cr" : type == Mode.ONEINTHECHAMBER ? "oitc" : "sg";
+        return switch (type) {
+            case COPSANDROBBERS -> "cr";
+            case ONEINTHECHAMBER -> "oitc";
+            case HIDEANDSEEK -> "hs";
+            default -> "sg";
+        };
     }
 
     /** The command for a mode's maps. Never type it into a message, the build rejects that. */
@@ -214,6 +221,23 @@ public class SurvivalGames implements Listener {
         if (actual == type) return false;
         s.sendMessage("§c" + map + " is a " + actual.display + " map. Use §f" + cmd(actual) + "§c.");
         return true;
+    }
+
+    /** Hide and Seek: where seekers wait out the hiding time. Empty means the middle. */
+    public List<Location> seekerSpots(String map, World w) {
+        List<Location> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "seekers"))) out.add(read(w, s));
+        return out;
+    }
+
+    /** Hide and Seek: the blocks hiders can pick on this map. Empty means the default set. */
+    public List<Material> disguises(String map) {
+        List<Material> out = new ArrayList<>();
+        for (String n : data.getStringList(key(map, "blocks"))) {
+            Material m = Material.matchMaterial(n);
+            if (m != null && HideAndSeek.usable(m) && !out.contains(m)) out.add(m);
+        }
+        return out;
     }
 
     public List<Location> copSpots(String map, World w) {
@@ -298,6 +322,8 @@ public class SurvivalGames implements Listener {
             if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 cell (" + lg + " spawn).";
             if (data.getStringList(key(map, "cops")).isEmpty()) return map + " needs a cop spot (" + lg + " cop).";
             if (data.getStringList(key(map, "escape")).isEmpty()) return map + " needs an escape point (" + lg + " escape).";
+        } else if (typeOf(map) == Mode.HIDEANDSEEK) {
+            if (data.getStringList(key(map, "spawns")).isEmpty()) return map + " needs at least 1 hider spawn (" + lg + " spawn).";
         } else if (data.getStringList(key(map, "spawns")).size() < 2) {
             return map + " needs at least 2 spawn spots (" + lg + " spawn).";
         }
@@ -356,6 +382,7 @@ public class SurvivalGames implements Listener {
         options(Setting.SG_MAP, Mode.SURVIVALGAMES);
         options(Setting.CR_MAP, Mode.COPSANDROBBERS);
         options(Setting.OITC_MAP, Mode.ONEINTHECHAMBER);
+        options(Setting.HS_MAP, Mode.HIDEANDSEEK);
     }
 
     private void options(Setting setting, Mode type) {
@@ -499,7 +526,7 @@ public class SurvivalGames implements Listener {
                 "§7While standing in the open map:",
                 c + "name <display name> §7- what players see (clear to reset)",
                 c + "middle §7- set the middle where you stand",
-                c + "spawn §7- add a " + (type == Mode.COPSANDROBBERS ? "cell" : "spawn spot") + " where you stand",
+                c + "spawn §7- add a " + spotLabel(type) + " where you stand",
                 c + "spawn list §7- numbered spots, click one to teleport",
                 c + "spawn tp <#> §7- teleport to that spot",
                 c + "spawn delete <#> §7- delete that spot",
@@ -518,6 +545,11 @@ public class SurvivalGames implements Listener {
             out.add(c + "secret [list|clear] §7- show or reset the secret passage");
             out.add(c + "import [radius] §7- read a Podcrash map's markers and set all of this up");
         }
+        if (type == Mode.HIDEANDSEEK) {
+            out.add(c + "seeker [list|tp <#>|delete <#>|undo|clear] §7- where seekers wait (no word adds one here, none = the middle)");
+            out.add(c + "block §7- let hiders be the block you're looking at");
+            out.add(c + "block [list|delete <#>|undo|clear] §7- the blocks hiders pick from (none = a default set)");
+        }
         if (type == Mode.SURVIVALGAMES) out.add(c + "lever §7- set the lift lever you're looking at");
         out.add(c + "size <blocks> §7- border width");
         out.add(c + "save §7- save and close the map");
@@ -530,6 +562,7 @@ public class SurvivalGames implements Listener {
         return switch (type) {
             case COPSANDROBBERS -> first + " (cells), §fcop§a, §fescape§a and §fsize";
             case ONEINTHECHAMBER -> first + " and §fsize";
+            case HIDEANDSEEK -> first + " (hiders), §fseeker§a, §fblock§a and §fsize";
             default -> first + ", §fsize§a (and §flever§a if it has a lift)";
         };
     }
@@ -542,6 +575,7 @@ public class SurvivalGames implements Listener {
             out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "size", "save", "help"));
             if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape", "pad", "clearance", "alarm", "secret", "import"));
             if (commandType(args[0]) == Mode.SURVIVALGAMES) out.add("lever");
+            if (commandType(args[0]) == Mode.HIDEANDSEEK) out.addAll(HS_ONLY);
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
                 case "edit" -> {
@@ -563,7 +597,8 @@ public class SurvivalGames implements Listener {
                 }
                 case "name" -> out.add("clear");
                 case "spawn" -> out.addAll(List.of("list", "tp", "delete"));
-                case "cop", "clearance", "alarm" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
+                case "cop", "clearance", "alarm", "seeker" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
+                case "block" -> out.addAll(List.of("list", "delete", "undo", "clear"));
                 case "escape" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear", "radius"));
                 case "pad" -> out.addAll(List.of("from", "to", "list", "tp", "delete", "undo", "clear"));
                 case "secret" -> out.addAll(List.of("button", "open", "list", "clear"));
@@ -574,7 +609,7 @@ public class SurvivalGames implements Listener {
                 }
             }
         }
-        if (args.length == 4 && (args[2].equalsIgnoreCase("tp") || args[2].equalsIgnoreCase("delete"))
+        if (args.length == 4 && (args[2].equalsIgnoreCase("tp") && !args[1].equalsIgnoreCase("block") || args[2].equalsIgnoreCase("delete"))
                 && listFor(args[1]) != null && editing() != null) {
             int count = data.getStringList(key(target(), listFor(args[1]))).size();
             for (int i = 1; i <= count; i++) out.add(String.valueOf(i));
@@ -604,6 +639,8 @@ public class SurvivalGames implements Listener {
                         + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size()
                         + " §7pads: §f" + data.getStringList(key(n, "pads")).size()
                         + (data.getStringList(key(n, "secret-buttons")).isEmpty() ? "" : " §7secret: §f" + data.getStringList(key(n, "secret-buttons")).size() + " buttons") : "")
+                        + (type == Mode.HIDEANDSEEK ? " §7seeker spots: §f" + data.getStringList(key(n, "seekers")).size()
+                        + " §7blocks: §f" + (disguises(n).isEmpty() ? "default" : String.valueOf(disguises(n).size())) : "")
                         + " §7size: §f" + radius(n) * 2
                         + (type == Mode.SURVIVALGAMES ? " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none") : "")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
@@ -662,7 +699,7 @@ public class SurvivalGames implements Listener {
         }
         String map = target();
         if (!sub.equals("save") && wrongType(p, map, type)) return;
-        if ((CR_ONLY.contains(sub) && type != Mode.COPSANDROBBERS)
+        if ((CR_ONLY.contains(sub) && type != Mode.COPSANDROBBERS) || (HS_ONLY.contains(sub) && type != Mode.HIDEANDSEEK)
                 || (sub.equals("lever") && type != Mode.SURVIVALGAMES)) {
             help(p, type);
             return;
@@ -675,7 +712,10 @@ public class SurvivalGames implements Listener {
                 w.setSpawnLocation(p.getLocation());
                 p.sendMessage("§aMiddle set for " + map + ".");
             }
-            case "spawn", "cop", "escape", "clearance", "alarm" -> {
+            case "block" -> {
+                if (!disguiseBlocks(p, map, type, args)) return;
+            }
+            case "spawn", "cop", "escape", "clearance", "alarm", "seeker" -> {
                 if (!spots(p, w, map, type, sub, args)) return;
             }
             case "pad" -> {
@@ -740,6 +780,8 @@ public class SurvivalGames implements Listener {
             case "escape" -> "escape";
             case "clearance" -> "clearance";
             case "alarm" -> "alarm";
+            case "seeker" -> "seekers";
+            case "block" -> "blocks";
             case "pad" -> "pads";
             default -> null;
         };
@@ -753,7 +795,8 @@ public class SurvivalGames implements Listener {
             case "escape" -> "escape point";
             case "clearance" -> "clearance spot";
             case "alarm" -> "alarm spot";
-            default -> type == Mode.COPSANDROBBERS ? "cell" : "spawn";
+            case "seeker" -> "seeker spot";
+            default -> type == Mode.COPSANDROBBERS ? "cell" : type == Mode.HIDEANDSEEK ? "hider spawn" : "spawn";
         };
         String base = cmd(type) + " " + sub;
         String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
@@ -816,6 +859,74 @@ public class SurvivalGames implements Listener {
             }
         }
         data.set(key(map, what), list);
+        return true;
+    }
+
+    /** What the spawn command adds on this mode's maps. */
+    private static String spotLabel(Mode type) {
+        return switch (type) {
+            case COPSANDROBBERS -> "cell";
+            case HIDEANDSEEK -> "hider spawn";
+            default -> "spawn spot";
+        };
+    }
+
+    /** setup words only Hide and Seek maps have */
+    private static final List<String> HS_ONLY = List.of("seeker", "block");
+
+    /** /lg hs block [list|delete #|undo|clear]. No word adds the block being looked at. @return true if the list changed */
+    private boolean disguiseBlocks(Player p, String map, Mode type, String[] args) {
+        String base = cmd(type) + " block";
+        String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        List<String> list = new ArrayList<>(data.getStringList(key(map, "blocks")));
+        switch (action) {
+            case "" -> {
+                Block b = p.getTargetBlockExact(6);
+                if (b == null || !HideAndSeek.usable(b.getType())) {
+                    p.sendMessage("§cLook at a block hiders could be (something with an item form) and run it again.");
+                    return false;
+                }
+                String n = b.getType().name();
+                if (list.contains(n)) {
+                    p.sendMessage("§e" + Msg.pretty(b.getType()) + " is already on " + map + "'s list.");
+                    return false;
+                }
+                list.add(n);
+                p.sendMessage("§aAdded block #" + list.size() + ": §f" + Msg.pretty(b.getType()) + "§a. Hiders on " + map + " now pick from " + list.size() + ".");
+            }
+            case "list" -> {
+                if (list.isEmpty()) p.sendMessage("§e" + map + " uses the default blocks. §7Look at a block and run " + base + " to start a list.");
+                for (int i = 0; i < list.size(); i++) {
+                    Material m = Material.matchMaterial(list.get(i));
+                    p.sendMessage("§a#" + (i + 1) + " §f" + (m == null ? list.get(i) + " §c(unknown)" : Msg.pretty(m)));
+                }
+                return false;
+            }
+            case "delete" -> {
+                int n;
+                try {
+                    n = Integer.parseInt(args.length > 3 ? args[3] : "");
+                } catch (NumberFormatException e) {
+                    n = 0;
+                }
+                if (n < 1 || n > list.size()) {
+                    p.sendMessage("§c" + base + " delete <1-" + list.size() + "> §7(see " + base + " list)");
+                    return false;
+                }
+                list.remove(n - 1);
+                p.sendMessage("§eDeleted block #" + n + ". " + list.size() + " left" + (list.isEmpty() ? ", so the default blocks are back." : "."));
+            }
+            case "undo", "clear" -> {
+                if (action.equals("clear")) list.clear();
+                else if (!list.isEmpty()) list.remove(list.size() - 1);
+                p.sendMessage("§e" + map + " now has " + list.size() + " block(s)" + (list.isEmpty() ? " (the default blocks)." : "."));
+            }
+            default -> {
+                p.sendMessage("§c" + base + " [list|delete <#>|undo|clear]");
+                return false;
+            }
+        }
+        data.set(key(map, "blocks"), list);
         return true;
     }
 
@@ -1422,8 +1533,8 @@ public class SurvivalGames implements Listener {
     public void onBreak(BlockBreakEvent e) {
         Match m = match(e.getBlock().getWorld());
         if (m == null) return;
-        // nothing at all breaks in Cops and Robbers
-        if (m.mode == Mode.COPSANDROBBERS || m.elapsed < COUNTDOWN || !breakable(e.getBlock().getType())) {
+        // nothing at all breaks in Cops and Robbers or Hide and Seek
+        if (m.mode == Mode.COPSANDROBBERS || m.mode == Mode.HIDEANDSEEK || m.elapsed < COUNTDOWN || !breakable(e.getBlock().getType())) {
             e.setCancelled(true);
             return;
         }

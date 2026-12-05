@@ -420,6 +420,7 @@ public class Menus implements Listener {
             case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
             case ZOMBIES -> "§7Map.";
             case FOOTBALL -> "§7Field, clocks, penalties, speed.";
+            case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
@@ -430,11 +431,13 @@ public class Menus implements Listener {
             case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
             case ZOMBIES -> "§7Nothing here yet.";
             case FOOTBALL -> "§7Nothing here. Teams: /football team";
+            case HIDEANDSEEK -> "§7Nothing here yet.";
         };
         boolean hunt = party.mode.isHunt();
         String teamLore = switch (party.mode) {
             case MANHUNT, HITMAN -> party.mode.words("§7Pick runner or hunter.");
             case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
+            case HIDEANDSEEK -> "§7Pick the Red team to volunteer as seeker.";
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
             case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
             default -> "§7Pick a team or play solo.";
