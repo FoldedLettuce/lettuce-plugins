@@ -52,6 +52,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -191,26 +192,29 @@ public class FootballManager implements Listener, TabExecutor {
         });
     }
 
-    /** Honors /football team picks while keeping the sides within one player of each other. */
+    /**
+     * Honors /football team picks while keeping the sides within one player of each other. Otherwise mixes people up
+     * from recent games so it isn't the same split every time.
+     */
     private void split(FootballGame game, List<Player> joining) {
-        List<Player> order = new ArrayList<>(joining);
-        Collections.shuffle(order);
-        order.sort((a, b) -> Boolean.compare(!picks.containsKey(a.getUniqueId()), !picks.containsKey(b.getUniqueId())));
-        // an odd number: someone without a team pick, if there is one, plays offense for both sides
-        Player extra = order.size() >= 3 && order.size() % 2 == 1 ? order.remove(order.size() - 1) : null;
-        int cap = (order.size() + 1) / 2;
-        Map<Team, Integer> size = new HashMap<>();
-        for (Player p : order) {
-            int w = size.getOrDefault(Team.WHIZZERS, 0), c = size.getOrDefault(Team.CLAUDES, 0);
-            Team t = picks.get(p.getUniqueId());
-            if (t == null) t = w <= c ? Team.WHIZZERS : Team.CLAUDES;
-            if (size.getOrDefault(t, 0) >= cap) t = t.other();
-            size.merge(t, 1, Integer::sum);
-            game.players.put(p.getUniqueId(), t);
+        List<UUID> ids = new ArrayList<>();
+        for (Player p : joining) ids.add(p.getUniqueId());
+        // an odd number: someone without a team pick plays offense for both sides, whoever's done it least lately
+        UUID extra = null;
+        if (ids.size() >= 3 && ids.size() % 2 == 1) {
+            List<UUID> free = new ArrayList<>(ids);
+            free.removeIf(picks::containsKey);
+            if (free.isEmpty()) free = ids;
+            extra = plugin.teamPicker().role("football-alltime", free, 1, Set.of()).get(0);
+            ids.remove(extra);
         }
+        Map<UUID, Integer> fixed = new HashMap<>();
+        for (UUID id : ids) if (picks.containsKey(id)) fixed.put(id, picks.get(id).ordinal());
+        Map<UUID, Integer> sides = plugin.teamPicker().split("football", ids, fixed);
+        for (UUID id : ids) game.players.put(id, Team.values()[sides.get(id)]);
         if (extra != null) {
-            game.players.put(extra.getUniqueId(), Team.CLAUDES);
-            game.allTime = extra.getUniqueId();
+            game.players.put(extra, Team.CLAUDES);
+            game.allTime = extra;
         }
     }
 
@@ -566,6 +570,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage(c + "save §7- save and close the field");
         s.sendMessage(c + "remove <map> §7- take a field off the list");
         s.sendMessage(c + "end §7- end every football game");
+        s.sendMessage(c + "halftime [" + String.join("|", HalftimeShow.ACTS) + "] §7- jump your game to a halftime show (next in rotation if left out)");
     }
 
     /** Tab completion, args as typed after /lg. */
@@ -573,9 +578,10 @@ public class FootballManager implements Listener, TabExecutor {
         List<String> out = new ArrayList<>();
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         if (args.length == 2) {
-            out.addAll(List.of("edit", "set", "check", "list", "save", "remove", "end", "help"));
+            out.addAll(List.of("edit", "set", "check", "list", "save", "remove", "end", "halftime", "help"));
         } else if (args.length == 3) {
             if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "ten", "fifty"));
+            if (sub.equals("halftime")) out.addAll(HalftimeShow.ACTS);
             if (sub.equals("check") || sub.equals("remove") || sub.equals("edit")) out.addAll(maps.names());
             if (sub.equals("edit")) {
                 for (String n : plugin.worldFolders("fb_")) if (!out.contains(n)) out.add(n);
@@ -586,6 +592,22 @@ public class FootballManager implements Listener, TabExecutor {
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
         return out;
+    }
+
+    /**
+     * The next halftime act in the rotation (football.halftime-shows in config.yml), remembered in football.yml so it
+     * carries on across restarts.
+     */
+    String nextHalftime() {
+        List<String> order = new ArrayList<>();
+        for (String k : plugin.getConfig().getStringList("football.halftime-shows")) {
+            if (HalftimeShow.ACTS.contains(k.toLowerCase(Locale.ROOT))) order.add(k.toLowerCase(Locale.ROOT));
+        }
+        if (order.isEmpty()) order.addAll(HalftimeShow.ACTS);
+        int i = Math.floorMod(maps.data.getInt("halftime-next", 0), order.size());
+        maps.data.set("halftime-next", i + 1);
+        maps.save();
+        return order.get(i);
     }
 
     private void describe(CommandSender s, String n) {
@@ -622,6 +644,25 @@ public class FootballManager implements Listener, TabExecutor {
             case "end" -> {
                 s.sendMessage("§aEnding " + games.size() + " game(s).");
                 for (FootballGame g : new ArrayList<>(games)) g.end("Ended by an admin.");
+                return;
+            }
+            case "halftime" -> {
+                if (!(s instanceof Player p)) {
+                    s.sendMessage("Run this in game.");
+                    return;
+                }
+                FootballGame g = gameOf(p);
+                if (g == null) {
+                    p.sendMessage("§cJoin a football game first (you can start one solo as admin).");
+                    return;
+                }
+                String act = arg.toLowerCase(Locale.ROOT);
+                if (!act.isEmpty() && !HalftimeShow.ACTS.contains(act)) {
+                    p.sendMessage("§c" + CMD + "halftime [" + String.join("|", HalftimeShow.ACTS) + "]");
+                    return;
+                }
+                String why = g.halftimeNow(act.isEmpty() ? nextHalftime() : act);
+                p.sendMessage(why == null ? "§aHalftime show starting." : "§c" + why);
                 return;
             }
             case "edit", "set", "save" -> {

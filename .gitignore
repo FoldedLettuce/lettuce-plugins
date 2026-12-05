@@ -13,3 +13,4 @@ presets.yml
 deploy/.env
 .idea/
 *.iml
+__pycache__/

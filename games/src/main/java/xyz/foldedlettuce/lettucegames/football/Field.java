@@ -41,6 +41,30 @@ class Field {
         this.ground = fifty.getY();
     }
 
+    /** Unit vector from side 1 toward side 2. */
+    Vector axis() {
+        return axis.clone();
+    }
+
+    /** Unit vector across the field, toward across = +1. */
+    Vector side() {
+        return side.clone();
+    }
+
+    /** Half the field's width in blocks. */
+    double halfWidth() {
+        return halfWidth;
+    }
+
+    /** The middle of the 50 on the turf. */
+    Location mid(World w) {
+        return new Location(w, mid.getX(), ground, mid.getZ());
+    }
+
+    double blocksPerYard() {
+        return blocksPerYard;
+    }
+
     /** Height of the turf. */
     double ground() {
         return ground;

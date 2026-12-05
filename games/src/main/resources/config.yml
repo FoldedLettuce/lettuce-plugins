@@ -754,10 +754,15 @@ football:
   timeouts-per-half: 3
   timeout-length: 10
   halftime-seconds: 30
-  # marching bands, music and fireworks during halftime (needs halftime-seconds of 10 or more)
+  # halftime shows: everyone watches from a sky box over the sideline. Off means a plain break of halftime-seconds
   halftime-show: true
-  # any sound key, blank for no music
-  halftime-music: music_disc.pigstep
+  # how long halftime lasts when there's a show (the show stretches to fit)
+  halftime-show-seconds: 60
+  # rotates through these, one per game: bands, drones, concert
+  halftime-shows: [bands, drones, concert]
+  # the sky box: blocks above the turf, and blocks back from the sideline
+  halftime-view-height: 22
+  halftime-view-distance: 14
   pass-power: 1.6
   # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
   punch-reach: 4.5

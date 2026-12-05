@@ -265,12 +265,6 @@ class FootballGame {
         return dressed ? FootballPack.uniform(it, t) : it;
     }
 
-    /** Plain dyed leather for the halftime band. The pack's uniform only covers what players wear. */
-    private ItemStack bandArmor(Material m, Team t) {
-        ItemStack it = armor(m, t);
-        if (dressed) it.resetData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE);
-        return it;
-    }
 
     private void suit(Player p) {
         Team t = players.get(p.getUniqueId());
@@ -590,6 +584,7 @@ class FootballGame {
         if (checkClockExpired()) return;
         clearPlay();
         evenUp();
+        moveAllTime();
         if (tryDown) call = Call.FIELD_GOAL;
         show.clearFlags();
         phase = Phase.SET;
@@ -630,12 +625,10 @@ class FootballGame {
     private void endHalf() {
         if (half == 1) {
             Team second = openingReceiver.other();
-            int ticks = num("halftime-seconds", 30) * 20;
+            boolean showOn = plugin.getConfig().getBoolean("football.halftime-show", true);
+            int ticks = (showOn ? Math.max(20, num("halftime-show-seconds", 60)) : num("halftime-seconds", 30)) * 20;
             deadBall("§e§lHalftime", scoreLine(), ticks, () -> startHalf(2, second));
-            if (!practice && ticks >= 200 && plugin.getConfig().getBoolean("football.halftime-show", true)) {
-                halftime = new HalftimeShow(show, field, world, this::online, ticks,
-                        plugin.getConfig().getString("football.halftime-music", "music_disc.pigstep"), this::bandArmor, this::leaders);
-            }
+            if (showOn) startHalftime(manager.nextHalftime(), ticks);
         } else if (half == 2 && score.get(Team.WHIZZERS).equals(score.get(Team.CLAUDES))) {
             Team first = Math.random() < 0.5 ? Team.WHIZZERS : Team.CLAUDES;
             deadBall("§6§lOvertime", "Both teams get the ball once", 100, () -> {
@@ -647,6 +640,42 @@ class FootballGame {
         } else {
             finish();
         }
+    }
+
+    private void startHalftime(String key, int ticks) {
+        stopHalftime();
+        var ctx = new HalftimeAct.Ctx(world, field, show, dressed, this::armor, this::online, score,
+                new java.util.LinkedHashMap<>(players), null);
+        halftime = new HalftimeShow(key, ctx, ticks, plugin.getConfig().getDouble("football.halftime-view-height", 22),
+                plugin.getConfig().getDouble("football.halftime-view-distance", 14), this::leaders);
+        halftime.start();
+    }
+
+    /**
+     * Admin testing: jumps straight to a halftime show. In a real game the first half ends now, in practice the drill
+     * picks back up afterwards.
+     *
+     * @return why it couldn't, or null
+     */
+    String halftimeNow(String key) {
+        if (world == null || field == null || phase == Phase.OVER) return "The game hasn't started yet.";
+        if (!practice && half != 1) return "Halftime has already happened this game.";
+        int ticks = Math.max(20, num("halftime-show-seconds", 60)) * 20;
+        if (practice) {
+            deadBall("§d§lHalftime show", "Back to practice after", ticks, this::drill);
+            startHalftime(key, ticks);
+            return null;
+        }
+        if (halftime != null) {
+            phaseEnds = tick + ticks;
+            startHalftime(key, ticks);
+            return null;
+        }
+        clock = 0;
+        clockRunning = false;
+        deadBall("§e§lHalftime", scoreLine(), ticks, () -> startHalf(2, openingReceiver.other()));
+        startHalftime(key, ticks);
+        return null;
     }
 
     private void stopHalftime() {
@@ -1079,7 +1108,10 @@ class FootballGame {
         Team t = players.get(by.getUniqueId());
         intercepted = true;
         show.credit(by.getUniqueId(), what.equals("Blocked") ? "kick block" : "interception", 4);
-        takePossession(t);
+        // the all-time player stays with the team that lost the ball for the return, so they can still make the
+        // tackle. They switch over when the next play lines up.
+        if (half == 3 && offense != null) otPossessions++;
+        offense = t;
         lastInBounds = progress(by.getLocation());
         allItems();
         by.getInventory().setHeldItemSlot(0);
@@ -1539,8 +1571,9 @@ class FootballGame {
                 p.sendActionBar(game + "§aSack protection §f" + (graceEnds - tick + 19) / 20 + "s");
             } else if (phase == Phase.LIVE && !practice) {
                 p.sendActionBar(game.substring(0, game.length() - 5));
-            } else if (phase == Phase.DEAD && half == 1 && clock <= 0) {
-                p.sendActionBar((halftime != null ? "§dHalftime show" : "§eHalftime") + " §8• §fSecond half in " + playClock);
+            } else if (halftime != null || phase == Phase.DEAD && half == 1 && clock <= 0 && !practice) {
+                p.sendActionBar((halftime != null ? "§dHalftime show" : "§eHalftime") + " §8• §f"
+                        + (practice ? "Back to practice in " : "Second half in ") + playClock);
             }
             Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
             Objective o = b.registerNewObjective("fb", org.bukkit.scoreboard.Criteria.DUMMY, "§a§lFOOTBALL");
