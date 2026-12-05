@@ -8,26 +8,27 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Minecart;
-import org.bukkit.entity.minecart.RideableMinecart;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.minecart.RideableMinecart;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Everyone rides a cart down their own track. Shooting a wool target in your color speeds you up,
- * shooting someone else's color speeds them up.
+ * Carts side by side down a wooden tunnel, always rolling. The roof and upper walls are covered in clumps of random
+ * wool: shoot your own color to speed your cart up.
  */
 class MinecartRacing extends MiniGame {
-    private static final int LENGTH = 150, LANE = 3;
-    private static final double BASE = 0.12, BOOST = 0.14, MAX = 0.75;
+    private static final int LENGTH = 200, LANE = 3, ROOF = 7;
+    private static final double BASE = 0.15, BOOST = 0.09, MAX = 0.75;
     private final Map<UUID, Minecart> carts = new HashMap<>();
     private final Map<UUID, Double> speed = new HashMap<>();
-    private int sideA, sideB;
 
     MinecartRacing(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -44,39 +45,59 @@ class MinecartRacing extends MiniGame {
     @Override
     protected void build() {
         int n = players.size();
-        sideA = laneZ(0) - 4;
-        sideB = laneZ(n - 1) + 4;
-        fill(-3, -1, sideA, LENGTH + 4, -1, sideB, Material.GRAVEL);
+        int a = Math.min(-5, laneZ(0) - 4), b = Math.max(5, laneZ(n - 1) + 4);
+        int x1 = -12, x2 = LENGTH + 6;
+        fill(x1, -1, a, x2, -1, b, Material.SPRUCE_PLANKS);
+        fill(x1, ROOF, a, x2, ROOF, b, Material.SPRUCE_PLANKS);
+        fill(x1, 0, a, x2, ROOF - 1, a, Material.OAK_PLANKS);
+        fill(x1, 0, b, x2, ROOF - 1, b, Material.OAK_PLANKS);
+        fill(x1, 0, a, x1, ROOF - 1, b, Material.OAK_PLANKS);
+        fill(x2, 0, a, x2, ROOF - 1, b, Material.OAK_PLANKS);
+        for (int x = x1 + 3; x < x2; x += 6) {
+            fill(x, 0, a, x, ROOF - 1, a, Material.STRIPPED_SPRUCE_LOG);
+            fill(x, 0, b, x, ROOF - 1, b, Material.STRIPPED_SPRUCE_LOG);
+            set(x, 2, a, Material.SEA_LANTERN);
+            set(x, 2, b, Material.SEA_LANTERN);
+            for (int z = a + 2; z < b; z += 4) set(x, ROOF, z, Material.SEA_LANTERN);
+        }
         for (int i = 0; i < n; i++) {
             int z = laneZ(i);
-            fill(-2, -1, z, LENGTH + 3, -1, z, Material.STONE_BRICKS);
+            fill(-2, -1, z, LENGTH + 3, -1, z, wool(players.get(i)));
             fill(-2, 0, z, LENGTH + 3, 0, z, Material.RAIL);
         }
-        fill(LENGTH, -1, sideA, LENGTH, -1, sideB, Material.GOLD_BLOCK);
-        // posts for the targets on both sides
-        for (int x = 4; x < LENGTH; x += 5) {
-            for (int side : new int[]{sideA, sideB}) {
-                fill(x, 0, side, x, 2, side, Material.OAK_FENCE);
-                target(x, side);
+        fill(LENGTH, -1, a + 1, LENGTH, -1, b - 1, Material.GOLD_BLOCK);
+        // every racer's color, topped up with decoys so there's always a mix
+        List<Material> colors = new ArrayList<>();
+        for (UUID id : players) colors.add(wool(id));
+        for (Material m : new Material[]{Material.WHITE_WOOL, Material.BROWN_WOOL, Material.LIGHT_GRAY_WOOL, Material.BLACK_WOOL}) {
+            if (colors.size() < 4 && !colors.contains(m)) colors.add(m);
+        }
+        int perStep = Math.max(2, (b - a) / 4);
+        for (int x = 5; x < LENGTH; x += 4) {
+            for (int k = 0; k < perStep; k++) {
+                int z = a + 1 + rnd.nextInt(b - a - 2);
+                for (int dx = 0; dx < 2; dx++)
+                    for (int dz = 0; dz < 2; dz++)
+                        if (rnd.nextInt(5) > 0) set(x + dx, ROOF - 1, z + dz, colors.get(rnd.nextInt(colors.size())));
+            }
+            for (int side : new int[]{a + 1, b - 1}) {
+                if (rnd.nextBoolean()) continue;
+                for (int dx = 0; dx < 2; dx++)
+                    for (int y = 3; y < 5; y++) set(x + dx, y, side, colors.get(rnd.nextInt(colors.size())));
             }
         }
     }
 
-    private void target(int x, int side) {
-        UUID id = players.get(rnd.nextInt(players.size()));
-        set(x, 3 + rnd.nextInt(2), side, wool(id));
-    }
-
     @Override
     protected Location spawn(int i, int n) {
-        Location l = at(0, 0, rowX(i, n, LANE));
+        Location l = at(0, 0, laneZ(i));
         l.setYaw(-90f);
         return l;
     }
 
     @Override
     protected Location viewpoint() {
-        return new Location(w, ox - 8.5, oy + 10, oz + 0.5, -90f, 20f);
+        return new Location(w, ox - 9.5, oy + 3, oz + 0.5, -90f, 0f);
     }
 
     @Override
@@ -94,10 +115,11 @@ class MinecartRacing extends MiniGame {
 
     @Override
     protected void begin(Player p) {
-        ItemStack bow = item(Material.BOW, "§fTarget Bow");
+        ItemStack bow = item(Material.BOW, "§fWool Bow", "§7Shoot your own color to speed up");
         bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
         p.getInventory().setItem(0, bow);
         p.getInventory().setItem(9, new ItemStack(Material.ARROW));
+        p.sendMessage(PartyGame.TAG + "Your color is " + game.chat(p.getUniqueId()) + color(p.getUniqueId()).name().replace('_', ' '));
     }
 
     @Override
@@ -113,8 +135,8 @@ class MinecartRacing extends MiniGame {
             Minecart m = carts.get(p.getUniqueId());
             if (m == null || !m.isValid()) continue;
             double s = speed.getOrDefault(p.getUniqueId(), BASE);
-            // boosts wear off
-            speed.put(p.getUniqueId(), Math.max(BASE, s * 0.992));
+            // boosts wear off, the cart never stops
+            speed.put(p.getUniqueId(), Math.max(BASE, s * 0.994));
             Location to = m.getLocation().add(s, 0, 0);
             to.setYaw(m.getLocation().getYaw());
             drive(m, to);
@@ -136,18 +158,11 @@ class MinecartRacing extends MiniGame {
         arrow.remove();
         Player shooter = owner(arrow.getShooter());
         Block b = e.getHitBlock();
-        if (shooter == null || b == null || !b.getType().name().endsWith("_WOOL")) return;
-        int x = b.getX() - ox, side = b.getZ() - oz;
-        UUID boosted = null;
-        for (UUID id : players) if (wool(id) == b.getType()) boosted = id;
+        if (shooter == null || !playing(shooter) || b == null || b.getY() == oy - 1 || b.getType() != wool(shooter.getUniqueId())) return;
         b.setType(Material.AIR, false);
-        target(x, side);
         particle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 8, 0.3);
-        if (boosted == null || !playing(boosted)) return;
-        speed.merge(boosted, BOOST, (a, c) -> Math.min(MAX, a + c));
-        Player bp = org.bukkit.Bukkit.getPlayer(boosted);
-        if (bp != null) sound(bp, "entity.firework_rocket.launch", 0.8f, 1.3f);
-        if (boosted.equals(shooter.getUniqueId())) shooter.sendActionBar("§a§lBoost!");
-        else shooter.sendActionBar("§cThat boosted " + game.name(boosted) + "§c!");
+        speed.merge(shooter.getUniqueId(), BOOST, (x, y) -> Math.min(MAX, x + y));
+        sound(shooter, "entity.firework_rocket.launch", 0.8f, 1.3f);
+        shooter.sendActionBar("§a§lBoost!");
     }
 }

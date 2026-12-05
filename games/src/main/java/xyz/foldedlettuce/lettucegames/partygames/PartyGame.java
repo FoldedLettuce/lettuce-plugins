@@ -5,6 +5,9 @@ import org.bukkit.DyeColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.Material;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -145,6 +148,8 @@ public class PartyGame {
             broadcast(name(uid) + " §7left the game.");
         }
         if (current != null) current.drop(uid);
+        TextDisplay label = labels.remove(uid);
+        if (label != null) label.remove();
         stars.remove(uid);
         BossBar bar = bars.remove(uid);
         if (bar != null) bar.removeAll();
@@ -309,6 +314,75 @@ public class PartyGame {
         sound("entity.player.levelup", 1f);
     }
 
+    /** Where players stand once it's all over. */
+    Location finalSpot;
+
+    /** A podium far from every arena, so nobody is left falling through the void. */
+    private void buildPodium(List<Map.Entry<UUID, Integer>> order) {
+        int ox = (lineup.size() + 2) * SPACING, oy = 100;
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                double d = Math.sqrt(x * x + z * z);
+                if (d > 12.5) continue;
+                world.getBlockAt(ox + x, oy - 1, z).setType(d > 10.5 ? Material.PURPUR_BLOCK : Material.SMOOTH_QUARTZ, false);
+                if (d > 11.4) for (int y = 0; y < 3; y++) world.getBlockAt(ox + x, oy + y, z).setType(y == 0 ? Material.PURPLE_STAINED_GLASS : Material.BARRIER, false);
+            }
+        }
+        int[] xs = {0, 3, -3};
+        int[] heights = {3, 2, 1};
+        Material[] blocks = {Material.GOLD_BLOCK, Material.IRON_BLOCK, Material.COPPER_BLOCK};
+        for (int i = 0; i < 3; i++)
+            for (int x = -1; x <= 1; x++)
+                for (int z = 3; z <= 5; z++)
+                    for (int y = 0; y < heights[i]; y++) world.getBlockAt(ox + xs[i] + x, oy + y, z).setType(blocks[i], false);
+        finalSpot = new Location(world, ox + 0.5, oy, -5.5, 0f, 0f);
+        int other = 0;
+        for (int i = 0; i < order.size(); i++) {
+            Player p = Bukkit.getPlayer(order.get(i).getKey());
+            if (p == null) continue;
+            p.leaveVehicle();
+            p.setGameMode(GameMode.ADVENTURE);
+            p.getInventory().clear();
+            p.setFlying(false);
+            p.setAllowFlight(false);
+            p.setFallDistance(0f);
+            p.setVelocity(new org.bukkit.util.Vector());
+            if (i < 3) p.teleport(new Location(world, ox + xs[i] + 0.5, oy + heights[i], 4.5, 180f, 0f));
+            else p.teleport(finalSpot.clone().add((other++ % 9) - 4, 0, 0));
+        }
+    }
+
+    /** Floating score over each player's head. */
+    private final Map<UUID, TextDisplay> labels = new HashMap<>();
+
+    private void headLabels() {
+        for (UUID id : stars.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            TextDisplay d = labels.get(id);
+            if (p == null || !p.getWorld().equals(world) || p.getGameMode() == GameMode.SPECTATOR) {
+                if (d != null) d.remove();
+                labels.remove(id);
+                continue;
+            }
+            Location l = p.getLocation().add(0, 2.5, 0);
+            l.setYaw(0f);
+            l.setPitch(0f);
+            if (d == null || !d.isValid()) {
+                d = world.spawn(l, TextDisplay.class, t -> {
+                    t.setBillboard(Display.Billboard.CENTER);
+                    t.setPersistent(false);
+                    t.setTeleportDuration(2);
+                });
+                p.hideEntity(plugin, d);
+                labels.put(id, d);
+            } else {
+                d.teleport(l);
+            }
+            boolean points = current != null && phase == Phase.PLAY && current.style() == MiniGame.Style.SCORE;
+            d.setText(points ? "§a§l" + MiniGame.fmt(current.score.getOrDefault(id, 0.0)) + " pts" : "§6§l" + stars.get(id) + "★");
+        }
+    }
+
     private void showFinal() {
         if (phase == Phase.FINAL || phase == Phase.OVER) return;
         phase = Phase.FINAL;
@@ -334,15 +408,9 @@ public class PartyGame {
         title("§6§l" + (winners.size() > 1 ? "TIE!" : "WINNER!"), who, 80);
         broadcast("§6§lWinner: " + who);
         sound("ui.toast.challenge_complete", 1f);
+        buildPodium(order);
         boolean counts = !test;
         for (UUID uid : stars.keySet()) {
-            Player p = Bukkit.getPlayer(uid);
-            if (p != null) {
-                p.leaveVehicle();
-                p.setGameMode(GameMode.ADVENTURE);
-                p.getInventory().clear();
-                p.teleport(world.getSpawnLocation());
-            }
             if (counts) record(uid, names.get(uid), places.get(uid) == 1, places.get(uid));
         }
         if (counts) plugin.stats().gameDone();
@@ -362,6 +430,7 @@ public class PartyGame {
 
     private void run() {
         phaseTicks++;
+        headLabels();
         switch (phase) {
             case INTRO -> {
                 if (phaseTicks == 5 && current != null) {

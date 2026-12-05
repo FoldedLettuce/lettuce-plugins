@@ -22,6 +22,9 @@ class AnimalSlaughter extends MiniGame {
     /** points per mob, 0 means it halves you */
     private final Map<UUID, Integer> value = new HashMap<>();
 
+    private final Map<UUID, Integer> hits = new HashMap<>();
+    private final Map<UUID, Integer> hitAt = new HashMap<>();
+
     AnimalSlaughter(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
     }
@@ -30,10 +33,14 @@ class AnimalSlaughter extends MiniGame {
 
     @Override
     protected void build() {
-        fill(-R, -1, -R, R, -1, R, Material.GRASS_BLOCK);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 0, 1, Material.OAK_FENCE);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 2, 3, Material.BARRIER);
-        for (int i = 0; i < 8; i++) set(rnd.nextInt(2 * R) - R, 0, rnd.nextInt(2 * R) - R, Material.HAY_BLOCK);
+        disc(-1, R + 1.5, 0, Material.GRASS_BLOCK);
+        circleWall(R + 1, 0, 1, Material.STONE_BRICKS);
+        circleWall(R + 1, 2, 4, Material.BARRIER);
+        for (int a = 0; a < 360; a += 30) {
+            int x = (int) Math.round(Math.cos(Math.toRadians(a)) * (R + 1)), z = (int) Math.round(Math.sin(Math.toRadians(a)) * (R + 1));
+            fill(x, 0, z, x, 3, z, Material.OAK_LOG);
+        }
+        for (int i = 0; i < 8; i++) set(rnd.nextInt(18) - 9, 0, rnd.nextInt(18) - 9, Material.HAY_BLOCK);
     }
 
     @Override
@@ -49,7 +56,7 @@ class AnimalSlaughter extends MiniGame {
     @Override
     protected void tick() {
         if (ticks % 8 != 0 || value.size() >= 22 + players.size() * 2) return;
-        Location l = at(rnd.nextInt(2 * R - 2) - R + 1, 0, rnd.nextInt(2 * R - 2) - R + 1);
+        Location l = at(rnd.nextInt(19) - 9, 0, rnd.nextInt(19) - 9);
         int roll = rnd.nextInt(10);
         Class<? extends Animals> cls = roll < 5 ? Chicken.class : roll < 8 ? Pig.class : Cow.class;
         int pts = cls == Chicken.class ? 1 : cls == Pig.class ? 3 : 5;
@@ -73,7 +80,21 @@ class AnimalSlaughter extends MiniGame {
         Entity victim = e.getEntity();
         Integer pts = value.get(victim.getUniqueId());
         if (pts == null || !(e instanceof EntityDamageByEntityEvent be) || !(be.getDamager() instanceof Player p) || !playing(p)) return;
-        value.remove(victim.getUniqueId());
+        UUID vid = victim.getUniqueId();
+        if (ticks - hitAt.getOrDefault(vid, -99) < 7) return;
+        hitAt.put(vid, ticks);
+        // chickens go down in one hit, pigs two, cows three, -50% animals always one
+        int need = pts == 0 ? 1 : pts == 1 ? 1 : pts == 3 ? 2 : 3;
+        int taken = hits.merge(vid, 1, Integer::sum);
+        if (taken < need) {
+            ((Animals) victim).playHurtAnimation(0f);
+            org.bukkit.util.Vector push = victim.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+            if (push.lengthSquared() > 1.0E-4) victim.setVelocity(push.normalize().multiply(0.35).setY(0.25));
+            sound(victim.getLocation(), "entity.player.attack.strong", 1f, 1f);
+            victim.setCustomName("§a+" + pts + " §c" + "❤".repeat(need - taken));
+            return;
+        }
+        value.remove(vid);
         Location l = victim.getLocation();
         victim.remove();
         particle(Particle.CLOUD, l.add(0, 0.5, 0), 8, 0.3);

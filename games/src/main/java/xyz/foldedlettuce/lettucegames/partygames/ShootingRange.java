@@ -26,11 +26,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Targets cross four rows: zombies 1, skeletons 2, armored zombies 10, armored skeletons 20. TNT zombies give two
- * exploding arrows. First to 60, or most points when time runs out.
+ * Targets cross four rows: zombies 1, skeletons 2, armored zombies 3, armored skeletons 5. TNT zombies give two
+ * exploding arrows. Most points when time runs out.
  */
 class ShootingRange extends MiniGame {
-    private static final int TARGET = 60, HALF = 22;
+    private static final int HALF = 22;
 
     private static final class Target {
         final LivingEntity mob;
@@ -94,7 +94,7 @@ class ShootingRange extends MiniGame {
 
     @Override
     protected String yourLine(UUID id) {
-        return "§fPoints: §a" + fmt(score.getOrDefault(id, 0.0)) + "/" + TARGET
+        return "§fPoints: §a" + fmt(score.getOrDefault(id, 0.0))
                 + (explosive.getOrDefault(id, 0) > 0 ? " §c§lTNT x" + explosive.get(id) : "");
     }
 
@@ -117,7 +117,6 @@ class ShootingRange extends MiniGame {
             t.mob.teleport(l);
         }
         gone.forEach(targets::remove);
-        for (UUID id : players) if (score.getOrDefault(id, 0.0) >= TARGET) end();
     }
 
     private void spawnTarget() {
@@ -125,29 +124,29 @@ class ShootingRange extends MiniGame {
         int dir = rnd.nextBoolean() ? 1 : -1;
         Class<? extends LivingEntity> cls = Zombie.class;
         int pts = 1, lane = 0;
-        double speed = 0.07;
+        double speed = 0.08;
         boolean tnt = false, armored = false;
         if (roll >= 40 && roll < 68) {
             cls = Skeleton.class;
             pts = 2;
             lane = 1;
-            speed = 0.11;
+            speed = 0.14;
         } else if (roll >= 68 && roll < 80) {
             tnt = true;
             pts = 0;
             lane = rnd.nextInt(4);
-            speed = 0.16;
+            speed = 0.18;
         } else if (roll >= 80 && roll < 93) {
             armored = true;
-            pts = 10;
+            pts = 3;
             lane = 2;
-            speed = 0.2;
+            speed = 0.25;
         } else if (roll >= 93) {
             cls = Skeleton.class;
             armored = true;
-            pts = 20;
+            pts = 5;
             lane = 3;
-            speed = 0.28;
+            speed = 0.4;
         }
         // four rows, the valuable ones furthest back, each on a higher step so the front rows don't hide them
         Location l = at(-dir * HALF, lane, 10 + lane * 5);
@@ -226,8 +225,8 @@ class ShootingRange extends MiniGame {
             return;
         }
         add(shooter.getUniqueId(), t.points);
-        sound(shooter, "entity.arrow.hit_player", 1f, t.points >= 10 ? 1.8f : 1.2f);
-        shooter.sendActionBar("§a+" + t.points + " §7(" + fmt(score.get(shooter.getUniqueId())) + "/" + TARGET + ")");
+        sound(shooter, "entity.arrow.hit_player", 1f, t.points >= 3 ? 1.8f : 1.2f);
+        shooter.sendActionBar("§a+" + t.points + " §7(" + fmt(score.get(shooter.getUniqueId())) + ")");
     }
 
     @Override

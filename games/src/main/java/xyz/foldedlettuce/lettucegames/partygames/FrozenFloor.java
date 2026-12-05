@@ -45,6 +45,11 @@ class FrozenFloor extends MiniGame {
 
     @Override
     protected void tick() {
+        // never runs out: topped back up after the throw has been taken off the stack
+        for (Player p : live()) {
+            ItemStack it = p.getInventory().getItem(0);
+            if (it == null || it.getType() != Material.SNOWBALL || it.getAmount() < 16) p.getInventory().setItem(0, new ItemStack(Material.SNOWBALL, 16));
+        }
         // melt: blue ice and packed ice soften to ice, ice disappears
         int melt = 1 + ticks / 600;
         if (ticks % 6 == 0) {
@@ -76,9 +81,6 @@ class FrozenFloor extends MiniGame {
         if (shooter == null) return;
         addTie(shooter.getUniqueId(), 1);
         shooter.setCooldown(Material.SNOWBALL, 5);
-        ItemStack it = shooter.getInventory().getItem(0);
-        if (it == null || it.getType() != Material.SNOWBALL) shooter.getInventory().setItem(0, new ItemStack(Material.SNOWBALL, 16));
-        else it.setAmount(16);
     }
 
     @Override
