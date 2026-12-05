@@ -57,7 +57,7 @@ public enum Kind {
             "Shoot: zombie 1, skeleton 2, gold zombie 3, gold skeleton 5.",
             "TNT zombies give 2 exploding arrows. Most points wins."),
     SPIDER_MAZE("Spider Maze", Material.COBWEB, MiniGame.Style.RACE, 120, 1, SpiderMaze::new,
-            "Find the one route to the middle of the maze.",
+            "Race through the maze to the tower in the middle.",
             "Spiders chase you. Three bites and you're out."),
     SUPER_SHEEP("Super Sheep", Material.WHITE_WOOL, MiniGame.Style.SURVIVE, 120, 1, SuperSheep::new,
             "Your sheep leaves a fading glass trail. Steer by looking.",
