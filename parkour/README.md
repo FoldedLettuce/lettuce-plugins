@@ -15,6 +15,8 @@ Lobby parkour that plays like Hypixel's. Runs on any Paper backend (Lobby, Games
 3. At each checkpoint in order, `/parkour addcheckpoint lobby`
 4. At the finish, `/parkour setend lobby`
 5. Optional: `/parkour sethologram lobby` for a leaderboard
+6. Optional: stand behind the start plate, facing it, and `/parkour setrespawn lobby`. Reset (and last checkpoint
+   before you've reached one) puts you there, and stepping on the plate resets the timer. `removerespawn` undoes it
 
 `/parkour help` lists everything (`/pk` works too). Setup needs `lettuceparkour.admin` (op by default).
 Remove the old Parkour plugin first, both use `/parkour`.
