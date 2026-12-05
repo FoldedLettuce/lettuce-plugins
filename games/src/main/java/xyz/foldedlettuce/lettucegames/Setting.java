@@ -251,6 +251,14 @@ public enum Setting {
             new String[]{"On: whoever is on defense", "runs a little faster."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
 
+    // ---------- party games ----------
+    PG_GAMES(Cat.SETTINGS, "Minigames", Material.CAKE,
+            new String[]{"How many minigames in a match.", "No repeats until all 26 have been played."},
+            new String[]{"3", "5", "8", "10", "12", "15", "26"}, new int[]{3, 5, 8, 10, 12, 15, 26}, 2),
+    PG_LENGTH(Cat.SETTINGS, "Minigame Length", Material.CLOCK,
+            new String[]{"Time limit for each minigame.", "Normal is about Hypixel's."},
+            new String[]{"Short", "Normal", "Long"}, new int[]{0, 1, 2}, 1),
+
     // ---------- manhunt / hitman ----------
     HEAD_START(Cat.SETTINGS, "Runner Head Start", Material.LEATHER_BOOTS,
             new String[]{"Everyone is frozen for a few seconds at the", "start. Then runners get this long before",
@@ -583,6 +591,9 @@ public enum Setting {
         // hide and seek only has its own settings
         boolean hs = this == HS_MAP || this == HS_SEEKERS || this == HS_HIDE || this == HS_TIME || this == HS_HITS || this == HS_FOUND;
         if (m == Mode.HIDEANDSEEK || hs) return m == Mode.HIDEANDSEEK && hs;
+        // party games builds its own arenas, only these two apply
+        boolean party = this == PG_GAMES || this == PG_LENGTH;
+        if (m == Mode.PARTYGAMES || party) return m == Mode.PARTYGAMES && party;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
     }

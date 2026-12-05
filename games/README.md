@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek, Party Games
 
-**Current version:** 2.58.0
+**Current version:** 2.66.0
 
 ## Building
 
@@ -54,7 +54,7 @@ hider and taunts. Football practice and Zombies games where a round was skipped 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `partygames`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
@@ -216,6 +216,27 @@ Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted int
 Teams: sides are picked by `TeamPicker`, which remembers recent games (`teams.yml`) and favors new teammate combos, and gives the all-time offense spot to whoever has had it least lately. Cops and Robbers cops and the Manhunt runner rotate the same way. `/football team` picks still win.
 
 Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.
+
+## Party Games
+
+Hypixel's Party Games: all 26 minigames. A match plays a run of them (Minigames setting: 3 to 26, default 8, no
+repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars (ties share), most stars at the end
+wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
+minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
+
+There's nothing to set up. Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards) and every minigame
+builds its own arena in it, 400 blocks apart, when its round starts.
+
+Minigames: Animal Slaughter, Anvil Spleef, Avalanche, Bombardment, Cannon Painting, Chicken Rings, Dive, Fire Leapers,
+Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, Lawn Moower, Minecart Racing, Pig Fishing,
+Pig Jousting, RPG-16, Shooting Range, Spider Maze, Super Sheep, The Floor Is Lava, Trampolinio, Volcano, Workshop.
+Pig Jousting and RPG-16 need 2 players and are left out of solo games.
+
+Knocked-out players spectate from above the arena. Leaving early records the game as last place.
+
+Admin testing (`lettucegames.admin`): `/lg partygames list`, `/lg partygames play <minigame...|all>` (starts right
+away with everyone in the waiting area, playing only those, works alone), `/lg partygames skip` (ends the current
+minigame) and `/lg partygames end`.
 
 ## Dropper respawn facing
 

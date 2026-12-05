@@ -49,11 +49,13 @@ public class Stats implements CommandExecutor {
         // football
         TOUCHDOWNS, PASS_YARDS, REC_YARDS, TACKLES, INTERCEPTIONS,
         // hide and seek
-        SURVIVED, TAUNTS;
+        SURVIVED, TAUNTS,
+        // party games
+        STARS, MINIGAME_WINS, BEST_STARS;
 
         /** these take the max across modes instead of adding up */
         boolean isMax() {
-            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK || this == BEST_ROUND;
+            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK || this == BEST_ROUND || this == BEST_STARS;
         }
     }
 
@@ -76,6 +78,7 @@ public class Stats implements CommandExecutor {
         MODES.put("zombies", "Zombies");
         MODES.put("football", "Football");
         MODES.put("hideandseek", "Hide and Seek");
+        MODES.put("partygames", "Party Games");
     }
 
     public static class Entry {
@@ -355,6 +358,16 @@ public class Stats implements CommandExecutor {
             }
             sender.sendMessage("  §fWins §a" + e.get(m, Stat.WINS) + " §8• §fGames §a" + games
                     + " §8• §fWin % §a" + Board.WINRATE.format(Board.WINRATE.of(e, m)));
+            if (m.equals("partygames")) {
+                long placeSum = e.get(m, Stat.PLACE_SUM);
+                String avg = games <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / games);
+                sender.sendMessage("  §fStars §6" + e.get(m, Stat.STARS) + "★ §8• §fBest Game §6" + e.get(m, Stat.BEST_STARS)
+                        + "★ §8• §fMinigames Won §a" + e.get(m, Stat.MINIGAME_WINS));
+                sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
+                        + " §8• §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")");
+                sender.sendMessage("  §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
+                continue;
+            }
             if (m.equals("hideandseek")) {
                 sender.sendMessage("  §fHiders Found §a" + e.get(m, Stat.KILLS) + " §8• §fTimes Found §a" + e.get(m, Stat.DEATHS)
                         + " §8• §fBest Finds §a" + e.get(m, Stat.BEST_KILLS));

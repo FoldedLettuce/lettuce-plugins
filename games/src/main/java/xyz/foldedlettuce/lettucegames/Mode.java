@@ -35,7 +35,9 @@ public enum Mode {
     FOOTBALL("Football", "Football", "football", Material.SNOWBALL, "§a§lFOOTBALL",
             "Whizzers against Claudes, two halves.", "Pass the snowball and score."),
     HIDEANDSEEK("Hide and Seek", "Hide & Seek", "hideandseek", Material.BOOKSHELF, "§d§lHIDE AND SEEK",
-            "Hiders turn into blocks and go solid when still.", "Seekers find them before time runs out.");
+            "Hiders turn into blocks and go solid when still.", "Seekers find them before time runs out."),
+    PARTYGAMES("Party Games", "Party Games", "partygames", Material.CAKE, "§d§lPARTY GAMES",
+            "Hypixel's 26 minigames, a few at a time.", "Top 3 of each get stars, most stars wins.");
 
     public final String display;
     public final String shortName;
@@ -71,6 +73,7 @@ public enum Mode {
             case ZOMBIES -> "§2§lZOMBIES §8» §7";
             case FOOTBALL -> "§a§lFOOTBALL §8» §7";
             case HIDEANDSEEK -> "§d§lH&S §8» §7";
+            case PARTYGAMES -> "§d§lPARTY §8» §7";
         };
     }
 

@@ -62,7 +62,8 @@ public class AfkWatch implements Listener {
             Match m = plugin.matchFor(p.getWorld());
             boolean zombie = plugin.zombies().playing(p);
             boolean footballer = plugin.football().playing(p);
-            boolean playing = zombie || footballer || m != null && m.alive.contains(id);
+            boolean partier = plugin.partyGames().playing(p);
+            boolean playing = zombie || footballer || partier || m != null && m.alive.contains(id);
             // can't hold it against them while they're held still, loading or dead
             if (p.isDead() || (m != null && playing && (m.loading || m.ended || m.isFrozen(id) || m.idleOk(id)))) {
                 lastActive.put(id, now);
@@ -74,6 +75,7 @@ public class AfkWatch implements Listener {
             if (idle >= limit) {
                 if (zombie) plugin.zombies().leave(p);
                 else if (footballer) plugin.football().leave(p);
+                else if (partier) plugin.partyGames().leave(p);
                 else if (playing) m.benchPlayer(p, "went AFK");
                 plugin.parties().markAfk(p);
                 warned.remove(id);
