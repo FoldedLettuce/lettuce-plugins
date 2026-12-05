@@ -1033,7 +1033,7 @@ public class SurvivalGames implements Listener {
                 Location mid = new Location(w, Math.floor((minX + maxX) / 2) + 0.5, y, Math.floor((minZ + maxZ) / 2) + 0.5);
                 data.set(key(map, "middle"), write(mid));
                 w.setSpawnLocation(mid);
-                data.set(key(map, "size"), (int) Math.max(maxX - minX, maxZ - minZ) + 80);
+                data.set(key(map, "size"), (int) Math.max(maxX - minX, maxZ - minZ) + 100);
             }
             persist();
             refreshMenu();

@@ -133,6 +133,19 @@ public class Prison implements Listener {
         }
     }
 
+    /** Bow Damage on One shot: an arrow from someone on the other team kills. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onArrow(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player victim)
+                || !(e.getDamager() instanceof org.bukkit.entity.AbstractArrow a)
+                || !(a.getShooter() instanceof Player shooter) || shooter.equals(victim)) return;
+        Match m = match(victim.getWorld());
+        if (m == null || m.s.get(Setting.CR_BOW) != 1) return;
+        if (m.isCop(shooter.getUniqueId()) == m.isCop(victim.getUniqueId())) return;
+        e.setDamage(1000);
+        a.remove();
+    }
+
     /** Pressing every secret button opens the passage. The button still clicks like normal. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onButton(PlayerInteractEvent e) {

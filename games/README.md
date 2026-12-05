@@ -68,7 +68,8 @@ Games map open for editing. An invite lasts until they're uninvited, disconnect 
 ## Cops and Robbers
 
 One robber reaching an escape point wins for the robbers. Cops win if time runs out or every robber is eliminated.
-Pick the Blue team to volunteer as cop. Chests keep whatever the map put in them.
+Pick the Blue team to volunteer as cop. Chests keep whatever the map put in them. The Bow Damage setting (default One shot) makes any
+arrow from the other team kill.
 
 Prisons are set up with the Survival Games map tools, and `/lg cr` is the same command as `/lg sg`:
 
