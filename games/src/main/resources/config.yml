@@ -754,6 +754,10 @@ football:
   timeouts-per-half: 3
   timeout-length: 10
   halftime-seconds: 30
+  # marching bands, music and fireworks during halftime (needs halftime-seconds of 10 or more)
+  halftime-show: true
+  # any sound key, blank for no music
+  halftime-music: music_disc.pigstep
   pass-power: 1.6
   # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
   punch-reach: 4.5
