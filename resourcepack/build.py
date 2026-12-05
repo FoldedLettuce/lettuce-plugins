@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the football pack and writes dist/football-<hash>.zip. Needs Pillow and ffmpeg. Run from anywhere."""
+"""Draws the football pack and writes dist/football-<hash>.zip. Needs Pillow, numpy and ffmpeg. Run from anywhere."""
 import hashlib, io, json, math, random, struct, subprocess, tempfile, wave, zipfile
 from pathlib import Path
+import sys
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 FILES = {}
 NS = "assets/lettuce/"
 WHITE, BLACK, GREY, CLEAR = (245, 245, 245, 255), (28, 28, 30, 255), (150, 155, 162, 255), (0, 0, 0, 0)
@@ -131,6 +133,100 @@ def flag(d):
 for name, fn in (("play", playbook), ("punt", punt), ("fieldgoal", uprights), ("quarterback", qb), ("timeout", timeout), ("flag", flag)):
     item(name, icon(fn))
 
+# ---------------------------------------------------------------- halftime show props
+def prop(name, draw):
+    item(name, icon(draw))
+
+def trumpet(d):
+    gold, dark = (255, 205, 60, 255), (190, 140, 20, 255)
+    d.rectangle([4, 14, 22, 16], fill=gold); d.polygon([(22, 10), (29, 6), (29, 24), (22, 20)], fill=gold, outline=dark)
+    d.rectangle([2, 13, 4, 17], fill=dark)
+    for x in (10, 13, 16): d.rectangle([x, 10, x + 1, 14], fill=dark); d.ellipse([x - 1, 8, x + 2, 10], fill=WHITE)
+    d.arc([8, 15, 20, 23], 0, 180, fill=gold, width=2)
+
+def tuba(d):
+    gold, dark = (255, 205, 60, 255), (190, 140, 20, 255)
+    d.ellipse([6, 8, 22, 28], outline=gold, width=4); d.polygon([(14, 2), (30, 0), (30, 12), (16, 10)], fill=gold, outline=dark)
+    d.ellipse([26, 0, 31, 12], fill=dark)
+    for y in (16, 19, 22): d.rectangle([12, y, 17, y + 1], fill=dark)
+
+def snare(d):
+    red = (200, 40, 40, 255)
+    d.rectangle([4, 12, 27, 24], fill=WHITE, outline=GREY); d.ellipse([4, 8, 27, 15], fill=CREAM, outline=GREY)
+    d.rectangle([4, 12, 27, 13], fill=red); d.rectangle([4, 23, 27, 24], fill=red)
+    for x in range(6, 27, 5): d.line([x, 14, x + 3, 22], fill=GREY)
+    d.line([8, 2, 15, 10], fill=(150, 100, 60, 255), width=2); d.line([24, 2, 18, 10], fill=(150, 100, 60, 255), width=2)
+
+def team_flag(key):
+    main, dark, trim, ink, letter = TEAMS[key]
+    def draw(d):
+        d.rectangle([4, 1, 5, 31], fill=GREY)
+        d.rectangle([6, 2, 28, 18], fill=main, outline=dark); d.rectangle([6, 17, 28, 18], fill=trim)
+        for r, row in enumerate(LETTERS[letter]):
+            for col, ch in enumerate(row):
+                if ch == "#": d.rectangle([12 + col * 2, 5 + r * 2, 13 + col * 2, 6 + r * 2], fill=ink)
+    return draw
+
+def mic(d):
+    d.rectangle([14, 12, 17, 30], fill=BLACK); d.ellipse([10, 2, 21, 13], fill=GREY, outline=BLACK)
+    for y in (5, 8): d.line([12, y, 19, y], fill=BLACK)
+
+def guitar(d):
+    wood, dark = (200, 60, 40, 255), (120, 30, 20, 255)
+    d.line([15, 18, 27, 2], fill=(110, 70, 40, 255), width=3); d.rectangle([25, 0, 30, 4], fill=BLACK)
+    d.ellipse([3, 14, 17, 28], fill=wood, outline=dark); d.ellipse([7, 10, 19, 22], fill=wood, outline=dark)
+    d.ellipse([9, 17, 13, 21], fill=BLACK); d.rectangle([6, 22, 10, 23], fill=BLACK)
+
+prop("trumpet", trumpet); prop("tuba", tuba); prop("snare", snare); prop("mic", mic); prop("guitar", guitar)
+for key in TEAMS: prop(f"flag_{key}", team_flag(key))
+
+# the big screen on the concert stage
+FONT3 = {"H": ["#.#", "#.#", "###", "#.#", "#.#"], "A": [".#.", "#.#", "###", "#.#", "#.#"], "L": ["#..", "#..", "#..", "#..", "###"],
+         "F": ["###", "#..", "##.", "#..", "#.."], "T": ["###", ".#.", ".#.", ".#.", ".#."], "I": ["###", ".#.", ".#.", ".#.", "###"],
+         "M": ["#.#", "###", "###", "#.#", "#.#"], "E": ["###", "#..", "##.", "#..", "###"], "S": [".##", "#..", ".#.", "..#", "##."],
+         "O": ["###", "#.#", "#.#", "#.#", "###"], "W": ["#.#", "#.#", "###", "###", "#.#"]}
+def pixel_text(d, text, x, y, scale, color):
+    for ch in text:
+        rows = FONT3.get(ch)
+        if rows:
+            for r, row in enumerate(rows):
+                for c, v in enumerate(row):
+                    if v == "#": d.rectangle([x + c * scale, y + r * scale, x + (c + 1) * scale - 1, y + (r + 1) * scale - 1], fill=color)
+        x += 4 * scale
+
+screen = Image.new("RGBA", (64, 64), CLEAR); sd = ImageDraw.Draw(screen)
+sd.rectangle([0, 8, 63, 55], fill=(14, 14, 20, 255), outline=(255, 194, 14, 255))
+for x in range(2, 62, 4): sd.point((x, 9), fill=WHITE); sd.point((x, 54), fill=WHITE)
+pixel_text(sd, "HALFTIME", 1, 12, 2, (255, 120, 220, 255))
+for key, ox in (("whizzers", 6), ("claudes", 44)):
+    main, dark, trim, ink, letter = TEAMS[key]
+    sd.rectangle([ox, 26, ox + 13, 39], fill=main, outline=trim)
+    for r, row in enumerate(LETTERS[letter]):
+        for c, ch in enumerate(row):
+            if ch == "#": sd.rectangle([ox + 2 + c * 2, 28 + r * 2, ox + 3 + c * 2, 29 + r * 2], fill=ink)
+screen.alpha_composite(ball.resize((16, 16), Image.NEAREST), (24, 25))
+pixel_text(sd, "SHOW", 17, 43, 2, (255, 194, 14, 255))
+put_png(NS + "textures/item/halftime_screen.png", screen)
+put_json(NS + "models/item/halftime_screen.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "lettuce:item/halftime_screen"}})
+put_json(NS + "items/halftime_screen.json", {"model": {"type": "minecraft:model", "model": "lettuce:item/halftime_screen"}})
+
+# a show drone: dark frame, four rotors and a light underneath that takes the item's dye color
+def solid(c):
+    im = Image.new("RGBA", (16, 16), c); return im
+put_png(NS + "textures/item/drone_body.png", solid((60, 62, 68, 255)))
+put_png(NS + "textures/item/drone_light.png", solid(WHITE))
+def cube(a, b, tex, tint=False):
+    face = {"texture": tex, "uv": [0, 0, 16, 16]}
+    if tint: face["tintindex"] = 0
+    return {"from": a, "to": b, "faces": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}
+drone = [cube([6, 8, 6], [10, 9.5, 10], "#body"), cube([1, 8.5, 7.5], [15, 9.2, 8.5], "#body"), cube([7.5, 8.5, 1], [8.5, 9.2, 15], "#body")]
+for x, z in ((0, 0), (12, 0), (0, 12), (12, 12)): drone.append(cube([x, 9.2, z], [x + 4, 9.5, z + 4], "#body"))
+drone.append(cube([5, 4.5, 5], [11, 8, 11], "#light", True))
+put_json(NS + "models/item/drone.json", {"textures": {"body": "lettuce:item/drone_body", "light": "lettuce:item/drone_light", "particle": "lettuce:item/drone_body"},
+                                          "elements": drone})
+put_json(NS + "items/drone.json", {"model": {"type": "minecraft:model", "model": "lettuce:item/drone",
+                                             "tints": [{"type": "minecraft:dye", "default": -1}]}})
+
 # sounds, synthesised so there's nothing borrowed in the pack
 RATE = 44100
 def ogg(name, samples):
@@ -138,7 +234,11 @@ def ogg(name, samples):
         w, o = Path(t) / "a.wav", Path(t) / "a.ogg"
         with wave.open(str(w), "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
-            f.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 30000)) for s in samples))
+            if hasattr(samples, "astype"):  # numpy, for the long halftime tracks
+                import numpy as np
+                f.writeframes((np.clip(samples, -1, 1) * 30000).astype("<i2").tobytes())
+            else:
+                f.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 30000)) for s in samples))
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(w), "-c:a", "libvorbis", "-q:a", "4",
                         "-fflags", "+bitexact", "-flags:a", "+bitexact", "-serial_offset", "1", "-map_metadata", "-1", str(o)], check=True)
         FILES[NS + f"sounds/football/{name}.ogg"] = o.read_bytes()
@@ -167,7 +267,13 @@ def crowd(seconds):
 
 ogg("whistle", blast(0.16) + [0.0] * int(RATE * 0.07) + blast(0.55))
 ogg("crowd", crowd(4.0))
-put_json(NS + "sounds.json", {f"football.{n}": {"sounds": [f"lettuce:football/{n}"]} for n in ("whistle", "crowd")})
+import halftime_music
+for show, samples in halftime_music.tracks(RATE).items():
+    ogg(f"halftime_{show}", samples)
+sounds = {f"football.{n}": {"sounds": [f"lettuce:football/{n}"]} for n in ("whistle", "crowd")}
+for show in ("bands", "drones", "concert"):
+    sounds[f"football.halftime_{show}"] = {"sounds": [{"name": f"lettuce:football/halftime_{show}", "stream": True}]}
+put_json(NS + "sounds.json", sounds)
 put_json("pack.mcmeta", {"pack": {"description": "Lettuce MC Football", "min_format": [97, 1], "max_format": [97, 1]}})
 put_png("pack.png", ball.resize((128, 128), Image.NEAREST))
 

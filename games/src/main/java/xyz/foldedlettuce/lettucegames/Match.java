@@ -355,13 +355,17 @@ public class Match {
         return teams.get(id) == COPS;
     }
 
-    /** Blue team volunteers get the badge first, the rest of the spots are random. */
+    /** Blue team volunteers get the badge first, then whoever has been a cop least lately. */
     private void assignCops(List<Player> players) {
-        List<Player> order = new ArrayList<>(players);
-        java.util.Collections.shuffle(order);
-        order.sort(java.util.Comparator.comparingInt((Player p) -> party.teams.get(p.getUniqueId()) == COPS ? 0 : 1));
+        List<UUID> ids = new ArrayList<>();
+        Set<UUID> volunteers = new HashSet<>();
+        for (Player p : players) {
+            ids.add(p.getUniqueId());
+            if (party.teams.get(p.getUniqueId()) == COPS) volunteers.add(p.getUniqueId());
+        }
         int cops = Math.min(s.get(Setting.CR_COPS), players.size() - 1);
-        for (int i = 0; i < order.size(); i++) teams.put(order.get(i).getUniqueId(), i < cops ? COPS : ROBBERS);
+        List<UUID> picked = plugin.teamPicker().role("cr-cops", ids, cops, volunteers);
+        for (UUID id : ids) teams.put(id, picked.contains(id) ? COPS : ROBBERS);
     }
 
     /** The cop spot or cell for the i-th player of that side. */
@@ -1253,7 +1257,15 @@ public class Match {
         }
         java.util.Collections.shuffle(rest);
         if (runners.isEmpty()) {
-            if (!rest.isEmpty()) runners.add(rest.remove(0));
+            if (!rest.isEmpty()) {
+                // whoever has been the runner least lately
+                List<UUID> ids = new ArrayList<>();
+                for (Player p : rest) ids.add(p.getUniqueId());
+                UUID pick = plugin.teamPicker().role(mode.key + "-runner", ids, 1, Set.of()).get(0);
+                Player runner = rest.stream().filter(p -> p.getUniqueId().equals(pick)).findFirst().orElse(rest.get(0));
+                rest.remove(runner);
+                runners.add(runner);
+            }
             else if (!hunters.isEmpty()) runners.add(hunters.remove(ThreadLocalRandom.current().nextInt(hunters.size())));
         }
         hunters.addAll(rest);

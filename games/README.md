@@ -178,6 +178,10 @@ extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punc
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 
+Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted into an invisible barrier sky box over the sideline at the 50 (`football.halftime-view-height` / `-distance`), watches the show, sees the first-half leaders, and is put back afterwards (the box is removed). Shows rotate game to game through `football.halftime-shows`: `bands` (marching bands, rings, team letters on the turf), `drones` (drone light show: football, team letters, globe, score, LETTUCE MC) and `concert` (stage, screen, lights and performers wearing the players' heads). Halftime lasts `football.halftime-show-seconds` (60) when shows are on. With the pack everyone hears the show's own original track and sees the pack's instruments, drones and screen; without it a vanilla music disc plays. `/lg football halftime [show]` jumps your game straight to a show for testing (works in solo practice too).
+
+Teams: sides are picked by `TeamPicker`, which remembers recent games (`teams.yml`) and favors new teammate combos, and gives the all-time offense spot to whoever has had it least lately. Cops and Robbers cops and the Manhunt runner rotate the same way. `/football team` picks still win.
+
 Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.
 
 ## Dropper respawn facing

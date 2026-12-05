@@ -57,6 +57,7 @@ public class LettuceGames extends JavaPlugin {
         cleanupOldWorlds(maps.savedNames());
         zombies = new ZombieManager(this);
         Bukkit.getPluginManager().registerEvents(zombies, this);
+        teamPicker = new TeamPicker(this);
         football = new FootballManager(this);
         Bukkit.getPluginManager().registerEvents(football, this);
         PluginCommand fb = getCommand("football");
@@ -174,6 +175,8 @@ public class LettuceGames extends JavaPlugin {
     public Stats stats() { return stats; }
     private ZombieManager zombies;
     public ZombieManager zombies() { return zombies; }
+    private TeamPicker teamPicker;
+    public TeamPicker teamPicker() { return teamPicker; }
     private FootballManager football;
     public FootballManager football() { return football; }
 
