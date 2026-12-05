@@ -251,10 +251,25 @@ public class SurvivalGames implements Listener {
         return data.getDouble(key(map, "escape-radius"), 2.5);
     }
 
-    /** A spot that sends whoever steps on it somewhere else. */
-    public record Pad(Location from, Location to, boolean staffOnly, boolean keepFacing) {}
+    /** True when the map's walls are marked (3+ corners, walked in order) and this spot is not inside them. */
+    public boolean outsideWalls(String map, Location l) {
+        List<String> saved = data.getStringList(key(map, "walls"));
+        if (saved.size() < 3) return false;
+        boolean inside = false;
+        Location b = read(l.getWorld(), saved.get(saved.size() - 1));
+        for (String s : saved) {
+            Location a = read(l.getWorld(), s);
+            if ((a.getZ() > l.getZ()) != (b.getZ() > l.getZ())
+                    && l.getX() < (b.getX() - a.getX()) * (l.getZ() - a.getZ()) / (b.getZ() - a.getZ()) + a.getX()) inside = !inside;
+            b = a;
+        }
+        return !inside;
+    }
 
-    /** Saved as "fromX,fromY,fromZ>toX,toY,toZ[,yaw]>all|staff". */
+    /** A spot that sends whoever steps on it somewhere else. */
+    public record Pad(Location from, Location to, boolean staffOnly, boolean copsOnly, boolean keepFacing) {}
+
+    /** Saved as "fromX,fromY,fromZ>toX,toY,toZ[,yaw]>all|staff|cops". */
     public List<Pad> pads(String map, World w) {
         List<Pad> out = new ArrayList<>();
         for (String s : data.getStringList(key(map, "pads"))) {
@@ -265,7 +280,7 @@ public class SurvivalGames implements Listener {
                 String[] t = parts[1].split(",");
                 boolean facing = t.length > 3;
                 if (facing) to.setYaw(Float.parseFloat(t[3]));
-                out.add(new Pad(read(w, parts[0]), to, parts[2].equals("staff"), facing));
+                out.add(new Pad(read(w, parts[0]), to, parts[2].equals("staff"), parts[2].equals("cops"), facing));
             } catch (RuntimeException ignored) {
                 // a hand-edited line that doesn't parse
             }
@@ -536,8 +551,9 @@ public class SurvivalGames implements Listener {
             out.add(c + "cop [list|tp <#>|delete <#>|undo|clear] §7- cop spawns (no word adds one here)");
             out.add(c + "escape [list|tp <#>|delete <#>|undo|clear] §7- escape points (no word adds one here)");
             out.add(c + "escape radius <blocks> §7- how close robbers have to get (default 2.5)");
+            out.add(c + "wall [list|tp <#>|delete <#>|undo|clear] §7- prison wall corners, walk around in order (for Death Outside Walls)");
             out.add(c + "pad from §7- stand on a teleport pad's trigger");
-            out.add(c + "pad to [staff|all] §7- finish it with the destination where you stand (staff = cops + clearance)");
+            out.add(c + "pad to [staff|cops|all] §7- finish it with the destination where you stand (staff = cops + clearance, gold block pads are always cops only)");
             out.add(c + "pad [list|tp <#>|delete <#>|undo|clear] §7- teleport pads");
             out.add(c + "clearance [list|tp <#>|delete <#>|undo|clear] §7- spots that give robbers staff clearance");
             out.add(c + "alarm [list|tp <#>|delete <#>|undo|clear] §7- spots that alert cops when a robber steps on them");
@@ -573,7 +589,7 @@ public class SurvivalGames implements Listener {
         if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
         if (args.length == 2) {
             out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "size", "save", "help"));
-            if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape", "pad", "clearance", "alarm", "secret", "import"));
+            if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape", "wall", "pad", "clearance", "alarm", "secret", "import"));
             if (commandType(args[0]) == Mode.SURVIVALGAMES) out.add("lever");
             if (commandType(args[0]) == Mode.HIDEANDSEEK) out.addAll(HS_ONLY);
         } else if (args.length == 3) {
@@ -597,7 +613,7 @@ public class SurvivalGames implements Listener {
                 }
                 case "name" -> out.add("clear");
                 case "spawn" -> out.addAll(List.of("list", "tp", "delete"));
-                case "cop", "clearance", "alarm", "seeker" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
+                case "cop", "wall", "clearance", "alarm", "seeker" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
                 case "block" -> out.addAll(List.of("list", "delete", "undo", "clear"));
                 case "escape" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear", "radius"));
                 case "pad" -> out.addAll(List.of("from", "to", "list", "tp", "delete", "undo", "clear"));
@@ -614,7 +630,7 @@ public class SurvivalGames implements Listener {
             int count = data.getStringList(key(target(), listFor(args[1]))).size();
             for (int i = 1; i <= count; i++) out.add(String.valueOf(i));
         }
-        if (args.length == 4 && args[1].equalsIgnoreCase("pad") && args[2].equalsIgnoreCase("to")) out.addAll(List.of("staff", "all"));
+        if (args.length == 4 && args[1].equalsIgnoreCase("pad") && args[2].equalsIgnoreCase("to")) out.addAll(List.of("staff", "cops", "all"));
         if (args.length == 4 && args[1].equalsIgnoreCase("escape") && args[2].equalsIgnoreCase("radius")) out.addAll(List.of("2.5", "5", "8", "11"));
         if (args.length >= 4 && args.length <= 6 && args[1].equalsIgnoreCase("secret")
                 && (args[2].equalsIgnoreCase("button") || args[2].equalsIgnoreCase("open"))) {
@@ -638,6 +654,7 @@ public class SurvivalGames implements Listener {
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
                         + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size()
                         + " §7pads: §f" + data.getStringList(key(n, "pads")).size()
+                        + " §7wall corners: §f" + data.getStringList(key(n, "walls")).size()
                         + (data.getStringList(key(n, "secret-buttons")).isEmpty() ? "" : " §7secret: §f" + data.getStringList(key(n, "secret-buttons")).size() + " buttons") : "")
                         + (type == Mode.HIDEANDSEEK ? " §7seeker spots: §f" + data.getStringList(key(n, "seekers")).size()
                         + " §7blocks: §f" + (disguises(n).isEmpty() ? "default" : String.valueOf(disguises(n).size())) : "")
@@ -715,7 +732,7 @@ public class SurvivalGames implements Listener {
             case "block" -> {
                 if (!disguiseBlocks(p, map, type, args)) return;
             }
-            case "spawn", "cop", "escape", "clearance", "alarm", "seeker" -> {
+            case "spawn", "cop", "escape", "wall", "clearance", "alarm", "seeker" -> {
                 if (!spots(p, w, map, type, sub, args)) return;
             }
             case "pad" -> {
@@ -780,6 +797,7 @@ public class SurvivalGames implements Listener {
             case "escape" -> "escape";
             case "clearance" -> "clearance";
             case "alarm" -> "alarm";
+            case "wall" -> "walls";
             case "seeker" -> "seekers";
             case "block" -> "blocks";
             case "pad" -> "pads";
@@ -795,6 +813,7 @@ public class SurvivalGames implements Listener {
             case "escape" -> "escape point";
             case "clearance" -> "clearance spot";
             case "alarm" -> "alarm spot";
+            case "wall" -> "wall corner";
             case "seeker" -> "seeker spot";
             default -> type == Mode.COPSANDROBBERS ? "cell" : type == Mode.HIDEANDSEEK ? "hider spawn" : "spawn";
         };
@@ -931,7 +950,7 @@ public class SurvivalGames implements Listener {
     }
 
     /** setup words only Cops and Robbers maps have */
-    private static final Set<String> CR_ONLY = Set.of("cop", "escape", "pad", "clearance", "alarm", "secret", "import");
+    private static final Set<String> CR_ONLY = Set.of("cop", "escape", "wall", "pad", "clearance", "alarm", "secret", "import");
 
     /** where each editor started a pad with pad from */
     private final Map<UUID, String> padStart = new HashMap<>();
@@ -957,10 +976,11 @@ public class SurvivalGames implements Listener {
                     p.sendMessage("§cStand on the trigger and run §f" + base + " from §cfirst.");
                     return false;
                 }
-                String who = args.length > 3 && args[3].equalsIgnoreCase("all") ? "all" : "staff";
+                String who = args.length > 3 && args[3].equalsIgnoreCase("all") ? "all"
+                        : args.length > 3 && args[3].equalsIgnoreCase("cops") ? "cops" : "staff";
                 Location l = p.getLocation();
                 list.add(from + ">" + write(l) + "," + Math.round(l.getYaw()) + ">" + who);
-                p.sendMessage("§aAdded pad #" + list.size() + " to " + map + " §7(" + (who.equals("all") ? "anyone" : "cops and robbers with clearance") + ").");
+                p.sendMessage("§aAdded pad #" + list.size() + " to " + map + " §7(" + (who.equals("all") ? "anyone" : who.equals("cops") ? "cops only" : "cops and robbers with clearance") + ").");
             }
             case "", "list" -> {
                 if (list.isEmpty()) p.sendMessage("§e" + map + " has no pads. §7" + base + " from, then " + base + " to");
@@ -969,7 +989,7 @@ public class SurvivalGames implements Listener {
                     Location f = read(w, parts[0]), t = read(w, parts[1]);
                     Msg.tellraw(p, "[" + Msg.button("#" + (i + 1) + " ", "green", base + " tp " + (i + 1), "Teleport to the trigger") + ","
                             + Msg.plain(f.getBlockX() + ", " + f.getBlockY() + ", " + f.getBlockZ() + " → " + t.getBlockX() + ", " + t.getBlockY() + ", " + t.getBlockZ()
-                            + (parts.length > 2 && parts[2].equals("all") ? " (anyone)" : " (staff)"), "gray") + "]");
+                            + (parts.length > 2 && parts[2].equals("all") ? " (anyone)" : parts.length > 2 && parts[2].equals("cops") ? " (cops)" : " (staff)"), "gray") + "]");
                 }
                 return false;
             }
@@ -998,7 +1018,7 @@ public class SurvivalGames implements Listener {
                 p.sendMessage("§e" + map + " now has " + list.size() + " pad(s).");
             }
             default -> {
-                p.sendMessage("§c" + base + " <from|to [staff|all]|list|tp <#>|delete <#>|undo|clear>");
+                p.sendMessage("§c" + base + " <from|to [staff|cops|all]|list|tp <#>|delete <#>|undo|clear>");
                 return false;
             }
         }

@@ -113,6 +113,11 @@ public class Prison implements Listener {
         if (st.padCooldown.getOrDefault(id, 0L) > now) return;
         for (SurvivalGames.Pad pad : sg.pads(m.arena, m.world)) {
             if (!on(pad.from(), to)) continue;
+            if ((pad.copsOnly() || goldPad(pad.from())) && !m.isCop(id)) {
+                p.sendActionBar("§cGuards only.");
+                st.padCooldown.put(id, now + 1500);
+                return;
+            }
             if (pad.staffOnly() && !staff(m, id)) {
                 p.sendActionBar("§cStaff only. §7Find some clearance.");
                 st.padCooldown.put(id, now + 1500);
@@ -131,6 +136,12 @@ public class Prison implements Listener {
             });
             return;
         }
+    }
+
+    /** The warden's office gold block goes to the outside tower: clearance doesn't open gold block pads. */
+    private static boolean goldPad(Location from) {
+        Block feet = from.getBlock();
+        return feet.getType() == Material.GOLD_BLOCK || feet.getRelative(0, -1, 0).getType() == Material.GOLD_BLOCK;
     }
 
     /** Bow Damage on One shot: an arrow from someone on the other team kills. */

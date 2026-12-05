@@ -886,7 +886,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg dropface <set|remove|list> §7- which way players look when they respawn at a dropper");
                 s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
-                s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison (pads, clearance, alarms, secrets, import)");
+                s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison (walls, pads, clearance, alarms, secrets, import)");
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
                 s.sendMessage("§f/lg hs §7- set up a Hide and Seek map (hider spawns, seeker spots, blocks)");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
