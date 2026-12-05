@@ -167,6 +167,33 @@ public class FootballManager implements Listener, TabExecutor {
         awaitPack(game, map, System.currentTimeMillis() + wait * 1000);
     }
 
+    /**
+     * Just the show: loads a field for one player, plays a halftime show and sends them back when it's over. Nothing
+     * counts toward stats.
+     */
+    private void preview(Player p, String act) {
+        if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
+                || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) {
+            p.sendMessage("§cLeave what you're in first.");
+            return;
+        }
+        String map = maps.pick("");
+        if (map == null) {
+            p.sendMessage("§cNo football field is ready (" + CMD + "list).");
+            return;
+        }
+        FootballGame game = new FootballGame(plugin, this, map, 300, false, 0, false, 5);
+        game.practice = true;
+        game.starters = 1;
+        game.preview = act;
+        game.players.put(p.getUniqueId(), Team.WHIZZERS);
+        games.add(game);
+        p.sendMessage(FootballGame.TAG + "Loading a field for the §f" + act + " §7halftime show...");
+        pack.offer(p);
+        long wait = Math.max(0, plugin.getConfig().getInt("football.resource-pack.wait-seconds", 60));
+        awaitPack(game, map, System.currentTimeMillis() + wait * 1000);
+    }
+
     /** Teleporting closes the pack prompt, so nobody moves until everyone has answered or time runs out. */
     private void awaitPack(FootballGame game, String map, long deadline) {
         if (!games.contains(game) || game.ended()) return;
@@ -570,7 +597,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage(c + "save §7- save and close the field");
         s.sendMessage(c + "remove <map> §7- take a field off the list");
         s.sendMessage(c + "end §7- end every football game");
-        s.sendMessage(c + "halftime [" + String.join("|", HalftimeShow.ACTS) + "] §7- jump your game to a halftime show (next in rotation if left out)");
+        s.sendMessage(c + "halftime [" + String.join("|", HalftimeShow.ACTS) + "] §7- watch a halftime show (in your game, or on its own if you're not in one; next in rotation if left out)");
     }
 
     /** Tab completion, args as typed after /lg. */
@@ -651,14 +678,14 @@ public class FootballManager implements Listener, TabExecutor {
                     s.sendMessage("Run this in game.");
                     return;
                 }
-                FootballGame g = gameOf(p);
-                if (g == null) {
-                    p.sendMessage("§cJoin a football game first (you can start one solo as admin).");
-                    return;
-                }
                 String act = arg.toLowerCase(Locale.ROOT);
                 if (!act.isEmpty() && !HalftimeShow.ACTS.contains(act)) {
                     p.sendMessage("§c" + CMD + "halftime [" + String.join("|", HalftimeShow.ACTS) + "]");
+                    return;
+                }
+                FootballGame g = gameOf(p);
+                if (g == null) {
+                    preview(p, act.isEmpty() ? nextHalftime() : act);
                     return;
                 }
                 String why = g.halftimeNow(act.isEmpty() ? nextHalftime() : act);
