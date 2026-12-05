@@ -31,6 +31,29 @@ public final class WorldGuardCleanup implements Listener {
         this.plugin = plugin;
     }
 
+    /**
+     * A falling block saved in a map remembers the world it started in by id. In a game copy (or an old map that got a
+     * new id) that world doesn't exist, so its origin has no world and WorldGuard throws on every block it changes.
+     * Those are leftovers from whoever edited the map, so they just go.
+     */
+    private static boolean lostOrigin(org.bukkit.entity.Entity e) {
+        if (!(e instanceof org.bukkit.entity.FallingBlock)) return false;
+        org.bukkit.Location o = e.getOrigin();
+        return o != null && o.getWorld() == null;
+    }
+
+    @EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (org.bukkit.entity.Entity en : e.getEntities()) if (lostOrigin(en)) en.remove();
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLostFall(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (!lostOrigin(e.getEntity())) return;
+        e.setCancelled(true);
+        e.getEntity().remove();
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onUnload(WorldUnloadEvent e) {
         // wait a tick so anything cached during the unload itself gets cleared too
