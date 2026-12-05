@@ -269,7 +269,7 @@ public class GameListener implements Listener {
             case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
             case "spectate" -> plugin.spectate(p);
             case "sitout" -> plugin.parties().toggleSitOut(p);
-            case "leaderboard" -> plugin.menus().openLeaderboard(p, Stats.Board.WINS, "all");
+            case "leaderboard" -> plugin.menus().openLeaderboard(p, Stats.Board.WINS, plugin.stats().menuMode(p));
             default -> {
             }
         }

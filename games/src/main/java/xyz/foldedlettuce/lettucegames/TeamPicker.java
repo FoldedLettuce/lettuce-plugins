@@ -63,12 +63,19 @@ public class TeamPicker {
      * @param key what the role is, so different modes keep separate history
      */
     public List<UUID> role(String key, Collection<UUID> pool, int count, Set<UUID> volunteers) {
+        return role(key, pool, count, volunteers, Set.of());
+    }
+
+    /** Same, but anyone in {@code avoid} (picked the other side) only gets the role if there's nobody else. */
+    public List<UUID> role(String key, Collection<UUID> pool, int count, Set<UUID> volunteers, Set<UUID> avoid) {
         List<UUID> all = new ArrayList<>(pool);
         Collections.shuffle(all);
         String base = "roles." + key + ".";
         all.sort((a, b) -> {
             int v = Boolean.compare(!volunteers.contains(a), !volunteers.contains(b));
             if (v != 0) return v;
+            int av = Boolean.compare(avoid.contains(a), avoid.contains(b));
+            if (av != 0) return av;
             return Double.compare(get(base + a), get(base + b));
         });
         List<UUID> picked = new ArrayList<>(all.subList(0, Math.max(0, Math.min(count, all.size()))));

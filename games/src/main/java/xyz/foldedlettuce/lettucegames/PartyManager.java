@@ -52,6 +52,11 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** The shared group everyone is in while parties are off, or null (parties on, or nobody has joined yet). */
+    public Party global() {
+        return enabled() ? null : global;
+    }
+
     public Party get(Player p) {
         return byPlayer.get(p.getUniqueId());
     }
@@ -281,8 +286,9 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 String n = m == null ? "?" : m.getName();
                 String star = party.isLeader(id) ? "§6★ " : "§7- ";
                 String ready = party.ready.contains(id) ? " §a✔ Ready" : " §c✖ Not ready";
-                TeamColor t = party.teams.get(id);
-                p.sendMessage("  " + star + "§f" + n + ready + (t == null ? "" : " " + t.code + "[" + t.display + "]"));
+                TeamColor t = party.mode.isHunt() || party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL
+                        ? null : TeamColor.picked(party, id);
+                p.sendMessage("  " + star + "§f" + n + ready + (t == null ? "" : " " + t.code + "[" + t.label(party.mode) + "]"));
             }
         }
         List<Party> openParties = new ArrayList<>();

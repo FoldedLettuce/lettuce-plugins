@@ -159,7 +159,7 @@ public class Stats implements CommandExecutor {
         // save every 2 minutes if anything changed, refresh holograms every minute
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (dirty) save(); }, 2400L, 2400L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::updateHologramTexts, 100L, 1200L);
-        // leaderboards flip through the modes that have been played
+        // leaderboards flip through the modes that have been played (unless a mode is picked, then they stay on it)
         long cycle = Math.max(0, plugin.getConfig().getInt("leaderboard-cycle-seconds", 8));
         if (cycle > 0) Bukkit.getScheduler().runTaskTimer(plugin, () -> { holoFrame++; updateHologramTexts(); }, 100L + cycle * 20L, cycle * 20L);
     }
@@ -313,7 +313,7 @@ public class Stats implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("leaderboard")) {
-            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, Board.WINS, "all");
+            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, Board.WINS, menuMode(p));
             return true;
         }
         UUID id;
@@ -473,10 +473,30 @@ public class Stats implements CommandExecutor {
         return out;
     }
 
+    /**
+     * The stats section for the game mode currently picked in the waiting area, so the boards match what's about to be
+     * played. Null when there's no single picked mode (parties on, or nobody has been on yet).
+     */
+    public String selectedMode() {
+        PartyManager pm = plugin.parties();
+        Party g = pm == null ? null : pm.global();
+        if (g == null) return null;
+        return MODES.containsKey(g.mode.key) ? g.mode.key : null;
+    }
+
+    /** Where a /lb menu opens for this player: their group's picked mode, or All Games. */
+    public String menuMode(Player p) {
+        Party party = plugin.parties() == null ? null : plugin.parties().get(p);
+        String key = party == null ? selectedMode() : party.mode.key;
+        return key != null && shownModes().contains(key) ? key : "all";
+    }
+
     private String holoText(Board b, List<String> modes) {
-        String mode = modes.get(Math.floorMod(holoFrame, modes.size()));
+        String picked = selectedMode();
+        // a picked mode pins the boards on it, otherwise they flip through the played modes
+        String mode = picked != null ? picked : modes.get(Math.floorMod(holoFrame, modes.size()));
         StringBuilder text = new StringBuilder("§6§lTOP " + b.display.toUpperCase(Locale.ROOT) + "\n§7" + MODES.get(mode));
-        if (modes.size() > 1) text.append(" §8(").append(modes.indexOf(mode) + 1).append("/").append(modes.size()).append(")");
+        if (picked == null && modes.size() > 1) text.append(" §8(").append(modes.indexOf(mode) + 1).append("/").append(modes.size()).append(")");
         text.append("\n");
         List<Row> rows = top(b, mode, 10);
         if (rows.isEmpty()) text.append("\n§7No data yet");

@@ -355,16 +355,18 @@ public class Match {
         return teams.get(id) == COPS;
     }
 
-    /** Blue team volunteers get the badge first, then whoever has been a cop least lately. */
+    /** Players who picked Cops get the badge first, then whoever has been a cop least lately. Robbers pickers go last. */
     private void assignCops(List<Player> players) {
         List<UUID> ids = new ArrayList<>();
-        Set<UUID> volunteers = new HashSet<>();
+        Set<UUID> volunteers = new HashSet<>(), avoid = new HashSet<>();
         for (Player p : players) {
             ids.add(p.getUniqueId());
-            if (party.teams.get(p.getUniqueId()) == COPS) volunteers.add(p.getUniqueId());
+            TeamColor want = party.teams.get(p.getUniqueId());
+            if (want == COPS) volunteers.add(p.getUniqueId());
+            else if (want == ROBBERS) avoid.add(p.getUniqueId());
         }
         int cops = Math.min(s.get(Setting.CR_COPS), players.size() - 1);
-        List<UUID> picked = plugin.teamPicker().role("cr-cops", ids, cops, volunteers);
+        List<UUID> picked = plugin.teamPicker().role("cr-cops", ids, cops, volunteers, avoid);
         for (UUID id : ids) teams.put(id, picked.contains(id) ? COPS : ROBBERS);
     }
 
@@ -627,12 +629,14 @@ public class Match {
             useTeams = false;
             assignRoles(players);
         }
+        // cops and robbers sorts everyone itself (assignCops), picks only count as volunteering
+        if (mode == Mode.COPSANDROBBERS) useTeams = false;
         if (useTeams) {
             for (Player p : players) {
                 TeamColor t = party.teams.get(p.getUniqueId());
                 if (t == null) {
                     t = smallestTeam();
-                    p.sendMessage(tag() + "You were put on the " + t.code + t.display + " §7team.");
+                    p.sendMessage(tag() + "You were put on the " + t.phrase(mode) + "§7.");
                 }
                 teams.put(p.getUniqueId(), t);
             }
@@ -2130,7 +2134,7 @@ public class Match {
     public String sideName(String side) {
         try {
             TeamColor t = TeamColor.valueOf(side);
-            return t.code + "§l" + t.display;
+            return t.code + "§l" + t.label(mode);
         } catch (IllegalArgumentException e) {
             try {
                 return colored(UUID.fromString(side));
@@ -3204,7 +3208,8 @@ public class Match {
                 Role r = tc == Role.RUNNER.team ? Role.RUNNER : Role.HUNTER;
                 t.setPrefix(tc.code + "[" + r.display(mode) + "] ");
             } else {
-                t.setPrefix(tc.code + "[" + tc.display.charAt(0) + "] ");
+                t.setPrefix(tc.code + "[" + (mode == Mode.COPSANDROBBERS ? (tc == COPS ? "Cop" : tc == ROBBERS ? "Robber" : tc.display)
+                        : String.valueOf(tc.display.charAt(0))) + "] ");
             }
             t.setAllowFriendlyFire(true);
         }
@@ -3379,7 +3384,7 @@ public class Match {
             for (TeamColor tc : TeamColor.values()) {
                 if (!teams.containsValue(tc)) continue;
                 Integer c = left.get(tc);
-                lines.add(tc.code + tc.display + ": " + (c == null ? "§c✖" : "§a" + c + " alive"));
+                lines.add(tc.code + tc.label(mode) + ": " + (c == null ? "§c✖" : "§a" + c + " alive"));
             }
         }
         lines.add("   ");
@@ -3880,7 +3885,8 @@ public class Match {
             TeamColor t = teams.get(winners.get(0));
             StringBuilder sb = new StringBuilder();
             for (UUID w : winners) { if (sb.length() > 0) sb.append("§7, "); sb.append(colored(w)); }
-            winnerText = "§6Winner: " + t.code + "§l" + t.display + " Team §7(" + sb + "§7)";
+            winnerText = (TeamColor.named(mode) ? "§6Winners: " + t.code + "§l" + t.label(mode) : "§6Winner: " + t.code + "§l" + t.display + " Team")
+                    + " §7(" + sb + "§7)";
         }
 
         broadcast(" ");
