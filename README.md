@@ -20,7 +20,7 @@ Everything custom on the Lettuce MC network.
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
-| `/duty` | Chat | Toggle the `admin` group. Forced off while in a game on Games, spectators included: LettuceGames removes the group with `lp` there, LettuceChat refuses `/duty`, and gives duty back once you're out of the game or off the server |
+| `/duty` | Chat | Toggle the `admin` group, works everywhere including in games |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
 | `/lversion`, `/lver` | Core | Versions of every Lettuce plugin on this server, and which need updating. Needs `lettuce.updates`, which also gets an update notice on join |

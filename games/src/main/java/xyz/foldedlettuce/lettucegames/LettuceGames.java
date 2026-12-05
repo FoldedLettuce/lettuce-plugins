@@ -725,12 +725,9 @@ public class LettuceGames extends JavaPlugin {
         };
     }
 
-    /**
-     * Only the fair commands: for the superadmin while off duty (which includes every game), and for anyone
-     * with full admin permission while they're in a game.
-     */
+    /** Only the fair commands for the superadmin while off duty. On duty, everything works, in games too. */
     private boolean limited(CommandSender s) {
-        return !s.hasPermission("lettucegames.admin") || s instanceof Player p && inGameWorld(p);
+        return !s.hasPermission("lettucegames.admin");
     }
 
     private boolean mayUseAdmin(CommandSender s) {
@@ -748,7 +745,7 @@ public class LettuceGames extends JavaPlugin {
             return true;
         }
         if (limited(s) && !fair(args)) {
-            s.sendMessage("§cThat one could give an advantage, so it's off in games and without duty. §7/lg help");
+            s.sendMessage("§cThat one needs /duty. §7/lg help");
             return true;
         }
         String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
@@ -871,7 +868,7 @@ public class LettuceGames extends JavaPlugin {
                 if (limited(s)) {
                     s.sendMessage("§f/lg <sg|cr|oitc|zombies|football> <list|check> §7- map status");
                     s.sendMessage("§f/lg partygames list §7- the Party Games minigames");
-                    s.sendMessage("§7Setup commands are hidden in games and without duty.");
+                    s.sendMessage("§7Setup commands need /duty.");
                     return true;
                 }
                 s.sendMessage("§f/lg setlobby §7- set the waiting area spawn to where you stand");
