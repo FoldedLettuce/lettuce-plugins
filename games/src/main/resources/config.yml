@@ -746,7 +746,7 @@ zombies:
     rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
 
 # Football. Anything left out uses these values.
-# themed textures, hearts, crosshair, armor and sounds for each mode (Football has its own settings below)
+# themed hearts, crosshair and sounds for each mode, plus guns in Zombies and Cops and Robbers (Football has its own settings below)
 mode-packs:
   enabled: true
   # seconds in a game before the prompt, so the teleport doesn't close it

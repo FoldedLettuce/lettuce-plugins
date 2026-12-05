@@ -107,7 +107,7 @@ public class ModePacks implements Listener {
         remove(p);
         String url = plugin.getConfig().getString("mode-packs.url", "");
         if (url.isEmpty()) url = HOME + "{file}";
-        p.addResourcePack(id(m), url.replace("{file}", pack.file()), pack.hash(), "§a§l" + m.display + " §ftextures and sounds", false);
+        p.addResourcePack(id(m), url.replace("{file}", pack.file()), pack.hash(), "§a§l" + m.display + " §flook and sounds", false);
         sent.put(p.getUniqueId(), m);
         settled.remove(p.getUniqueId());
     }

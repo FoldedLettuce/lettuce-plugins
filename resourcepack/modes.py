@@ -71,42 +71,6 @@ class T:
         self.key, self.name, self.main, self.accent, self.glow = key, n, rgb(m), rgb(a), rgb(g)
 
 # ---------------------------------------------------------------- items
-def sword(t, blade):
-    im, d = canvas()
-    d.line([5, 10, 13, 2], fill=blade); d.line([6, 10, 13, 3], fill=blade); d.line([5, 9, 12, 2], fill=mix(blade, WHITE, .55))
-    d.point((14, 1), fill=blade)
-    d.line([3, 8, 8, 13], fill=t.accent); d.line([4, 8, 8, 12], fill=mix(t.accent, INK, .3))
-    d.line([2, 13, 4, 11], fill=t.main); d.line([3, 13, 4, 12], fill=mix(t.main, INK, .35))
-    d.rectangle([1, 13, 2, 14], fill=t.glow); d.point((9, 6), fill=t.glow)
-    return outline(im)
-
-def axe(t, head):
-    im, d = canvas()
-    d.line([2, 14, 11, 5], fill=WOOD); d.line([3, 14, 11, 6], fill=DARKWOOD)
-    d.polygon([(7, 2), (11, 1), (14, 4), (13, 9), (11, 7), (9, 5)], fill=head)
-    d.line([12, 2, 14, 5], fill=mix(head, WHITE, .5)); d.line([4, 12, 5, 11], fill=t.main); d.line([8, 8, 9, 7], fill=t.accent)
-    return outline(im)
-
-def bow(t, pull=-1):
-    im, d = canvas()
-    d.line([2, 4, 5, 2, 9, 2, 12, 4], fill=t.main); d.line([12, 4, 14, 7, 14, 11, 12, 13], fill=t.main)
-    d.point([(5, 3), (9, 3), (13, 7), (13, 11)], fill=mix(t.main, INK, .35))
-    d.rectangle([11, 3, 12, 4], fill=t.accent); d.point([(2, 4), (12, 13)], fill=t.glow)
-    if pull < 0:
-        d.line([2, 4, 12, 13], fill=WHITE)
-    else:
-        n = (6 - pull, 10 + pull)
-        d.line([(2, 4), n], fill=WHITE); d.line([n, (12, 13)], fill=WHITE)
-        d.line([n, (13, 3)], fill=WOOD); d.polygon([(14, 1), (11, 2), (13, 4)], fill=t.glow); d.point(n, fill=t.accent)
-    return outline(im)
-
-def arrow(t):
-    im, d = canvas()
-    d.line([4, 12, 12, 4], fill=WOOD); d.polygon([(14, 1), (9, 3), (12, 6)], fill=t.glow)
-    for o in (0, 2):
-        d.line([1 + o, 11 - o, 4 + o, 11 - o], fill=t.main); d.line([4 + o, 12 - o, 4 + o, 14 - o], fill=t.accent)
-    return outline(im)
-
 def gun(t, kind):
     im, d = canvas()
     body, trim = DARKSTEEL, t.glow
@@ -126,106 +90,46 @@ def gun(t, kind):
         d.ellipse([5, 5, 7, 7], fill=t.glow); d.line([0, 7, 2, 7], fill=STEEL)
     return outline(im)
 
-def orb(t, c, motif=True):
+def bullet():
     im, d = canvas()
-    d.ellipse([2, 2, 13, 13], fill=mix(c, INK, .3)); d.ellipse([3, 2, 12, 11], fill=c); d.rectangle([4, 4, 5, 5], fill=mix(c, WHITE, .75))
-    if motif: stamp(d, t.motif, 6, 6, t.glow)
-    return outline(im)
-
-def apple(t, skin):
-    im, d = canvas()
-    d.ellipse([2, 5, 9, 14], fill=skin); d.ellipse([6, 5, 13, 14], fill=skin); d.rectangle([5, 7, 10, 13], fill=skin)
-    d.line([8, 5, 9, 2], fill=DARKWOOD); d.polygon([(9, 3), (13, 1), (12, 4)], fill=t.main); d.point([(4, 7), (4, 8), (5, 7)], fill=WHITE)
-    stamp(d, t.motif, 6, 8, mix(skin, INK, .4))
-    return outline(im)
-
-def food(t, c):
-    im, d = canvas()
-    d.rounded_rectangle([1, 5, 14, 12], 3, fill=c); d.line([3, 6, 12, 6], fill=mix(c, WHITE, .4))
-    d.rectangle([5, 5, 10, 12], fill=t.main); stamp(d, t.motif, 6, 7, t.glow)
-    return outline(im)
-
-def rod(t, cast=False):
-    im, d = canvas()
-    d.line([2, 14, 12, 2], fill=t.main); d.line([3, 14, 12, 3], fill=mix(t.main, INK, .35)); d.line([2, 14, 4, 12], fill=t.accent)
-    if not cast:
-        d.line([13, 2, 13, 11], fill=WHITE); d.rectangle([12, 11, 14, 13], fill=t.glow)
-    return outline(im)
-
-def lighter(t):
-    im, d = canvas()
-    d.rectangle([4, 8, 11, 14], fill=t.main); d.rectangle([4, 6, 11, 7], fill=STEEL)
-    d.polygon([(8, 0), (11, 4), (9, 6), (6, 6), (5, 3), (7, 4)], fill=rgb("ff7a18")); d.point([(8, 4), (8, 5), (7, 5)], fill=rgb("ffe45e"))
-    stamp(d, t.motif, 5, 9, t.glow)
-    return outline(im)
-
-def totem(t):
-    im, d = canvas()
-    d.rectangle([5, 1, 10, 6], fill=t.accent); d.rectangle([2, 7, 13, 9], fill=t.main); d.rectangle([5, 7, 10, 14], fill=t.main)
-    d.point([(6, 3), (9, 3)], fill=t.glow); d.line([6, 5, 9, 5], fill=INK); stamp(d, t.motif, 6, 9, t.glow)
-    return outline(im)
-
-def paper(t):
-    im, d = canvas()
-    d.rectangle([3, 1, 12, 14], fill=rgb("f3ead2")); d.rectangle([3, 1, 12, 3], fill=t.main)
-    stamp(d, t.motif, 5, 6, t.accent); d.line([5, 12, 10, 12], fill=DARKSTEEL)
-    return outline(im)
-
-def keyitem(t):
-    im, d = canvas()
-    d.ellipse([1, 1, 8, 8], fill=t.glow); d.ellipse([3, 3, 6, 6], fill=CLEAR)
-    d.line([7, 7, 13, 13], fill=t.glow, width=2); d.line([11, 11, 9, 13], fill=t.glow); d.line([13, 13, 11, 15], fill=t.glow)
-    return outline(im)
-
-def baton(t):
-    im, d = canvas()
-    d.line([3, 12, 12, 3], fill=t.main, width=3); d.line([2, 14, 4, 12], fill=INK, width=2); d.line([6, 8, 8, 6], fill=t.glow)
-    return outline(im)
-
-def gem(t, c):
-    im, d = canvas()
-    d.polygon([(8, 1), (13, 6), (11, 13), (5, 13), (2, 6)], fill=c); d.polygon([(8, 1), (10, 6), (8, 13), (5, 6)], fill=mix(c, WHITE, .35))
-    d.point((6, 5), fill=WHITE)
-    return outline(im)
-
-def ingot(t, c):
-    im, d = canvas()
-    d.polygon([(1, 9), (5, 4), (14, 4), (14, 7), (10, 12), (1, 12)], fill=c); d.polygon([(1, 9), (5, 4), (14, 4), (10, 9)], fill=mix(c, WHITE, .4))
-    stamp(d, t.motif, 6, 4, t.main)
-    return outline(im)
-
-def compass(t, i):
-    im, d = canvas()
-    d.ellipse([1, 1, 14, 14], fill=t.main); d.ellipse([3, 3, 12, 12], fill=rgb("14141c"))
-    d.point([(8, 3), (3, 8), (12, 8), (8, 12)], fill=t.accent)
-    a = (i - 16) / 32 * math.tau
-    d.line([8, 8, round(8 + 4.4 * math.sin(a)), round(8 - 4.4 * math.cos(a))], fill=t.glow)
-    d.line([8, 8, round(8 - 3 * math.sin(a)), round(8 + 3 * math.cos(a))], fill=STEEL)
-    d.point((8, 8), fill=WHITE)
+    d.line([4, 11, 9, 6], fill=rgb("d9a441"), width=3); d.polygon([(8, 4), (13, 2), (11, 7)], fill=rgb("c0703a"))
+    d.line([3, 10, 5, 12], fill=rgb("8a6420"))
     return outline(im)
 
 def items(t):
+    """Loot keeps its vanilla look. Only stand-ins are redrawn: the Zombies guns and the Cops and Robbers gun."""
     out = {}
-    for mat, c in (("wooden", WOOD), ("stone", rgb("8d8d8d")), ("iron", STEEL), ("golden", rgb("ffd23f")), ("diamond", rgb("5ee7e0")), ("netherite", rgb("57484f"))):
-        out[f"{mat}_sword"] = sword(t, c); out[f"{mat}_axe"] = axe(t, c)
-    out["bow"] = bow(t)
-    for n in range(3): out[f"bow_pulling_{n}"] = bow(t, n)
-    out["arrow"] = arrow(t)
-    for mat, kind in (("wooden", "pistol"), ("stone", "smg"), ("iron", "shotgun"), ("golden", "rifle")):
-        if t.key == "zombies": out[f"{mat}_hoe"] = gun(t, kind)
-    out["golden_apple"] = apple(t, rgb("ffcb2e")); out["apple"] = apple(t, rgb("d63a30"))
-    for n, c in (("bread", "d29a4a"), ("cooked_beef", "8a4b2a"), ("cooked_porkchop", "d8955c"), ("cooked_chicken", "d9a05f"), ("melon_slice", "e8484b")):
-        out[n] = food(t, rgb(c))
-    out["ender_pearl"] = orb(t, t.main); out["ender_eye"] = orb(t, t.accent); out["snowball"] = orb(t, rgb("eef6ff"), False)
-    out["slime_ball"] = orb(t, rgb("7bd35a")); out["magma_cream"] = orb(t, rgb("e8782a")); out["fire_charge"] = orb(t, rgb("40241c"))
-    out["fishing_rod"] = rod(t); out["fishing_rod_cast"] = rod(t, True)
-    out["flint_and_steel"] = lighter(t); out["totem_of_undying"] = totem(t); out["paper"] = paper(t); out["name_tag"] = paper(t)
-    out["tripwire_hook_item"] = keyitem(t); out["stick"] = baton(t); out["blaze_rod"] = baton(t)
-    out["emerald"] = gem(t, rgb("35d07f")); out["diamond"] = gem(t, rgb("5ee7e0")); out["nether_star"] = gem(t, t.glow)
-    out["iron_ingot"] = ingot(t, STEEL); out["gold_ingot"] = ingot(t, rgb("ffd23f"))
-    del out["tripwire_hook_item"]
-    if t.key == "copsandrobbers": out["trial_key"] = keyitem(t)
-    for i in range(32): out[f"compass_{i:02d}"] = compass(t, i)
+    if t.key == "zombies":
+        for mat, kind in (("wooden", "pistol"), ("stone", "smg"), ("iron", "shotgun"), ("golden", "rifle")):
+            out[f"{mat}_hoe"] = gun(t, kind)
+    if t.key == "copsandrobbers": out["arrow"] = bullet()
+    return out
+
+# the Cops and Robbers bow, as a solid handgun with the barrel pointing away from you (north)
+def gun_model(files, png):
+    def solid(n, c): png(f"assets/lettuce/textures/item/{n}.png", Image.new("RGBA", (16, 16), c))
+    solid("gun_slide", rgb("4a4f5a")); solid("gun_frame", rgb("2a2c33")); solid("gun_grip", rgb("5a3d28")); solid("gun_sight", rgb("ffe14d"))
+    def cube(a, b, tex):
+        return {"from": a, "to": b, "faces": {f: {"texture": tex, "uv": [0, 0, 16, 16]} for f in ("north", "south", "east", "west", "up", "down")}}
+    parts = [cube([6.5, 8, 0], [9.5, 11, 13], "#slide"), cube([7, 6.5, 2], [9, 8, 13], "#frame"),
+             cube([7, 0.5, 9.5], [9, 6.5, 13], "#grip"), cube([7.5, 4.5, 7], [8.5, 5, 9.5], "#frame"),
+             cube([7.5, 5, 7], [8.5, 6.5, 7.5], "#frame"), cube([7.5, 11, 0.5], [8.5, 12, 1.5], "#sight"),
+             cube([7, 11, 11.5], [9, 11.8, 12.5], "#frame")]
+    def pose(rot, move, size): return {"rotation": rot, "translation": move, "scale": [size] * 3}
+    model = {"textures": {n: f"lettuce:item/gun_{n}" for n in ("slide", "frame", "grip", "sight")} | {"particle": "lettuce:item/gun_slide"},
+             "gui_light": "front", "elements": parts,
+             "display": {"gui": pose([20, -70, 0], [0, 1, 0], 1.0), "ground": pose([0, 0, 0], [0, 3, 0], .5),
+                         "fixed": pose([0, 90, 0], [0, 0, 0], 1.0),
+                         "firstperson_righthand": pose([0, 4, 0], [1, 2, 0], .75), "firstperson_lefthand": pose([0, -4, 0], [1, 2, 0], .75),
+                         "thirdperson_righthand": pose([0, 0, 0], [0, 2, -2], .65), "thirdperson_lefthand": pose([0, 0, 0], [0, 2, -2], .65)}}
+    files["assets/lettuce/models/item/gun.json"] = json.dumps(model, sort_keys=True).encode()
+    files[MC + "items/bow.json"] = json.dumps({"model": {"type": "minecraft:model", "model": "lettuce:item/gun"}}).encode()
+
+def gunshot():
+    r = random.Random(5); low = 0.0; out = []
+    for i in range(int(RATE * .45)):
+        s = i / RATE; n = r.uniform(-1, 1); low += .12 * (n - low)
+        out.append(n * .8 * math.exp(-s * 45) + low * 1.6 * math.exp(-s * 11) + .5 * math.sin(2 * math.pi * (110 - 120 * s) * s) * math.exp(-s * 14))
     return out
 
 # ---------------------------------------------------------------- HUD
@@ -345,10 +249,14 @@ def pack(key):
     png(hud + "heart/full.png", heart(t)); png(hud + "heart/half.png", heart(t, True))
     png(hud + "heart/container.png", heart_box(t, INK)); png(hud + "heart/container_blinking.png", heart_box(t, WHITE))
     png(hud + "crosshair.png", crosshair(t))
-    png(MC + "textures/entity/equipment/humanoid/leather.png", armor(t, False))
-    png(MC + "textures/entity/equipment/humanoid_leggings/leather.png", armor(t, True))
+    events = sounds(t)
+    if key == "copsandrobbers":  # prison stripes under the team dye, and the gun
+        png(MC + "textures/entity/equipment/humanoid/leather.png", armor(t, False))
+        png(MC + "textures/entity/equipment/humanoid_leggings/leather.png", armor(t, True))
+        gun_model(files, png)
+        events["entity.arrow.shoot"] = ("gunshot", gunshot())
     index = {}
-    for event, (name, samples) in sounds(t).items():
+    for event, (name, samples) in events.items():
         files[f"assets/lettuce/sounds/{key}/{name}.ogg"] = ogg(samples)
         index[event] = {"replace": True, "sounds": [f"lettuce:{key}/{name}"]}
     files[MC + "sounds.json"] = json.dumps(index, indent=1, sort_keys=True).encode()
@@ -374,14 +282,11 @@ if __name__ == "__main__":
         lines.append(f"{key} {name}"); rows.append((t, art)); print(name, size)
     (OUT / "index.txt").write_text("\n".join(lines) + "\n")
     # preview sheet (not part of any pack)
-    show = ["iron_sword", "golden_axe", "bow", "arrow", "golden_apple", "ender_pearl", "compass_16", "fishing_rod", "totem_of_undying", "flint_and_steel"]
-    sheet = Image.new("RGBA", (150 + 17 * 15, 18 * len(rows) + 22), rgb("3c424a")); d = ImageDraw.Draw(sheet)
+    sheet = Image.new("RGBA", (190, 18 * len(rows) + 40), rgb("3c424a")); d = ImageDraw.Draw(sheet)
     for r, (t, art) in enumerate(rows):
         y = 2 + r * 18; d.text((3, y + 3), t.name, fill=WHITE)
-        for i, n in enumerate(show): sheet.alpha_composite(art[n], (112 + i * 17, y))
-        sheet.alpha_composite(heart(t), (112 + 10 * 17 + 4, y + 3)); sheet.alpha_composite(crosshair(t), (112 + 11 * 17, y))
-        a = armor(t, False); tint = a.crop((20, 20, 28, 32)); sheet.alpha_composite(tint, (112 + 12 * 17 + 6, y + 2))
-    z = art  # last row is Party Games
-    y = 2 + len(rows) * 18; d.text((3, y + 3), "Zombies guns", fill=WHITE)
+        sheet.alpha_composite(heart(t), (130, y + 3)); sheet.alpha_composite(crosshair(t), (150, y))
+    y = 4 + len(rows) * 18; d.text((3, y + 3), "Zombies guns", fill=WHITE)
     for i, k in enumerate(("pistol", "smg", "shotgun", "rifle")): sheet.alpha_composite(gun(T("zombies"), k), (112 + i * 17, y))
+    d.text((3, y + 21), "C&R bullet", fill=WHITE); sheet.alpha_composite(bullet(), (112, y + 18))
     sheet.resize((sheet.width * 4, sheet.height * 4), Image.NEAREST).save("/tmp/mode-packs-preview.png")
