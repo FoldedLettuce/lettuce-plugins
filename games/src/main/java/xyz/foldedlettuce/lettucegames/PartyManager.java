@@ -564,7 +564,8 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             for (Player m : party.online()) {
                 if (plugin.zombies().busy(m) || plugin.football().busy(m)) continue;
                 boolean in = !party.everyone || party.ready.contains(m.getUniqueId());
-                if (left <= 10) {
+                // AFK players keep their AFK title instead of the countdown
+                if (left <= 10 && !Party.AFK.contains(m.getUniqueId())) {
                     m.sendTitle("§c§l" + left, in ? "§7" + party.mode.display + " starting..." : "§7Right-click the dye to join!", 0, 25, 5);
                     m.playSound(m.getLocation(), "minecraft:block.note_block.pling", 1f, 1f);
                 }
