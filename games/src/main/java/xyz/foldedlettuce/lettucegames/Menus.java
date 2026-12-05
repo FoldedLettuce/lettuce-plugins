@@ -439,7 +439,7 @@ public class Menus implements Listener {
         String teamLore = switch (party.mode) {
             case MANHUNT, HITMAN -> party.mode.words("§7Pick runner or hunter.");
             case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
-            case HIDEANDSEEK -> "§7Pick the Red team to volunteer as seeker.";
+            case HIDEANDSEEK -> "§7Pick Seekers to volunteer, or Hiders.";
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
             case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
             case PARTYGAMES -> "§7Everyone for themselves.";
@@ -551,6 +551,7 @@ public class Menus implements Listener {
         Party party = m.party;
         Mode md = party.mode;
         boolean cr = md == Mode.COPSANDROBBERS;
+        boolean hs = md == Mode.HIDEANDSEEK;
         List<TeamColor> teams = TeamColor.pickable(md);
         int[] slots = teams.size() == 2 ? new int[]{20, 24} : new int[]{19, 21, 23, 25};
         TeamColor mine = TeamColor.picked(party, v.getUniqueId());
@@ -564,6 +565,12 @@ public class Menus implements Listener {
                 lore.add("§7Play as a robber and break out.");
                 lore.add("§7You only get a badge if there");
                 lore.add("§7aren't enough cops.");
+            } else if (hs && t == HideAndSeek.SEEKERS) {
+                lore.add("§7Volunteer to seek.");
+                lore.add("§7Seekers get picked from here first.");
+            } else if (hs) {
+                lore.add("§7Rather hide. You only seek");
+                lore.add("§7if there's nobody else.");
             } else {
                 lore.add("§7Join the " + t.code + t.display.toLowerCase(Locale.ROOT) + " §7team.");
             }
@@ -579,16 +586,19 @@ public class Menus implements Listener {
             if (count == 0) lore.add("§8Nobody yet");
             lore.add("");
             lore.add(t == mine ? "§a✔ You're on this team" : party.teamsLocked ? "§cTeams are locked" : "§eClick to join");
-            Material icon = cr ? (t == Match.COPS ? Material.IRON_BARS : Material.IRON_PICKAXE) : t.wool;
+            Material icon = cr ? (t == Match.COPS ? Material.IRON_BARS : Material.IRON_PICKAXE)
+                    : hs ? (t == HideAndSeek.SEEKERS ? Material.IRON_SWORD : Material.BOOKSHELF) : t.wool;
             set(m, slots[i++], glow(item(icon, t.tag(md), lore), t == mine), "team:" + t.name());
         }
-        String[] noTeam = cr
+        String[] noTeam = hs
+                ? new String[]{"§7No pick: you could be either."}
+                : cr
                 ? new String[]{"§7No pick: you fill in wherever", "§7needed, cop or robber."}
                 : new String[]{"§7If nobody picks a team it's", "§7free for all. If others do, you get", "§7put on the smallest team."};
         List<String> noLore = new ArrayList<>(List.of(noTeam));
         noLore.add("");
         noLore.add(mine == null ? "§a✔ Selected" : "§eClick to select");
-        set(m, 31, glow(item(Material.WHITE_WOOL, cr ? "§f§lRandom / Fill" : "§f§lNo Team", noLore), mine == null), "team:NONE");
+        set(m, 31, glow(item(Material.WHITE_WOOL, cr || hs ? "§f§lRandom / Fill" : "§f§lNo Team", noLore), mine == null), "team:NONE");
         if (party.isLeader(v.getUniqueId())) {
             set(m, 40, item(party.teamsLocked ? Material.IRON_BARS : Material.TRIPWIRE_HOOK,
                     party.teamsLocked ? "§c§lTeams Locked" : "§a§lTeams Unlocked",

@@ -115,13 +115,14 @@ Arenas are set up like Survival Games maps, through `/lg oitc` (`edit`, `middle`
 
 Hive style. Hiders pick a block during the 10 second countdown (right-click the name tag) and walk around as that block.
 Standing still for 3 seconds makes a hider **solid**: they snap into the block grid and look like a real block to
-everyone else. Moving breaks out of it. Seekers wait blind at their spot for the hiding time, then hit anything that
-looks out of place. A hit on a solid hider knocks them out of hiding, and enough hits find them. Found hiders become
+everyone else. Pressing a movement key breaks out of it, being stepped on or bumped doesn't. Hiders see themselves as
+their block, and can turn it (clock item or F). Seekers wait blind at their spot for the hiding time, are moved to the
+hider spawns when let go (so the spot can be a sealed room), then hit anything that looks out of place. A hit on a solid hider knocks them out of hiding, and enough hits find them. Found hiders become
 seekers (or are eliminated, it's a setting). Seekers win when every hider is found, hiders win if anyone's still hidden
 when the seeking time runs out. In the last minute every hider makes a noise every 15 seconds. Hiders can taunt
 (firework star, 20s cooldown) for bragging rights.
 
-Settings: map, seekers (1-3, the Red team volunteers), hiding time, seeking time, hits to find, found hiders.
+Settings: map, seekers (1-3, the Seekers team volunteers), hiding time, seeking time, hits to find, found hiders.
 Only the game deals damage, so there's no fall damage and hiders can't hit back. Nothing can be broken.
 
 Maps are set up through `/lg hs`, the same tools as Survival Games:

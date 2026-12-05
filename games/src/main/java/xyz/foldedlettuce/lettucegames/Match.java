@@ -640,7 +640,7 @@ public class Match {
             assignRoles(players);
         }
         // cops and robbers sorts everyone itself (assignCops), picks only count as volunteering
-        if (mode == Mode.COPSANDROBBERS) useTeams = false;
+        if (mode == Mode.COPSANDROBBERS || mode == Mode.HIDEANDSEEK) useTeams = false;
         if (useTeams) {
             for (Player p : players) {
                 TeamColor t = party.teams.get(p.getUniqueId());
@@ -3242,7 +3242,11 @@ public class Match {
         for (TeamColor tc : TeamColor.values()) {
             Team t = sb.registerNewTeam("t_" + tc.name().toLowerCase());
             t.setColor(tc.chat);
-            if (mode.isHunt() && (tc == Role.RUNNER.team || tc == Role.HUNTER.team)) {
+            if (mode == Mode.HIDEANDSEEK) {
+                t.setPrefix(tc.code + "[" + (tc == HideAndSeek.SEEKERS ? "Seeker" : "Hider") + "] ");
+                // hiders are invisible players inside a block, nothing should shove them around
+                t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+            } else if (mode.isHunt() && (tc == Role.RUNNER.team || tc == Role.HUNTER.team)) {
                 Role r = tc == Role.RUNNER.team ? Role.RUNNER : Role.HUNTER;
                 t.setPrefix(tc.code + "[" + r.display(mode) + "] ");
             } else {

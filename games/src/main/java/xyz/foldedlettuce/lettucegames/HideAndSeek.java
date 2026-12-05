@@ -3,11 +3,22 @@ package xyz.foldedlettuce.lettucegames;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
+import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
+import org.bukkit.Axis;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.Orientable;
+import org.bukkit.block.data.type.Leaves;
+import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Stairs;
+import org.bukkit.entity.Display;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Player;
@@ -47,6 +58,7 @@ public class HideAndSeek {
 
     static final String PICKER = "§b§lPick Your Block §7(Right-click)";
     static final String TAUNT = "§6§lTaunt §7(Right-click)";
+    static final String ROTATE = "§a§lRotate §7(Right-click or F)";
     static final String SWORD = "§c§lSeeker Sword";
     static final String MENU_TITLE = "§8Pick your block";
 
@@ -92,6 +104,10 @@ public class HideAndSeek {
     /** solid hiders and the cell they fill */
     private final Map<UUID, Block> solid = new HashMap<>();
     private final Map<UUID, Integer> still = new HashMap<>();
+    /** how each hider has turned their block */
+    private final Map<UUID, Integer> turn = new HashMap<>();
+    /** what was in a cell before a solid hider filled it */
+    private final Map<UUID, BlockState> under = new HashMap<>();
     private final Map<UUID, Location> lastPos = new HashMap<>();
     private final Map<UUID, Long> hitCooldown = new HashMap<>();
     private final Map<UUID, Integer> tauntReady = new HashMap<>();
@@ -151,7 +167,7 @@ public class HideAndSeek {
         return out;
     }
 
-    /** Red team volunteers seek first, then whoever has sought least lately. A solo test game is all hider. */
+    /** Seekers team volunteers seek first, then whoever has sought least lately. A solo test game is all hider. */
     public void assign(List<Player> players) {
         List<UUID> ids = new ArrayList<>();
         Set<UUID> volunteers = new HashSet<>();
@@ -160,7 +176,9 @@ public class HideAndSeek {
             if (m.party.teams.get(p.getUniqueId()) == SEEKERS) volunteers.add(p.getUniqueId());
         }
         int count = Math.min(m.s.get(Setting.HS_SEEKERS), players.size() - 1);
-        List<UUID> picked = plugin.teamPicker().role("hs-seekers", ids, count, volunteers);
+        Set<UUID> wantHide = new HashSet<>();
+        for (UUID id : ids) if (m.party.teams.get(id) == HIDERS) wantHide.add(id);
+        List<UUID> picked = plugin.teamPicker().role("hs-seekers", ids, count, volunteers, wantHide);
         for (UUID id : ids) {
             m.teams.put(id, picked.contains(id) ? SEEKERS : HIDERS);
             if (!picked.contains(id)) startedAsHider.add(id);
@@ -179,6 +197,13 @@ public class HideAndSeek {
         List<Location> spots = plugin.sg().seekerSpots(m.arena, m.world);
         if (spots.isEmpty()) return m.middle().clone().add(0, 0.5, 0);
         return spots.get(Math.floorMod(i, spots.size())).clone();
+    }
+
+    /** Seeker spots are often sealed waiting rooms, so letting a seeker go puts them where the hiders started. */
+    private void leaveRoom(Player p) {
+        if (plugin.sg().seekerSpots(m.arena, m.world).isEmpty()) return;
+        List<Location> spawns = plugin.sg().spawns(m.arena, m.world);
+        p.teleport(spawns.get(ThreadLocalRandom.current().nextInt(spawns.size())));
     }
 
     // ------------------------------------------------------------------ kits
@@ -213,7 +238,10 @@ public class HideAndSeek {
         disguise.put(id, choices.get(ThreadLocalRandom.current().nextInt(choices.size())));
         inv.setItem(0, named(Material.NAME_TAG, PICKER, "§7Choose what you'll look like.", "§7Only until the seekers are let go."));
         inv.setItem(1, named(Material.FIREWORK_STAR, TAUNT, "§7Make some noise so the seekers", "§7know you're out there."));
-        inv.setHeldItemSlot(2);
+        inv.setItem(2, named(Material.CLOCK, ROTATE, "§7Turn your block, handy for", "§7stairs, logs and furnaces."));
+        inv.setHeldItemSlot(3);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        Match.noPush(p, true);
         showDisguise(p);
     }
 
@@ -233,19 +261,82 @@ public class HideAndSeek {
         return at;
     }
 
-    /** The moving block that follows a hider around. Everyone but the hider sees it, nobody sees the hider. */
+    /** Every way a block can be turned. Blocks that look the same from every side have just the one. */
+    static List<BlockData> variants(Material type) {
+        BlockData base = type.createBlockData();
+        if (base instanceof Leaves leaves) leaves.setPersistent(true);
+        List<BlockData> out = new ArrayList<>();
+        BlockFace[] sides = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN};
+        if (base instanceof Stairs) {
+            for (Bisected.Half half : Bisected.Half.values()) {
+                for (int i = 0; i < 4; i++) {
+                    Stairs s = (Stairs) base.clone();
+                    s.setHalf(half);
+                    s.setFacing(sides[i]);
+                    out.add(s);
+                }
+            }
+        } else if (base instanceof Directional dir) {
+            for (BlockFace face : sides) {
+                if (!dir.getFaces().contains(face)) continue;
+                Directional d = (Directional) base.clone();
+                d.setFacing(face);
+                out.add(d);
+            }
+        } else if (base instanceof Orientable or) {
+            for (Axis axis : new Axis[]{Axis.Y, Axis.X, Axis.Z}) {
+                if (!or.getAxes().contains(axis)) continue;
+                Orientable o = (Orientable) base.clone();
+                o.setAxis(axis);
+                out.add(o);
+            }
+        } else if (base instanceof Slab) {
+            for (Slab.Type t : new Slab.Type[]{Slab.Type.BOTTOM, Slab.Type.TOP}) {
+                Slab s = (Slab) base.clone();
+                s.setType(t);
+                out.add(s);
+            }
+        }
+        if (out.isEmpty()) out.add(base);
+        return out;
+    }
+
+    private BlockData look(UUID id) {
+        List<BlockData> all = variants(disguise.get(id));
+        return all.get(Math.floorMod(turn.getOrDefault(id, 0), all.size()));
+    }
+
+    /** Turns a hider's block to its next position, walking or solid. */
+    public void rotate(Player p) {
+        UUID id = p.getUniqueId();
+        if (!isHider(id) || !disguise.containsKey(id)) return;
+        if (variants(disguise.get(id)).size() < 2) {
+            p.sendActionBar("§7" + Msg.pretty(disguise.get(id)) + " looks the same every way.");
+            return;
+        }
+        turn.merge(id, 1, Integer::sum);
+        Block cell = solid.get(id);
+        if (cell != null) {
+            cell.setBlockData(look(id), false);
+            showSolidSelf(p, cell);
+        } else {
+            showDisguise(p);
+        }
+        p.playSound(p.getLocation(), "minecraft:ui.button.click", 0.6f, 1.4f);
+    }
+
+    /** The moving block that follows a hider around. The hider sees it too, nobody sees the hider. */
     private void showDisguise(Player p) {
         UUID id = p.getUniqueId();
         BlockDisplay old = displays.remove(id);
         if (old != null) old.remove();
-        BlockData data = disguise.get(id).createBlockData();
+        BlockData data = look(id);
         BlockDisplay d = p.getWorld().spawn(flat(p.getLocation()), BlockDisplay.class, e -> {
             e.setBlock(data);
             e.setTransformation(new Transformation(new Vector3f(-0.5f, 0f, -0.5f), new Quaternionf(), new Vector3f(1f, 1f, 1f), new Quaternionf()));
             e.setTeleportDuration(2);
             e.setPersistent(false);
         });
-        p.hideEntity(plugin, d);
         displays.put(id, d);
         hideFromEveryone(p);
     }
@@ -260,9 +351,12 @@ public class HideAndSeek {
         if (solid.containsKey(id)) unsolidify(p, false);
         BlockDisplay d = displays.remove(id);
         if (d != null) d.remove();
+        turn.remove(id);
         still.remove(id);
         lastPos.remove(id);
         if (disguise.remove(id) == null) return;
+        p.removePotionEffect(PotionEffectType.INVISIBILITY);
+        Match.noPush(p, false);
         for (Player o : Bukkit.getOnlinePlayers()) o.showPlayer(plugin, p);
         p.getInventory().clear();
     }
@@ -271,6 +365,7 @@ public class HideAndSeek {
         UUID id = p.getUniqueId();
         if (!isHider(id) || released() || !choices.contains(type)) return;
         disguise.put(id, type);
+        turn.remove(id);
         if (solid.containsKey(id)) unsolidify(p, false);
         showDisguise(p);
         p.sendActionBar("§aYou're now §f" + Msg.pretty(type));
@@ -292,36 +387,77 @@ public class HideAndSeek {
         return cell;
     }
 
+    /**
+     * The block really goes into the world, so anyone standing on it or bumping into it behaves like it's any other
+     * block. The hider's own client is told it's air (or it would shove them out) and gets a display to look at instead.
+     */
     private void solidify(Player p, Block cell) {
         UUID id = p.getUniqueId();
-        solid.put(id, cell);
-        BlockDisplay d = displays.remove(id);
-        if (d != null) d.remove();
         Location here = p.getLocation();
         Location center = cell.getLocation().add(0.5, 0, 0.5);
-        if (Math.abs(here.getX() - center.getX()) > 0.05 || Math.abs(here.getZ() - center.getZ()) > 0.05) {
-            center.setYaw(here.getYaw());
-            center.setPitch(here.getPitch());
-            p.teleport(center);
-        }
-        lastPos.put(id, p.getLocation());
-        sendFake(p, cell);
+        center.setY(here.getY());
+        center.setYaw(here.getYaw());
+        center.setPitch(here.getPitch());
+        if (Math.abs(here.getX() - center.getX()) > 0.05 || Math.abs(here.getZ() - center.getZ()) > 0.05) p.teleport(center);
+        lastPos.put(id, center);
+        under.put(id, cell.getState());
+        solid.put(id, cell);
+        cell.setBlockData(look(id), false);
+        showSolidSelf(p, cell);
         p.playSound(p.getLocation(), "minecraft:block.stone.place", 0.8f, 1.2f);
         p.sendActionBar("§a§lSOLID! §7Move to break out.");
     }
 
-    private void sendFake(Player hider, Block cell) {
-        BlockData data = disguise.get(hider.getUniqueId()).createBlockData();
-        for (Player o : cell.getWorld().getPlayers()) if (!o.equals(hider)) o.sendBlockChange(cell.getLocation(), data);
+    /** A copy of a solid hider's block that only they can see. */
+    private void showSolidSelf(Player p, Block cell) {
+        UUID id = p.getUniqueId();
+        BlockDisplay old = displays.remove(id);
+        if (old != null) old.remove();
+        BlockData data = look(id);
+        BlockDisplay d = cell.getWorld().spawn(cell.getLocation().add(0.5, 0, 0.5), BlockDisplay.class, e -> {
+            e.setBlock(data);
+            e.setTransformation(new Transformation(new Vector3f(-0.5f, 0f, -0.5f), new Quaternionf(), new Vector3f(1f, 1f, 1f), new Quaternionf()));
+            // the cell is solid on the server, so without this it would draw pitch black
+            e.setBrightness(new Display.Brightness(10, 15));
+            e.setVisibleByDefault(false);
+            e.setPersistent(false);
+        });
+        p.showEntity(plugin, d);
+        displays.put(id, d);
+        sendAir(p, cell);
+    }
+
+    /** A tick later, so the real block change has gone out first. */
+    private void sendAir(Player p, Block cell) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (cell.equals(solid.get(p.getUniqueId()))) p.sendBlockChange(cell.getLocation(), Material.AIR.createBlockData());
+        }, 1L);
+    }
+
+    private void restore(UUID id) {
+        BlockState was = under.remove(id);
+        if (was != null) was.update(true, false);
+    }
+
+    /** Whether a solid hider's block is sitting in this spot. */
+    public boolean isDisguiseBlock(Block b) {
+        return solid.containsValue(b);
     }
 
     private void unsolidify(Player p, boolean showBlock) {
-        Block cell = solid.remove(p.getUniqueId());
-        if (cell == null) return;
-        BlockData real = cell.getBlockData();
-        for (Player o : cell.getWorld().getPlayers()) o.sendBlockChange(cell.getLocation(), real);
-        still.put(p.getUniqueId(), 0);
-        if (showBlock && disguise.containsKey(p.getUniqueId())) showDisguise(p);
+        UUID id = p.getUniqueId();
+        if (solid.remove(id) == null) return;
+        restore(id);
+        BlockDisplay d = displays.remove(id);
+        if (d != null) d.remove();
+        still.put(id, 0);
+        if (showBlock && disguise.containsKey(id)) showDisguise(p);
+    }
+
+    /** Only the hider's own keys break them out. Being stepped on, bumped or pushed doesn't. */
+    private static boolean pressingMove(Player p) {
+        Input in = p.getCurrentInput();
+        return in.isForward() || in.isBackward() || in.isLeft() || in.isRight() || in.isJump();
     }
 
     // ------------------------------------------------------------------ ticking
@@ -340,12 +476,21 @@ public class HideAndSeek {
             Location loc = p.getLocation();
             Location last = lastPos.get(id);
             boolean moved = last == null || !last.getWorld().equals(loc.getWorld()) || last.distanceSquared(loc) > 0.0004;
-            lastPos.put(id, loc);
             Block cell = solid.get(id);
             if (cell != null) {
-                if (moved) unsolidify(p, true);
+                if (pressingMove(p) || !last.getWorld().equals(loc.getWorld()) || last.distanceSquared(loc) > 4) {
+                    unsolidify(p, true);
+                    lastPos.put(id, loc);
+                } else if (moved) {
+                    Location back = last.clone();
+                    back.setYaw(loc.getYaw());
+                    back.setPitch(loc.getPitch());
+                    p.teleport(back);
+                    sendAir(p, cell);
+                }
                 continue;
             }
+            lastPos.put(id, loc);
             BlockDisplay d = displays.get(id);
             if (d == null || !d.isValid()) {
                 showDisguise(p);
@@ -403,6 +548,7 @@ public class HideAndSeek {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null || !m.alive.contains(e.getKey())) continue;
             p.removePotionEffect(PotionEffectType.BLINDNESS);
+            leaveRoom(p);
             p.sendTitle("§c§lGO!", "§7Find the rest of the hiders", 0, 30, 10);
         }
         refresh();
@@ -423,7 +569,10 @@ public class HideAndSeek {
             boolean seeker = isSeeker(p.getUniqueId()) && m.alive.contains(p.getUniqueId());
             p.sendTitle(seeker ? "§c§lSEEK!" : "§c§lSeekers released!", seeker ? "§7Hit blocks that look out of place" : "§7Stay still...", 0, 40, 10);
             p.playSound(p.getLocation(), "minecraft:entity.wither.spawn", 0.4f, 1.6f);
-            if (seeker) p.removePotionEffect(PotionEffectType.BLINDNESS);
+            if (seeker) {
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
+                leaveRoom(p);
+            }
         }
         for (UUID id : hiders()) {
             Player p = Bukkit.getPlayer(id);
@@ -446,14 +595,14 @@ public class HideAndSeek {
         m.broadcast(m.tag() + "§eThe hiders make a noise!");
     }
 
-    /** Re-sends the fake blocks and keeps hiders hidden, for anyone who joined or reloaded chunks since. */
+    /** Re-sends each solid hider their air and keeps hiders hidden, for anyone who joined or reloaded chunks since. */
     private void refresh() {
         for (UUID id : hiders()) {
             Player p = Bukkit.getPlayer(id);
             if (p == null || !disguise.containsKey(id)) continue;
             hideFromEveryone(p);
             Block cell = solid.get(id);
-            if (cell != null) sendFake(p, cell);
+            if (cell != null) sendAir(p, cell);
         }
     }
 
@@ -475,6 +624,11 @@ public class HideAndSeek {
         for (UUID id : hiders()) {
             Player h = Bukkit.getPlayer(id);
             if (h == null || !h.getWorld().equals(seeker.getWorld())) continue;
+            // a solid hider is a real block, so the swing lands on it as the "wall"
+            if (wall != null && wall.getHitBlock() != null && wall.getHitBlock().equals(solid.get(id))) {
+                best = h;
+                break;
+            }
             RayTraceResult r = boxOf(h).rayTrace(from, dir, REACH);
             if (r == null) continue;
             double d = r.getHitPosition().distance(from);
@@ -623,9 +777,6 @@ public class HideAndSeek {
     public void sidebar(List<String> lines) {
         lines.add(SEEKERS.code + "§lSeekers§7: §f" + seekers().size());
         lines.add(HIDERS.code + "§lHiders§7: §f" + hiders().size() + " left");
-        int solidNow = 0;
-        for (UUID id : hiders()) if (solid.containsKey(id)) solidNow++;
-        if (solidNow > 0) lines.add("§7  (" + solidNow + " solid)");
     }
 
     public String winnerText(List<UUID> winners, String reason) {
@@ -662,6 +813,7 @@ public class HideAndSeek {
                 BlockDisplay d = displays.remove(id);
                 if (d != null) d.remove();
                 solid.remove(id);
+                restore(id);
             }
         }
         for (BlockDisplay d : displays.values()) d.remove();
