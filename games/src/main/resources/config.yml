@@ -749,8 +749,8 @@ zombies:
 football:
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1
-  # how hard a block pushes (sack protection time is in the game settings menu)
-  block-knockback: 0.3
+  # how hard a block pushes, 0.4 is the same as a normal punch (sack protection time is in the game settings menu)
+  block-push: 0.4
   timeouts-per-half: 3
   timeout-length: 10
   halftime-seconds: 30

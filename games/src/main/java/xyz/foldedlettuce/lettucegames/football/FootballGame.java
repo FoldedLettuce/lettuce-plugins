@@ -1123,7 +1123,7 @@ class FootballGame {
         }
     }
 
-    /** A block: knocks an opponent without the ball back, softer than a normal hit and with no damage. */
+    /** A block: knocks an opponent without the ball back like a normal punch, with no damage. */
     private void shove(Player from, Player to) {
         Long last = shovedAt.get(from.getUniqueId());
         if (last != null && tick - last < 10) return;
@@ -1131,8 +1131,12 @@ class FootballGame {
         Vector away = to.getLocation().toVector().subtract(from.getLocation().toVector()).setY(0);
         if (away.lengthSquared() < 0.0001) away = from.getLocation().getDirection().setY(0);
         if (away.lengthSquared() < 0.0001) return;
-        away.normalize().multiply(plugin.getConfig().getDouble("football.block-knockback", 0.3));
-        to.setVelocity(away.setY(0.2));
+        // same math as a vanilla non-sprint punch: half the current speed kept, then pushed away at 0.4
+        double strength = plugin.getConfig().getDouble("football.block-push", 0.4);
+        Vector cur = to.getVelocity();
+        away.normalize().multiply(strength);
+        double y = to.isOnGround() ? Math.min(0.4, cur.getY() / 2 + 0.4) : cur.getY();
+        to.setVelocity(new Vector(cur.getX() / 2 + away.getX(), y, cur.getZ() / 2 + away.getZ()));
         soundAt(to.getLocation(), "entity.player.attack.knockback", 0.7f, 1.2f);
     }
 
