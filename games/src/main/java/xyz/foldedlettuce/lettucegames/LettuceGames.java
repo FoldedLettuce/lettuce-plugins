@@ -1,5 +1,6 @@
 package xyz.foldedlettuce.lettucegames;
 
+import java.util.Map;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -587,6 +588,33 @@ public class LettuceGames extends JavaPlugin {
         return true;
     }
 
+    /** /lg dropface: fixes which way players look when they respawn at a dropper entrance. */
+    private void dropFace(CommandSender s, String[] args) {
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        List<Map<?, ?>> faces = new ArrayList<>(getConfig().getMapList(DropFacing.KEY));
+        if (action.equals("list")) {
+            if (faces.isEmpty()) s.sendMessage("§7No dropper facings saved.");
+            for (Map<?, ?> f : faces) s.sendMessage("§7" + DropFacing.describe(f));
+            return;
+        }
+        if (!action.equals("set") && !action.equals("remove")) {
+            s.sendMessage("§c/lg dropface <set|remove|list>");
+            return;
+        }
+        if (!(s instanceof Player p)) { s.sendMessage("Players only."); return; }
+        Location l = p.getLocation();
+        if (!l.getWorld().equals(lobby().getWorld())) { s.sendMessage("§cDo that in the waiting area."); return; }
+        boolean replaced = faces.removeIf(f -> DropFacing.near(f, l.getX(), l.getY(), l.getZ()));
+        if (action.equals("set")) {
+            faces.add(DropFacing.entry(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+            s.sendMessage("§aSaved. Respawns near this dropper now face the way you're looking.");
+        } else {
+            s.sendMessage(replaced ? "§aRemoved the facing for this dropper." : "§cNo saved facing near you.");
+        }
+        getConfig().set(DropFacing.KEY, faces);
+        saveConfig();
+    }
+
     /** Tab completion for every command this class handles. */
     @Override
     public List<String> onTabComplete(CommandSender s, org.bukkit.command.Command cmd, String alias, String[] args) {
@@ -610,7 +638,7 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "zombies", "football", "memory", "hologram", "help"));
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "zombies", "football", "memory", "hologram", "dropface", "help"));
         } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc")) {
             options.addAll(sg.complete(args));
         } else if (sub.equals("zombies")) {
@@ -628,6 +656,7 @@ public class LettuceGames extends JavaPlugin {
                     });
                 }
                 case "memory" -> options.add("gc");
+                case "dropface" -> options.addAll(List.of("set", "remove", "list"));
                 case "hologram", "holo" -> {
                     for (Stats.Board b : Stats.Board.values()) options.add(b.name().toLowerCase(Locale.ROOT));
                     options.add("remove");
@@ -706,6 +735,7 @@ public class LettuceGames extends JavaPlugin {
                 saveConfig();
                 s.sendMessage("§aWaiting area spawn set.");
             }
+            case "dropface" -> dropFace(s, args);
             case "hologram", "holo" -> {
                 if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
                 if (args.length < 2) {
@@ -808,6 +838,7 @@ public class LettuceGames extends JavaPlugin {
                     return true;
                 }
                 s.sendMessage("§f/lg setlobby §7- set the waiting area spawn to where you stand");
+                s.sendMessage("§f/lg dropface <set|remove|list> §7- which way players look when they respawn at a dropper");
                 s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
                 s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison");
