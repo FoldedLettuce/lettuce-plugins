@@ -52,6 +52,8 @@ public class LettuceGames extends JavaPlugin {
         maps = new MapPool(this);
         sg = new SurvivalGames(this);
         Bukkit.getPluginManager().registerEvents(sg, this);
+        prison = new Prison(this);
+        Bukkit.getPluginManager().registerEvents(prison, this);
         cleanupOldWorlds(maps.savedNames());
         zombies = new ZombieManager(this);
         Bukkit.getPluginManager().registerEvents(zombies, this);
@@ -167,6 +169,8 @@ public class LettuceGames extends JavaPlugin {
     public MapPool maps() { return maps; }
     private SurvivalGames sg;
     public SurvivalGames sg() { return sg; }
+    private Prison prison;
+    public Prison prison() { return prison; }
     public Stats stats() { return stats; }
     private ZombieManager zombies;
     public ZombieManager zombies() { return zombies; }
@@ -841,7 +845,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg dropface <set|remove|list> §7- which way players look when they respawn at a dropper");
                 s.sendMessage("§f/lg reload §7- reload config.yml");
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
-                s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison");
+                s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison (pads, clearance, alarms, secrets, import)");
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
