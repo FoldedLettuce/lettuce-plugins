@@ -69,6 +69,9 @@ public class LettuceGames extends JavaPlugin {
         }
         partyGames = new PartyGamesManager(this);
         Bukkit.getPluginManager().registerEvents(partyGames, this);
+        modePacks = new ModePacks(this);
+        Bukkit.getPluginManager().registerEvents(modePacks, this);
+        modePacks.start();
         // after the server's up: load saved maps one at a time, then top up
         Bukkit.getScheduler().runTaskLater(this, maps::loadSaved, 40L);
         Msg.setup(getConfig().getBoolean("parties-enabled", false));
@@ -180,6 +183,7 @@ public class LettuceGames extends JavaPlugin {
     public Stats stats() { return stats; }
     private ZombieManager zombies;
     public ZombieManager zombies() { return zombies; }
+    private ModePacks modePacks;
     private TeamPicker teamPicker;
     public TeamPicker teamPicker() { return teamPicker; }
     private FootballManager football;
@@ -665,7 +669,7 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "hs", "zombies", "football", "partygames", "memory", "hologram", "dropface", "help"));
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "hs", "zombies", "football", "partygames", "memory", "hologram", "dropface", "pack", "help"));
         } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc") || sub.equals("hs")) {
             options.addAll(sg.complete(args));
         } else if (sub.equals("zombies")) {
@@ -684,6 +688,7 @@ public class LettuceGames extends JavaPlugin {
                         options.add(m.party.leaderName());
                     });
                 }
+                case "pack" -> options.addAll(modePacks.options());
                 case "memory" -> options.add("gc");
                 case "dropface" -> options.addAll(List.of("set", "remove", "list"));
                 case "hologram", "holo" -> {
@@ -711,7 +716,7 @@ public class LettuceGames extends JavaPlugin {
     }
 
     /** /lg commands that only look at things or stop them, so they can't give anyone an edge. */
-    private static final Set<String> FAIR = Set.of("help", "list", "end", "sitout", "maps", "pool", "memory");
+    private static final Set<String> FAIR = Set.of("help", "list", "end", "sitout", "maps", "pool", "memory", "pack");
     private static final Set<String> FAIR_MAPS = Set.of("help", "list", "check");
 
     private static boolean fair(String[] args) {
@@ -762,6 +767,10 @@ public class LettuceGames extends JavaPlugin {
                 getConfig().set("lobby.pitch", (double) l.getPitch());
                 saveConfig();
                 s.sendMessage("§aWaiting area spawn set.");
+            }
+            case "pack" -> {
+                if (s instanceof Player p) modePacks.command(p, args);
+                else s.sendMessage("Players only.");
             }
             case "dropface" -> dropFace(s, args);
             case "hologram", "holo" -> {
@@ -865,6 +874,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg sitout <player> §7- make someone sit out (again to undo)");
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
+                s.sendMessage("§f/lg pack <mode|off> §7- try a mode's resource pack on yourself");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 if (limited(s)) {
                     s.sendMessage("§f/lg <sg|cr|oitc|hs|zombies|football> <list|check> §7- map status");
