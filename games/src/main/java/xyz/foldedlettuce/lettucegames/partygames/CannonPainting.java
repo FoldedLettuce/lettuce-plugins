@@ -30,11 +30,36 @@ class CannonPainting extends MiniGame {
     protected void build() {
         int half = Math.max(6, players.size() * 2);
         fill(-half, -1, -2, half, -1, 2, Material.SMOOTH_STONE);
-        walls(-half - 1, -3, half + 1, 3, 0, 2, Material.BARRIER);
         fill(-HALF, 0, CANVAS_Z, HALF, TOP, CANVAS_Z, Material.WHITE_WOOL);
         walls(-HALF - 1, CANVAS_Z, HALF + 1, CANVAS_Z, -1, TOP + 1, Material.DARK_OAK_LOG);
         fill(-HALF - 1, -1, CANVAS_Z, HALF + 1, -1, CANVAS_Z, Material.DARK_OAK_LOG);
         fill(-HALF - 1, TOP + 1, CANVAS_Z, HALF + 1, TOP + 1, CANVAS_Z, Material.DARK_OAK_LOG);
+    }
+
+    private int stand() {
+        return Math.max(6, players.size() * 2);
+    }
+
+    /** Players are held on the stand here: barrier walls would stop their eggs. */
+    @Override
+    protected Location onMove(Player p, Location from, Location to) {
+        double x = Math.max(ox - stand() + 0.3, Math.min(ox + stand() + 0.7, to.getX()));
+        double z = Math.max(oz - 1.7, Math.min(oz + 2.7, to.getZ()));
+        if (x == to.getX() && z == to.getZ()) return null;
+        Location held = to.clone();
+        held.setX(x);
+        held.setZ(z);
+        return held;
+    }
+
+    @Override
+    protected void tick() {
+        for (Player p : live()) {
+            ItemStack it = p.getInventory().getItem(0);
+            if (it == null || it.getType() != Material.EGG || it.getAmount() < 16) {
+                p.getInventory().setItem(0, new ItemStack(Material.EGG, 16));
+            }
+        }
     }
 
     @Override
@@ -65,10 +90,6 @@ class CannonPainting extends MiniGame {
         if (shooter == null || !(e.getEntity() instanceof Egg)) return;
         addTie(shooter.getUniqueId(), -1);
         shooter.setCooldown(Material.EGG, 6);
-        // never run out
-        ItemStack it = shooter.getInventory().getItem(0);
-        if (it == null || it.getType() != Material.EGG) shooter.getInventory().setItem(0, new ItemStack(Material.EGG, 16));
-        else it.setAmount(16);
     }
 
     @Override

@@ -301,7 +301,17 @@ public class PartyGamesManager implements Listener {
             return;
         }
         e.setUseItemInHand(org.bukkit.event.Event.Result.DEFAULT);
+        if (m.usesBlocks()) e.setUseInteractedBlock(org.bukkit.event.Event.Result.DEFAULT);
         m.onInteract(e);
+    }
+
+    @EventHandler
+    public void onFlight(org.bukkit.event.player.PlayerToggleFlightEvent e) {
+        Player p = e.getPlayer();
+        MiniGame m = live(p.getWorld());
+        if (m == null || !m.playing(p) || p.getGameMode() == GameMode.SPECTATOR || !e.isFlying()) return;
+        e.setCancelled(true);
+        m.onFlight(p);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

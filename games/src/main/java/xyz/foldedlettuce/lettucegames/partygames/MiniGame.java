@@ -88,6 +88,12 @@ public abstract class MiniGame {
     /** Every tick while playing. */
     protected void tick() {}
 
+    /** Blocks get placed or dug here, so clicks on blocks mustn't be denied (that cancels the place or dig). */
+    protected boolean usesBlocks() { return false; }
+
+    /** Double tapped jump (only fires if the round allowed flight). Already cancelled. */
+    protected void onFlight(Player p) {}
+
     /** Hold players still during the intro. Off for games that put you on a mount. */
     protected boolean freezeIntro() { return true; }
 

@@ -18,8 +18,8 @@ import java.util.UUID;
 
 /** Fire pig rockets that follow where you look. Three hits and you respawn. Most kills wins, fewer deaths breaks ties. */
 class Rpg16 extends MiniGame {
-    private static final int R = 16, LIVES = 3;
-    private static final double ROCKET_SPEED = 0.85, BLAST = 3.2;
+    private static final int R = 26, LIVES = 3, FUSE = 140, JUMP_WAIT = 80;
+    private static final double ROCKET_SPEED = 0.55, BLAST = 3.2;
 
     private static final class Rocket {
         final Pig pig;
@@ -38,6 +38,7 @@ class Rpg16 extends MiniGame {
     private final Map<UUID, Integer> hits = new HashMap<>();
     private final Map<UUID, Integer> safeUntil = new HashMap<>();
     private final Map<UUID, Integer> lastShot = new HashMap<>();
+    private final Map<UUID, Integer> jumpAt = new HashMap<>();
 
     Rpg16(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -49,9 +50,9 @@ class Rpg16 extends MiniGame {
     protected void build() {
         fill(-R, -1, -R, R, -1, R, Material.GRASS_BLOCK);
         walls(-R - 1, -R - 1, R + 1, R + 1, 0, 4, Material.STONE_BRICKS);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 5, 8, Material.BARRIER);
+        walls(-R - 1, -R - 1, R + 1, R + 1, 5, 16, Material.BARRIER);
         // cover
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 28; i++) {
             int x = rnd.nextInt(2 * R - 6) - R + 3, z = rnd.nextInt(2 * R - 6) - R + 3;
             if (Math.abs(x) < 3 && Math.abs(z) < 3) continue;
             int h = 2 + rnd.nextInt(2);
@@ -68,12 +69,22 @@ class Rpg16 extends MiniGame {
     protected void begin(Player p) {
         p.getInventory().setItem(0, item(Material.CARROT_ON_A_STICK, "§c§lRPG-16", "§7Right-click to fire, look to steer"));
         hits.put(p.getUniqueId(), 0);
+        p.setAllowFlight(true);
         health(p);
     }
 
     @Override
     protected String yourLine(UUID id) {
         return "§fKills: §a" + fmt(score.getOrDefault(id, 0.0)) + " §8• §fDeaths §c" + fmt(-tie.getOrDefault(id, 0.0));
+    }
+
+    @Override
+    protected void onFlight(Player p) {
+        p.setFlying(false);
+        p.setAllowFlight(false);
+        jumpAt.put(p.getUniqueId(), ticks + JUMP_WAIT);
+        p.setVelocity(p.getLocation().getDirection().setY(0).multiply(0.7).setY(0.75));
+        sound(p.getLocation(), "entity.bat.takeoff", 1f, 1.2f);
     }
 
     private void health(Player p) {
@@ -100,11 +111,17 @@ class Rpg16 extends MiniGame {
         });
         rockets.add(new Rocket(pig, p.getUniqueId(), dir));
         p.setCooldown(Material.CARROT_ON_A_STICK, 30);
+        // firing gets your double jump back
+        jumpAt.remove(p.getUniqueId());
+        p.setAllowFlight(true);
         sound(p.getLocation(), "entity.firework_rocket.launch", 1f, 0.7f);
     }
 
     @Override
     protected void tick() {
+        for (Player p : live()) {
+            if (!p.getAllowFlight() && ticks >= jumpAt.getOrDefault(p.getUniqueId(), 0)) p.setAllowFlight(true);
+        }
         Iterator<Rocket> it = rockets.iterator();
         while (it.hasNext()) {
             Rocket r = it.next();
@@ -116,7 +133,7 @@ class Rpg16 extends MiniGame {
             Location now = r.pig.getLocation();
             Location next = now.clone().add(r.dir.clone().multiply(ROCKET_SPEED));
             next.setDirection(r.dir);
-            boolean boom = r.age > 100 || next.getBlock().getType().isSolid() || next.getY() < oy - 2;
+            boolean boom = r.age > FUSE || next.getBlock().getType().isSolid() || next.getY() < oy - 2;
             if (!boom) {
                 for (Player p : live()) {
                     if (p.getUniqueId().equals(r.shooter) && r.age < 15) continue;
@@ -137,6 +154,17 @@ class Rpg16 extends MiniGame {
     private void explode(Location l, UUID shooter) {
         particle(Particle.EXPLOSION, l, 1, 0);
         sound(l, "entity.generic.explode", 1f, 1.2f);
+        // cover gets chewed up, the floor and outer walls don't
+        for (int x = -2; x <= 2; x++) {
+            for (int y = -2; y <= 2; y++) {
+                for (int z = -2; z <= 2; z++) {
+                    org.bukkit.block.Block b = l.getBlock().getRelative(x, y, z);
+                    if (x * x + y * y + z * z > 3 || b.getY() < oy || b.getY() > oy + 3
+                            || Math.abs(b.getX() - ox) > R || Math.abs(b.getZ() - oz) > R) continue;
+                    b.setType(Material.AIR, false);
+                }
+            }
+        }
         for (Player p : live()) {
             if (p.getLocation().add(0, 1, 0).distance(l) > BLAST) continue;
             UUID id = p.getUniqueId();

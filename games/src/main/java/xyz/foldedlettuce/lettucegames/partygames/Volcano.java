@@ -10,11 +10,11 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-/** A wool platform over lava. Wool melts a moment after anyone steps on it. Last one up wins. */
+/** A big round wool floor over lava. Stepped-on wool turns yellow, orange, red, then it's gone. Last one up wins. */
 class Volcano extends MiniGame {
-    private static final double R = 11;
-    private static final Material[] STAGES = {Material.WHITE_WOOL, Material.YELLOW_WOOL, Material.ORANGE_WOOL, Material.RED_WOOL};
-    private static final int STAGE_TICKS = 6;
+    private static final double R = 20.4;
+    private static final Material[] STAGES = {Material.YELLOW_WOOL, Material.ORANGE_WOOL, Material.RED_WOOL};
+    private static final int STAGE_TICKS = 20;
     /** block key to {x, z, tick it started melting} */
     private final Map<Long, int[]> melting = new HashMap<>();
 
@@ -26,15 +26,16 @@ class Volcano extends MiniGame {
 
     @Override
     protected void build() {
-        disc(-1, R, 0, Material.WHITE_WOOL);
-        fill(-30, -9, -30, 30, -9, 30, Material.BASALT);
-        fill(-30, -8, -30, 30, -8, 30, Material.LAVA);
-        circleWall(R + 6, -7, 3, Material.BLACKSTONE);
+        disc(-1, R, 0, Material.LIGHT_GRAY_WOOL);
+        fill(-36, -9, -36, 36, -9, 36, Material.BASALT);
+        fill(-36, -8, -36, 36, -8, 36, Material.LAVA);
+        circleWall(R + 8, -7, 5, Material.BLACKSTONE);
+        circleWall(R + 9, -7, 9, Material.BASALT);
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        return ring(i, n, 6, 0);
+        return ring(i, n, 13, 0);
     }
 
     private void melt(Block b) {
@@ -54,16 +55,16 @@ class Volcano extends MiniGame {
             for (double dx = -0.3; dx <= 0.3; dx += 0.6) {
                 for (double dz = -0.3; dz <= 0.3; dz += 0.6) {
                     Block b = w.getBlockAt((int) Math.floor(l.getX() + dx), oy - 1, (int) Math.floor(l.getZ() + dz));
-                    if (b.getType().name().endsWith("_WOOL")) melt(b);
+                    if (b.getType() == Material.LIGHT_GRAY_WOOL) melt(b);
                 }
             }
         }
         // the heat rises: random blocks start melting by themselves, more over time
         if (ticks % 10 == 0) {
-            for (int i = 0; i < 1 + ticks / 300; i++) {
-                int x = rnd.nextInt(23) - 11, z = rnd.nextInt(23) - 11;
+            for (int i = 0; i < 2 + ticks / 200; i++) {
+                int x = rnd.nextInt(41) - 20, z = rnd.nextInt(41) - 20;
                 Block b = block(x, -1, z);
-                if (b.getType() == Material.WHITE_WOOL) melt(b);
+                if (b.getType() == Material.LIGHT_GRAY_WOOL) melt(b);
             }
         }
         Iterator<int[]> it = melting.values().iterator();

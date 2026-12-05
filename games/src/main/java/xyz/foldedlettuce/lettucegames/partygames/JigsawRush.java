@@ -37,6 +37,8 @@ class JigsawRush extends MiniGame {
 
     @Override protected GameMode mode() { return GameMode.SURVIVAL; }
 
+    @Override protected boolean usesBlocks() { return true; }
+
     @Override
     protected void build() {
         for (int p = 0; p < PUZZLES; p++) {
@@ -51,19 +53,20 @@ class JigsawRush extends MiniGame {
         for (int i = 0; i < n; i++) {
             int cx = (int) Math.round(rowX(i, n, SPACING));
             fill(cx - 3, -1, -3, cx + 3, -1, BOARD_Z, Material.SMOOTH_STONE);
-            walls(cx - 3, -3, cx + 3, BOARD_Z + 2, 0, 3, Material.BARRIER);
+            walls(cx - 3, -3, cx + 3, BOARD_Z, 0, 3, Material.BARRIER);
             // white backing to place against, the board frame, and the picture panel above it
-            fill(cx - 2, -1, BOARD_Z + 1, cx + 2, 9, BOARD_Z + 1, Material.WHITE_CONCRETE);
+            fill(cx - 3, -1, BOARD_Z + 1, cx + 3, 12, BOARD_Z + 1, Material.WHITE_CONCRETE);
             fill(cx - 2, 0, BOARD_Z, cx + 2, 4, BOARD_Z, Material.BLACK_CONCRETE);
             fill(cx - 1, 1, BOARD_Z, cx + 1, 3, BOARD_Z, Material.AIR);
-            fill(cx - 2, 5, BOARD_Z, cx + 2, 9, BOARD_Z, Material.GRAY_CONCRETE);
+            fill(cx - 3, 5, BOARD_Z, cx + 3, 12, BOARD_Z, Material.GRAY_CONCRETE);
             showPicture(cx, 0);
         }
     }
 
     private void showPicture(int cx, int which) {
         Material[] pic = puzzles.get(which);
-        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) set(cx - 1 + c, 8 - r, BOARD_Z, pic[r * 3 + c]);
+        // supersized: every cell of the puzzle is 2x2 up here
+        for (int r = 0; r < 6; r++) for (int c = 0; c < 6; c++) set(cx - 3 + c, 11 - r, BOARD_Z, pic[r / 2 * 3 + c / 2]);
     }
 
     private int stationX(UUID id) {

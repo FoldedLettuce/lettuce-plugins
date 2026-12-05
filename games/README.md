@@ -225,7 +225,9 @@ wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in th
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
 There's nothing to set up. Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards) and every minigame
-builds its own arena in it, 400 blocks apart, when its round starts.
+builds its own arena in it, 1600 blocks apart so no other arena is ever in view, when its round starts.
+
+A boss bar across the top shows the time left, your score and your stars.
 
 Minigames: Animal Slaughter, Anvil Spleef, Avalanche, Bombardment, Cannon Painting, Chicken Rings, Dive, Fire Leapers,
 Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, Lawn Moower, Minecart Racing, Pig Fishing,
