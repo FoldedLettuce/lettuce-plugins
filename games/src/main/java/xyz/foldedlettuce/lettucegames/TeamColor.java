@@ -29,12 +29,13 @@ public enum TeamColor {
 
     /** Whether this mode names its sides (Cops/Robbers, Runners/Hunters) instead of using colors. */
     public static boolean named(Mode m) {
-        return m == Mode.COPSANDROBBERS || m.isHunt();
+        return m == Mode.COPSANDROBBERS || m == Mode.HIDEANDSEEK || m.isHunt();
     }
 
     /** The teams players can pick from in the team menu for this mode. */
     public static List<TeamColor> pickable(Mode m) {
         if (m == Mode.COPSANDROBBERS) return List.of(Match.COPS, Match.ROBBERS);
+        if (m == Mode.HIDEANDSEEK) return List.of(HideAndSeek.SEEKERS, HideAndSeek.HIDERS);
         return List.of(values());
     }
 
@@ -43,6 +44,10 @@ public enum TeamColor {
         if (m == Mode.COPSANDROBBERS) {
             if (this == Match.COPS) return "Cops";
             if (this == Match.ROBBERS) return "Robbers";
+        }
+        if (m == Mode.HIDEANDSEEK) {
+            if (this == HideAndSeek.SEEKERS) return "Seekers";
+            if (this == HideAndSeek.HIDERS) return "Hiders";
         }
         if (m.isHunt()) {
             if (this == Role.RUNNER.team) return m.runners();

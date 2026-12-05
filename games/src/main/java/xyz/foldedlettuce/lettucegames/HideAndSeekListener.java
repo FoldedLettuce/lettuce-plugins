@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -77,6 +78,9 @@ public class HideAndSeekListener implements Listener {
         } else if (HideAndSeek.isItem(it, HideAndSeek.TAUNT)) {
             e.setCancelled(true);
             hs.taunt(p);
+        } else if (HideAndSeek.isItem(it, HideAndSeek.ROTATE)) {
+            e.setCancelled(true);
+            hs.rotate(p);
         }
     }
 
@@ -124,6 +128,16 @@ public class HideAndSeekListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent e) {
-        if (m(e.getPlayer())) e.setCancelled(true);
+        if (!m(e.getPlayer())) return;
+        e.setCancelled(true);
+        HideAndSeek hs = game(e.getPlayer().getWorld());
+        if (hs != null) hs.rotate(e.getPlayer());
+    }
+
+    /** A solid hider's block stays put: no falling, popping off or reshaping when something next to it changes. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPhysics(BlockPhysicsEvent e) {
+        HideAndSeek hs = game(e.getBlock().getWorld());
+        if (hs != null && hs.isDisguiseBlock(e.getBlock())) e.setCancelled(true);
     }
 }
