@@ -101,6 +101,12 @@ public class LettuceGames extends JavaPlugin {
             if (pc != null) pc.setExecutor(stats);
         }
         bind("pc", parties);
+        for (String c : new String[]{"stats", "voteafk", "votelock"}) {
+            PluginCommand pc = getCommand(c);
+            if (pc != null) pc.setTabCompleter((snd, cmd, alias, args) -> args.length != 1 ? List.of()
+                    : Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).toList());
+        }
         // these take no arguments, so don't suggest player names
         for (String c : new String[]{"leaderboard", "gadmin"}) {
             PluginCommand pc = getCommand(c);
@@ -253,11 +259,20 @@ public class LettuceGames extends JavaPlugin {
         matches.remove(m);
     }
 
+    /** The chat prefix for whatever this player is in, or the plain Games one outside a game. */
+    public String tag(Player p) {
+        Match m = matchFor(p.getWorld());
+        if (m != null) return m.tag();
+        if (zombies.isGameWorld(p.getWorld()) || zombies.inEditMap(p)) return Mode.ZOMBIES.tag();
+        if (football.isGameWorld(p.getWorld()) || football.inEditMap(p)) return Mode.FOOTBALL.tag();
+        return Msg.SYS;
+    }
+
     public void spectate(Player p) {
         Match here = matchFor(p.getWorld());
         if (here != null) {
             if (here.alive.contains(p.getUniqueId())) {
-                Msg.send(p, Msg.GAME, "§cYou're still in the game!");
+                Msg.send(p, here.tag(), "§cYou're still in the game!");
                 return;
             }
             menus.open(p, Menus.Type.SPECTATE, here.party, null);
@@ -265,34 +280,37 @@ public class LettuceGames extends JavaPlugin {
         }
         Party party = parties.get(p);
         if (party == null || party.match == null || party.match.ended) {
-            Msg.send(p, Msg.GAME, "§cYour party doesn't have a game running.");
+            Msg.send(p, Msg.SYS, parties.enabled() ? "§cYour party doesn't have a game running."
+                    : "§cThere's no game running that you can spectate.");
             return;
         }
         party.match.addSpectator(p);
     }
 
     public void leaveGame(Player p) {
+        boolean zombieEditor = zombies.inEditMap(p) && !zombies.busy(p);
         if (zombies.leave(p)) {
-            Msg.send(p, Msg.GAME, "You left Zombies.");
+            Msg.send(p, Mode.ZOMBIES.tag(), zombieEditor ? "You left the map editor." : "You left Zombies.");
             return;
         }
+        boolean fieldEditor = football.inEditMap(p) && !football.busy(p);
         if (football.leave(p)) {
-            Msg.send(p, Msg.GAME, "You left Football.");
+            Msg.send(p, Mode.FOOTBALL.tag(), fieldEditor ? "You left the field editor." : "You left Football.");
             return;
         }
         Match m = matchFor(p.getWorld());
         if (m == null && sg.inEditMap(p)) {
             sendToLobby(p);
-            Msg.send(p, Msg.GAME, "You left the map editor.");
+            Msg.send(p, Msg.SYS, "You left the map editor.");
             return;
         }
         if (m == null) {
-            Msg.send(p, Msg.GAME, "§cYou're not in a game. §7Use §e/lobby §7to go to the network lobby.");
+            Msg.send(p, Msg.SYS, "§cYou're not in a game. §7Use §e/lobby §7to go to the network lobby.");
             return;
         }
         m.removePlayer(p, false);
         sendToLobby(p);
-        Msg.send(p, Msg.GAME, "You left the game.");
+        Msg.send(p, m.tag(), "You left the game.");
     }
 
     // ------------------------------------------------------------------ players
@@ -401,14 +419,15 @@ public class LettuceGames extends JavaPlugin {
         boolean ready = party != null && party.ready.contains(p.getUniqueId());
         boolean out = Party.sittingOut(p.getUniqueId());
         if (party != null && party.inGame()) {
-            inv.setItem(4, Menus.item(Material.ENDER_EYE, "§b§lSpectate §7(Right-click)", "§7Your party's game is running."));
+            inv.setItem(4, Menus.item(Material.ENDER_EYE, "§b§lSpectate §7(Right-click)",
+                    parties.enabled() ? "§7Your party's game is running." : "§7A game is running."));
         } else if (out) {
             inv.setItem(4, Menus.item(Material.GRAY_DYE, "§8§lSitting Out",
                     "§7You'll spectate the next game.", "§7Stop sitting out to ready up."));
         } else {
             inv.setItem(4, Menus.item(ready ? Material.LIME_DYE : Material.GRAY_DYE,
                     ready ? "§a§lReady! §7(Right-click to unready)" : "§c§lNot Ready §7(Right-click to ready up)",
-                    "§7The game starts when everyone", "§7in your party is ready.",
+                    "§7The game starts when everyone", parties.enabled() ? "§7in your party is ready." : "§7is ready.",
                     "§7Needs at least §f" + minPlayers() + " §7players."));
         }
         // the menu itself is LettuceCore's /servers
@@ -492,19 +511,32 @@ public class LettuceGames extends JavaPlugin {
             sender.sendMessage("Players only.");
             return true;
         }
+        // Zombies and Football run outside Match, so say so instead of "you're not in a game"
+        if (Set.of("spec", "bingocard", "skip", "pick", "specmode", "track").contains(name)
+                && (zombies.isGameWorld(p.getWorld()) || football.isGameWorld(p.getWorld()))) {
+            String game = zombies.isGameWorld(p.getWorld()) ? Mode.ZOMBIES.display : Mode.FOOTBALL.display;
+            Msg.send(p, tag(p), "§c/" + label + " doesn't work in " + game + ".");
+            return true;
+        }
         switch (name) {
-            case "spec" -> spectate(p);
+            case "spec" -> {
+                Match m = matchFor(p.getWorld());
+                Player t = args.length == 0 ? null : Bukkit.getPlayerExact(args[0]);
+                if (args.length == 0 || m == null || !m.spectators.contains(p.getUniqueId())) spectate(p);
+                else if (t != null && m.alive.contains(t.getUniqueId())) p.teleport(t.getLocation());
+                else Msg.send(p, m.tag(), "§c" + args[0] + " isn't alive in this game.");
+            }
             case "bingocard" -> menus.openBingo(p);
             case "skip" -> {
                 Match sm = matchFor(p.getWorld());
-                if (sm == null) Msg.send(p, Msg.GAME, "§cYou're not in a game.");
+                if (sm == null) Msg.send(p, tag(p), "§cYou're not in a game.");
                 else sm.voteSkip(p);
             }
             case "leave" -> leaveGame(p);
             case "pick" -> {
                 Match m = matchFor(p.getWorld());
                 if (m == null || !m.choosing || !m.alive.contains(p.getUniqueId())) {
-                    Msg.send(p, Msg.GAME, "§cThere's nothing to pick right now.");
+                    Msg.send(p, tag(p), "§cThere's nothing to pick right now.");
                     return true;
                 }
                 menus.openBlockPick(p, m.party);
@@ -512,7 +544,7 @@ public class LettuceGames extends JavaPlugin {
             case "specmode" -> {
                 Match m = matchFor(p.getWorld());
                 if (m == null || !m.spectators.contains(p.getUniqueId())) {
-                    Msg.send(p, Msg.GAME, "§cYou're not spectating.");
+                    Msg.send(p, tag(p), "§cYou're not spectating.");
                     return true;
                 }
                 m.toggleSpecMode(p);
@@ -520,7 +552,7 @@ public class LettuceGames extends JavaPlugin {
             case "track" -> {
                 Match m = matchFor(p.getWorld());
                 if (m == null || !m.alive.contains(p.getUniqueId())) {
-                    Msg.send(p, Msg.GAME, "§cYou're not in a game.");
+                    Msg.send(p, tag(p), "§cYou're not in a game.");
                     return true;
                 }
                 if (args.length == 0) {
@@ -529,20 +561,24 @@ public class LettuceGames extends JavaPlugin {
                 }
                 if (args[0].equalsIgnoreCase("nearest")) {
                     m.trackLock.remove(p.getUniqueId());
-                    Msg.send(p, Msg.GAME, "Tracking the nearest enemy.");
+                    Msg.send(p, tag(p), "Tracking the nearest enemy.");
                     return true;
                 }
                 Player t = Bukkit.getPlayerExact(args[0]);
                 if (t == null || !m.alive.contains(t.getUniqueId()) || m.sameTeam(t.getUniqueId(), p.getUniqueId()) || t.equals(p)) {
-                    Msg.send(p, Msg.GAME, "§cYou can't track " + args[0] + ".");
+                    Msg.send(p, tag(p), "§cYou can't track " + args[0] + ".");
                     return true;
                 }
                 m.trackLock.put(p.getUniqueId(), t.getUniqueId());
-                Msg.send(p, Msg.GAME, "Now tracking §e" + t.getName() + "§7.");
+                Msg.send(p, tag(p), "Now tracking §e" + t.getName() + "§7.");
             }
             case "blacklist" -> {
                 Party party = parties.get(p);
                 if (party == null) party = parties.create(p);
+                if (party.mode != Mode.RIC && !party.mode.isHunt()) {
+                    Msg.send(p, party.mode.tag(), "§cThere's no item blacklist in " + party.mode.display + ".");
+                    return true;
+                }
                 menus.open(p, Menus.Type.BLACKLIST, party, args.length == 0 ? null : String.join(" ", args));
             }
             default -> {
@@ -642,6 +678,11 @@ public class LettuceGames extends JavaPlugin {
         return s.hasPermission("lettucegames.admin") || s instanceof Player p && AdminMenu.isAdmin(p);
     }
 
+    private static String boardNames() {
+        return java.util.Arrays.stream(Stats.Board.values()).map(b -> b.name().toLowerCase(Locale.ROOT))
+                .collect(java.util.stream.Collectors.joining("|"));
+    }
+
     private boolean admin(CommandSender s, String[] args) {
         if (!mayUseAdmin(s)) {
             s.sendMessage("§cNo permission.");
@@ -668,9 +709,7 @@ public class LettuceGames extends JavaPlugin {
             case "hologram", "holo" -> {
                 if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
                 if (args.length < 2) {
-                    StringBuilder b = new StringBuilder();
-                    for (Stats.Board bd : Stats.Board.values()) b.append(bd.name().toLowerCase(Locale.ROOT)).append(' ');
-                    s.sendMessage("§c/lg hologram <" + b.toString().trim().replace(' ', '|') + "|remove>");
+                    s.sendMessage("§c/lg hologram <" + boardNames() + "|remove>");
                     return true;
                 }
                 if (args[1].equalsIgnoreCase("remove")) {
@@ -775,7 +814,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
-                s.sendMessage("§f/lg hologram <wins|kills|kd|...> §7- floating leaderboard where you stand");
+                s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");
             }
         }

@@ -4,7 +4,7 @@ Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcma
 
 **Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football
 
-**Current version:** 2.51.2
+**Current version:** 2.58.0
 
 ## Building
 
@@ -43,9 +43,14 @@ Tune or turn it off under `victory-dragon` in `config.yml`.
 Right-click the mode button to go down the list, left-click to go up (same on the leaderboard book).
 Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml`.
 
+## Stats
+
+Every mode records to `/stats` and the leaderboards. Zombies is co-op, so it has no wins (its kills stay out of the overall
+kill totals) and has a Highest Round board. Football practice and Zombies games where a round was skipped don't count.
+
 ## Commands
 
-`/p` (party, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
+`/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
 `/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`
 

@@ -565,6 +565,22 @@ public enum Setting {
         return def;
     }
 
+    /** Description with the wording of the mode being set up. */
+    public String[] desc(Mode m) {
+        if (this == PVP && m != Mode.DEATHSWAP) return new String[]{"Can players hit each other?"};
+        if (this == VOTE_SKIP) return new String[]{"Players can type §e/skip §7to vote to",
+                m == Mode.DEATHSHUFFLE ? "reroll this round's deaths." : "reroll this round's blocks.",
+                "Passes only when every player still in votes."};
+        if (this == NETHER_ENTRY_RES && m != Mode.DEATHSWAP) {
+            return new String[]{"15s of fire resistance when you enter", "the nether through a portal."};
+        }
+        if (this == EAT_EFFECT && m != Mode.RIC) {
+            return new String[]{"Every time a player eats, they get", "a random potion effect for 15 seconds.",
+                    "Lets you eat even when you're not hungry."};
+        }
+        return desc;
+    }
+
     /** Name with Survivor/Hitman wording in Hitman. */
     public String title(Mode m) {
         if (m == Mode.DEATHSHUFFLE && this == SAME_BLOCK) return "Same Way To Die";

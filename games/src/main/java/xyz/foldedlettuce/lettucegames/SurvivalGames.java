@@ -523,7 +523,8 @@ public class SurvivalGames implements Listener {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
                         + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
-                        + " §7size: §f" + radius(n) * 2 + " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none")
+                        + " §7size: §f" + radius(n) * 2
+                        + (type == Mode.SURVIVALGAMES ? " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none") : "")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
             }
             return;
@@ -653,7 +654,7 @@ public class SurvivalGames implements Listener {
     /** /lg cr spawn|cop|escape [list|tp #|delete #|undo|clear]. No word adds one. @return true if the list changed */
     private boolean spots(Player p, World w, String map, Mode type, String sub, String[] args) {
         String what = listFor(sub);
-        String label = sub.equals("cop") ? "cop spot" : sub.equals("escape") ? "escape point" : "spawn";
+        String label = sub.equals("cop") ? "cop spot" : sub.equals("escape") ? "escape point" : type == Mode.COPSANDROBBERS ? "cell" : "spawn";
         String base = cmd(type) + " " + sub;
         String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         List<String> list = new ArrayList<>(data.getStringList(key(map, what)));

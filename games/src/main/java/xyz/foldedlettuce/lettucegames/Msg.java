@@ -13,7 +13,6 @@ public final class Msg {
     private Msg() {}
 
     public static String PARTY = "§d§lParty §8» §7";
-    public static final String GAME = "§c§lRIC §8» §7";
     public static final String SYS = "§a§lGames §8» §7";
 
     /** With parties off, party messages just say Games. */

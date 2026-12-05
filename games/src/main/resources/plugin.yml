@@ -1,5 +1,5 @@
 name: LettuceGames
-version: 2.57.0
+version: 2.58.0
 main: xyz.foldedlettuce.lettucegames.LettuceGames
 api-version: '1.21'
 description: Lettuce MC minigames - RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies and Football
@@ -7,11 +7,11 @@ author: FoldedLettuce
 softdepend: [OldCombatMechanics, WorldGuard, LettuceCore]
 commands:
   party:
-    description: Party commands
+    description: Ready up, sit out, game settings and parties (/p help)
     aliases: [p]
     usage: /p help
   pc:
-    description: Party chat
+    description: Party chat (only while parties are on)
     usage: /pc <message>
   track:
     description: Pick who your tracker compass points at

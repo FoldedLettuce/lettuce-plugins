@@ -68,6 +68,6 @@ public class DutyReport implements Listener {
         removed.add(p.getUniqueId());
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + p.getUniqueId() + " parent remove admin");
         plugin.getLogger().info(p.getName() + " is in a game, removed the admin group");
-        Msg.send(p, Msg.GAME, "You're in a game, so duty is §cOFF§7.");
+        Msg.send(p, plugin.tag(p), "You're in a game, so duty is §cOFF§7.");
     }
 }

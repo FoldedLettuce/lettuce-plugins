@@ -1,5 +1,7 @@
 package xyz.foldedlettuce.lettucegames.football;
 
+import xyz.foldedlettuce.lettucegames.Mode;
+import xyz.foldedlettuce.lettucegames.Stats.Stat;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -81,6 +83,7 @@ class FootballGame {
     /** two players: both on offense, no opponents and no clocks */
     boolean practice;
     int starters;
+    private long startedAt;
     /** whose numbers are on screen: the last player to have the ball */
     private UUID featured;
     /** everyone here has the resource pack, so use its looks and sounds */
@@ -298,6 +301,7 @@ class FootballGame {
 
     void begin(Field f, List<Player> joining) {
         field = f;
+        startedAt = System.currentTimeMillis();
         dressed = manager.pack.ready(joining);
         for (Player p : joining) {
             plugin.resetPlayer(p, GameMode.ADVENTURE);
@@ -624,6 +628,20 @@ class FootballGame {
         return Team.WHIZZERS.tag() + " §f" + score.get(Team.WHIZZERS) + " §8- §f" + score.get(Team.CLAUDES) + " " + Team.CLAUDES.tag();
     }
 
+    /** Adds one player's finished game to /stats. */
+    private void record(UUID id, String name, boolean won) {
+        var all = plugin.stats();
+        String key = Mode.FOOTBALL.key;
+        Stats s = stat(id);
+        all.add(id, name, key, Stat.GAMES, 1);
+        all.finishGame(id, name, key, won, 0, 0, (int) ((System.currentTimeMillis() - startedAt) / 1000));
+        all.add(id, name, key, Stat.TOUCHDOWNS, s.touchdowns);
+        all.add(id, name, key, Stat.PASS_YARDS, s.passYards);
+        all.add(id, name, key, Stat.REC_YARDS, s.recYards);
+        all.add(id, name, key, Stat.TACKLES, s.tackles);
+        all.add(id, name, key, Stat.INTERCEPTIONS, s.interceptions);
+    }
+
     private void finish() {
         if (phase == Phase.OVER) return;
         phase = Phase.OVER;
@@ -637,6 +655,10 @@ class FootballGame {
         if (practice) result = "§e§lPractice over";
         title(result, scoreLine());
         broadcast(result + " §7" + scoreLine());
+        if (!practice) {
+            players.forEach((id, team) -> record(id, name(id), team == Team.WHIZZERS ? w > c : c > w));
+            plugin.stats().gameDone();
+        }
         String mvp = show.mvp();
         if (mvp != null) {
             broadcast("§6§lMVP: " + mvp);
@@ -1206,6 +1228,7 @@ class FootballGame {
         }
         sound("ui.toast.challenge_complete", 1f, 1f);
         score.merge(scorer, 6, Integer::sum);
+        stat(p.getUniqueId()).touchdowns++;
         receivingYards(100);
         if (caught && !intercepted && quarterback != null) {
             stat(quarterback).passTds++;
@@ -1334,6 +1357,11 @@ class FootballGame {
         show.hide(p);
         speed(p, false);
         broadcast("§f" + p.getName() + " §7left the " + t.tag() + ".");
+        // walking out of a real game counts as a loss
+        if (phase != Phase.OVER && world != null && !practice) {
+            record(id, p.getName(), false);
+            plugin.stats().gameDone();
+        }
         // not on the field yet: launching checks both teams still have someone
         if (phase == Phase.OVER || world == null) return;
         if (allTime != null) {
