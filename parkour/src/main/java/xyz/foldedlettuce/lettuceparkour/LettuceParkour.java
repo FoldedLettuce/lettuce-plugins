@@ -192,13 +192,30 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
             p.sendMessage("§cYou're not doing a parkour challenge.");
             return;
         }
-        send(p, r.reached == 0 ? r.course.start : r.course.checkpoints.get(r.reached - 1));
+        send(p, r.reached == 0 ? back(r.course) : r.course.checkpoints.get(r.reached - 1));
     }
 
-    /** Back to the start with a fresh timer. */
+    /** The respawn point if one is set and its world is loaded, otherwise the start plate. */
+    private static Course.Point back(Course c) {
+        return c.respawn != null && c.respawn.location() != null ? c.respawn : c.start;
+    }
+
+    /** Back to the start with a fresh timer. With a respawn point, stepping on the plate is what resets it. */
     private void restart(Player p, Course c) {
-        send(p, c.start);
-        begin(p, c);
+        Course.Point to = back(c);
+        send(p, to);
+        if (to == c.start) {
+            begin(p, c);
+            return;
+        }
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && r.course == c) {
+            // checkpoints are forgotten now, the clock restarts on the plate
+            r.reached = 0;
+            r.started = System.nanoTime();
+        } else if (r != null) {
+            stop(p, true);
+        }
     }
 
     private void cancel(Player p) {
@@ -408,7 +425,7 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
 
     private static final List<String> PLAYER_SUBS = List.of("start", "reset", "checkpoint", "cancel", "top", "list", "help");
     private static final List<String> ADMIN_SUBS = List.of("create", "setstart", "addcheckpoint", "removecheckpoint",
-            "setend", "sethologram", "removehologram", "cleartimes", "delete");
+            "setend", "setrespawn", "removerespawn", "sethologram", "removehologram", "cleartimes", "delete");
 
     private void help(CommandSender s) {
         s.sendMessage("§a§lLettuceParkour");
@@ -425,6 +442,8 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
         s.sendMessage("§f/parkour addcheckpoint <course> §7- place the next checkpoint");
         s.sendMessage("§f/parkour removecheckpoint <course> §7- remove the last checkpoint");
         s.sendMessage("§f/parkour setend <course> §7- place the end plate");
+        s.sendMessage("§f/parkour setrespawn <course> §7- where reset puts you, facing the way you face");
+        s.sendMessage("§f/parkour removerespawn <course> §7- reset goes to the start plate again");
         s.sendMessage("§f/parkour sethologram <course> §7- put a top times board here");
         s.sendMessage("§f/parkour removehologram <course> §7- remove that board");
         s.sendMessage("§f/parkour cleartimes <course> §7- wipe its times");
@@ -538,6 +557,18 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
                     c.end = here;
                     place(p, Material.LIGHT_WEIGHTED_PRESSURE_PLATE);
                     p.sendMessage("§aEnd set.");
+                }
+                case "setrespawn" -> {
+                    if (here.sameBlock(c.start)) {
+                        p.sendMessage("§cStand off the start plate, a bit behind it.");
+                    } else {
+                        c.respawn = here;
+                        p.sendMessage("§aRespawn point set.");
+                    }
+                }
+                case "removerespawn" -> {
+                    c.respawn = null;
+                    p.sendMessage("§eRespawn point removed.");
                 }
                 case "sethologram" -> {
                     c.board = here;

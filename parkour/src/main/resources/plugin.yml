@@ -1,5 +1,5 @@
 name: LettuceParkour
-version: 1.0.0
+version: 1.1.0
 main: xyz.foldedlettuce.lettuceparkour.LettuceParkour
 api-version: '1.21'
 description: Lettuce MC lobby parkour, played like Hypixel's

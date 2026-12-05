@@ -45,6 +45,8 @@ final class Course {
 
     final String name;
     Point start, end, board;
+    /** where reset sends you, behind the start plate so you can run onto it. Null means the plate itself. */
+    Point respawn;
     final List<Point> checkpoints = new ArrayList<>();
 
     Course(String name) {
@@ -60,6 +62,7 @@ final class Course {
         c.start = Point.parse(s.getString("start"));
         c.end = Point.parse(s.getString("end"));
         c.board = Point.parse(s.getString("board"));
+        c.respawn = Point.parse(s.getString("respawn"));
         for (String p : s.getStringList("checkpoints")) c.checkpoints.add(Point.parse(p));
         return c;
     }
@@ -68,6 +71,7 @@ final class Course {
         if (start != null) s.set("start", start.write());
         if (end != null) s.set("end", end.write());
         if (board != null) s.set("board", board.write());
+        if (respawn != null) s.set("respawn", respawn.write());
         List<String> out = new ArrayList<>();
         for (Point p : checkpoints) out.add(p.write());
         s.set("checkpoints", out);
