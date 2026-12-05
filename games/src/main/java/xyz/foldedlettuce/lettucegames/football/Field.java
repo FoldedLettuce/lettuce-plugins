@@ -10,6 +10,9 @@ import org.bukkit.util.Vector;
  * from the side 1 ten, through the 50, to the side 2 ten.
  */
 class Field {
+    /** about 10 degrees off the grid */
+    private static final double SQUARE_SLOPE = 0.18;
+
     final BoundingBox play, endzone1, endzone2, goal1, goal2;
     private final Vector mid, axis, side;
     private final double blocksPerYard, halfWidth;
@@ -24,6 +27,13 @@ class Field {
         this.goal2 = goal2;
         this.mid = fifty.clone();
         Vector along = ten2.clone().subtract(ten1).setY(0);
+        // The yard marks are set by standing on them, so they're rarely perfectly in line. A slight angle makes the
+        // painted lines jump a block partway across, so square it to the grid unless the field really is diagonal.
+        double x = Math.abs(along.getX()), z = Math.abs(along.getZ());
+        if (Math.min(x, z) < Math.max(x, z) * SQUARE_SLOPE) {
+            if (x > z) along.setZ(0);
+            else along.setX(0);
+        }
         this.blocksPerYard = along.length() / 80.0;
         this.axis = along.normalize();
         this.side = new Vector(-axis.getZ(), 0, axis.getX());
