@@ -153,8 +153,8 @@ Field setup (needs WorldEdit):
 
 Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. play clock set by the Play Clock setting (Off or 10 to 40s, default 20), right-click the
 gold helmet to be quarterback, left-click the ball to snap. Nobody can cross the line of scrimmage before the snap. Punts give the other team the ball at their own 30. Field goals are
-thrown through the uprights. 10 seconds of sack protection, over for good once the quarterback crosses the line (then it's a run, no throwing). On a regular play the quarterback can punch a teammate behind the line to hand off, once per play. A flying ball can also be caught by left-clicking it. Touchdown 6,
-extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5), roughing the passer (15), and pass interference (spot) if turned on. 3 timeouts per half. Tied games go to one overtime.
+thrown through the uprights. Sack protection (5 seconds by default, changeable in the settings menu), over for good once the quarterback crosses the line (then it's a run, no throwing). On a regular play the quarterback can punch a teammate behind the line to hand off, once per play. A flying ball can also be caught by left-clicking it. Touchdown 6,
+extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5) and pass interference (spot) if turned on. Opponents without the ball can hit each other to block (a small push, no damage). With 3 players it is passing only: no quarterback runs or handoffs. 3 timeouts per half. Tied games go to one overtime.
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 

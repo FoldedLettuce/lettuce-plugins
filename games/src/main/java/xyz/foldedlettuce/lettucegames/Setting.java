@@ -221,6 +221,9 @@ public enum Setting {
     FB_PI(Cat.SETTINGS, "Pass Interference", Material.YELLOW_BANNER,
             new String[]{"On: hitting a receiver before the", "catch is a penalty."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
+    FB_SACK(Cat.SETTINGS, "Sack Protection", Material.SHIELD,
+            new String[]{"How long after the snap the", "quarterback can't be sacked."},
+            new String[]{"Off", "3s", "5s", "7s", "10s", "15s"}, new int[]{0, 3, 5, 7, 10, 15}, 2),
     FB_SPEED(Cat.SETTINGS, "Defense Speed Boost", Material.SUGAR,
             new String[]{"On: whoever is on defense", "runs a little faster."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
@@ -550,7 +553,7 @@ public enum Setting {
         // zombies has its own rules in config.yml, only the map is picked in the menu
         if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
         // football only has its own settings
-        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI;
+        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         java.util.Set<Mode> o = ONLY.get(this);
         return o == null || o.contains(m);
