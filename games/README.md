@@ -52,7 +52,7 @@ kill totals) and has a Highest Round board. Football practice and Zombies games 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
