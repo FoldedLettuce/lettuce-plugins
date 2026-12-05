@@ -16,8 +16,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A big hedge maze, two blocks thick, with exactly one route to the middle. Spiders come out behind you after three
- * seconds and hunt through it. Each bite hurts, the third takes you out.
+ * A big hedge maze, two blocks thick, with several routes to the middle and few dead ends. Everyone starts at a
+ * different spot on the edge. Spiders come out behind players after three seconds and hunt through it. Each bite
+ * hurts, the third takes you out.
  */
 class SpiderMaze extends MiniGame {
     /** cells per side (odd, so there's a middle one) */
@@ -39,6 +40,8 @@ class SpiderMaze extends MiniGame {
     }
 
     private final boolean[][][] open = new boolean[N][N][4];
+    /** one starting cell per player */
+    private final List<int[]> starts = new ArrayList<>();
     private final List<Hunter> hunters = new ArrayList<>();
     private final Map<UUID, Integer> bites = new HashMap<>();
     private final Map<UUID, Integer> bittenAt = new HashMap<>();
@@ -70,7 +73,7 @@ class SpiderMaze extends MiniGame {
         int far = SIZE - 1 - OFF;
         fill(-OFF, -1, -OFF, far, -1, far, Material.GRASS_BLOCK);
         for (int x = -OFF; x <= far; x++) for (int z = -OFF; z <= far; z++) for (int y = 0; y < HEIGHT; y++) set(x, y, z, hedge);
-        // a depth-first walk with no extra gaps: one route between any two cells
+        // a depth-first walk first, so every cell can be reached, then loops get opened into it
         boolean[][] seen = new boolean[N][N];
         Deque<int[]> stack = new ArrayDeque<>();
         stack.push(new int[]{N / 2, N / 2});
@@ -90,14 +93,12 @@ class SpiderMaze extends MiniGame {
             int d = opts.get(rnd.nextInt(opts.size()));
             int nx = c[0] + DIRS[d][0], nz = c[1] + DIRS[d][1];
             seen[nx][nz] = true;
-            open[c[0]][c[1]][d] = true;
-            open[nx][nz][d ^ 1] = true;
             clear(nx, nz);
-            int ax = Math.min(cell(c[0]), cell(nx)), az = Math.min(cell(c[1]), cell(nz));
-            if (DIRS[d][0] != 0) fill(ax + CELL, 0, az, ax + STEP - 1, HEIGHT - 1, az + CELL - 1, Material.AIR);
-            else fill(ax, 0, az + CELL, ax + CELL - 1, HEIGHT - 1, az + STEP - 1, Material.AIR);
+            link(c[0], c[1], d);
             stack.push(new int[]{nx, nz});
         }
+        braid();
+        pickStarts();
         for (int i = 0; i < 60; i++) {
             int x = rnd.nextInt(SIZE) - OFF, z = rnd.nextInt(SIZE) - OFF;
             if (block(x, 0, z).getType() == Material.AIR) set(x, HEIGHT - 1, z, Material.COBWEB);
@@ -126,10 +127,93 @@ class SpiderMaze extends MiniGame {
         fill(cell(cx), 0, cell(cz), cell(cx) + CELL - 1, HEIGHT - 1, cell(cz) + CELL - 1, Material.AIR);
     }
 
-    /** Everyone starts in the same corner. */
+    /** Opens the wall between a cell and its neighbour in direction d. */
+    private void link(int cx, int cz, int d) {
+        int nx = cx + DIRS[d][0], nz = cz + DIRS[d][1];
+        open[cx][cz][d] = true;
+        open[nx][nz][d ^ 1] = true;
+        int ax = Math.min(cell(cx), cell(nx)), az = Math.min(cell(cz), cell(nz));
+        if (DIRS[d][0] != 0) fill(ax + CELL, 0, az, ax + STEP - 1, HEIGHT - 1, az + CELL - 1, Material.AIR);
+        else fill(ax, 0, az + CELL, ax + CELL - 1, HEIGHT - 1, az + STEP - 1, Material.AIR);
+    }
+
+    private int exits(int cx, int cz) {
+        int n = 0;
+        for (boolean b : open[cx][cz]) if (b) n++;
+        return n;
+    }
+
+    /** Walls of a cell that could still be opened. */
+    private List<Integer> shut(int cx, int cz) {
+        List<Integer> l = new ArrayList<>();
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DIRS[d][0], nz = cz + DIRS[d][1];
+            if (nx >= 0 && nz >= 0 && nx < N && nz < N && !open[cx][cz][d]) l.add(d);
+        }
+        return l;
+    }
+
+    /** Knocks through nearly every dead end, then a few more walls, so there's always another way round. */
+    private void braid() {
+        List<int[]> cells = new ArrayList<>();
+        for (int x = 0; x < N; x++) for (int z = 0; z < N; z++) cells.add(new int[]{x, z});
+        java.util.Collections.shuffle(cells, rnd);
+        for (int[] c : cells) {
+            if (exits(c[0], c[1]) != 1 || rnd.nextInt(10) == 0) continue;
+            List<Integer> opts = shut(c[0], c[1]);
+            if (opts.isEmpty()) continue;
+            // joining two dead ends fixes both at once
+            List<Integer> both = opts.stream().filter(d -> exits(c[0] + DIRS[d][0], c[1] + DIRS[d][1]) == 1).toList();
+            List<Integer> from = both.isEmpty() ? opts : both;
+            link(c[0], c[1], from.get(rnd.nextInt(from.size())));
+        }
+        for (int i = 0; i < 12; i++) {
+            int[] c = cells.get(i);
+            List<Integer> opts = shut(c[0], c[1]);
+            if (!opts.isEmpty()) link(c[0], c[1], opts.get(rnd.nextInt(opts.size())));
+        }
+    }
+
+    /** Edge cells spread well apart, all about the same walk from the middle. */
+    private void pickStarts() {
+        int[][] dist = new int[N][N];
+        for (int[] row : dist) java.util.Arrays.fill(row, -1);
+        Deque<int[]> q = new ArrayDeque<>();
+        q.add(new int[]{N / 2, N / 2});
+        dist[N / 2][N / 2] = 0;
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int d = 0; d < 4; d++) {
+                if (!open[c[0]][c[1]][d]) continue;
+                int nx = c[0] + DIRS[d][0], nz = c[1] + DIRS[d][1];
+                if (dist[nx][nz] >= 0) continue;
+                dist[nx][nz] = dist[c[0]][c[1]] + 1;
+                q.add(new int[]{nx, nz});
+            }
+        }
+        List<int[]> edge = new ArrayList<>();
+        for (int x = 0; x < N; x++)
+            for (int z = 0; z < N; z++)
+                if (x == 0 || z == 0 || x == N - 1 || z == N - 1) edge.add(new int[]{x, z});
+        List<Integer> lengths = edge.stream().map(c -> dist[c[0]][c[1]]).sorted().toList();
+        int typical = lengths.get(lengths.size() / 2);
+        java.util.Collections.shuffle(edge, rnd);
+        edge.sort(java.util.Comparator.comparingInt(c -> Math.abs(dist[c[0]][c[1]] - typical)));
+        for (int gap = 10; gap >= 0 && starts.size() < players.size(); gap--) {
+            for (int[] c : edge) {
+                if (starts.size() >= players.size()) break;
+                int need = Math.max(1, gap);
+                if (starts.stream().allMatch(s -> Math.abs(s[0] - c[0]) + Math.abs(s[1] - c[1]) >= need)) starts.add(c);
+            }
+        }
+        java.util.Collections.shuffle(starts, rnd);
+    }
+
+    /** Everyone starts somewhere different round the edge. */
     @Override
     protected Location spawn(int i, int n) {
-        Location l = new Location(w, ox + mid(0) + (i % 2 == 0 ? -0.4 : 0.4), oy, oz + mid(0) + (i / 2 % 2 == 0 ? -0.4 : 0.4));
+        int[] c = starts.get(i % starts.size());
+        Location l = new Location(w, ox + mid(c[0]), oy, oz + mid(c[1]));
         face(l, ox + 0.5, oz + 0.5);
         return l;
     }
@@ -144,8 +228,10 @@ class SpiderMaze extends MiniGame {
         return "§fBites: §c" + bites.getOrDefault(id, 0) + "/" + BITES;
     }
 
+    /** A spider comes out where one of the players started. */
     private void release() {
-        Location l = new Location(w, ox + mid(0), oy, oz + mid(0));
+        int[] c = starts.get(hunters.size() % starts.size());
+        Location l = new Location(w, ox + mid(c[0]), oy, oz + mid(c[1]));
         Spider s = spawn(l, Spider.class, m -> {
             m.setAI(false);
             m.setInvulnerable(true);
@@ -154,8 +240,10 @@ class SpiderMaze extends MiniGame {
             if (size != null) size.setBaseValue(0.9);
         });
         Hunter h = new Hunter(s);
-        h.tx = mid(0);
-        h.tz = mid(0);
+        h.cx = c[0];
+        h.cz = c[1];
+        h.tx = mid(c[0]);
+        h.tz = mid(c[1]);
         hunters.add(h);
         for (Player p : all()) sound(p, "entity.spider.ambient", 1f, 0.6f);
     }
@@ -221,7 +309,7 @@ class SpiderMaze extends MiniGame {
     @Override
     protected void tick() {
         int count = 1 + players.size() / 3;
-        if (ticks >= RELEASE && hunters.size() < count && (ticks - RELEASE) % 100 == 0) release();
+        if (ticks >= RELEASE && hunters.size() < count && (ticks - RELEASE) % 40 == 0) release();
         int t = cell(N / 2);
         for (Player p : live()) {
             Location l = p.getLocation();
