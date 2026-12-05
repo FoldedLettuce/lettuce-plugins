@@ -5,6 +5,9 @@ import org.bukkit.DyeColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.DisplaySlot;
@@ -26,8 +29,8 @@ import java.util.UUID;
 /** One Party Games match: a run of minigames, stars for the top three of each, most stars wins. */
 public class PartyGame {
     static final String TAG = "§d§lPARTY §8» §7";
-    /** blocks between arenas, so every round gets fresh ground */
-    private static final int SPACING = 400;
+    /** blocks between arenas: further than anyone can see (32 chunks) plus the longest arena */
+    private static final int SPACING = 1600;
     private static final int INTRO = 100, RESULTS = 100, FINAL = 200;
     private static final DyeColor[] COLORS = {DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.ORANGE,
             DyeColor.PURPLE, DyeColor.CYAN, DyeColor.MAGENTA, DyeColor.PINK, DyeColor.LIGHT_BLUE, DyeColor.GREEN,
@@ -143,6 +146,8 @@ public class PartyGame {
         }
         if (current != null) current.drop(uid);
         stars.remove(uid);
+        BossBar bar = bars.remove(uid);
+        if (bar != null) bar.removeAll();
         p.leaveVehicle();
         if (phase == Phase.LOADING || phase == Phase.OVER) return;
         if (stars.isEmpty()) {
@@ -174,6 +179,41 @@ public class PartyGame {
     void stop() {
         if (task != null) task.cancel();
         task = null;
+        bars.values().forEach(BossBar::removeAll);
+        bars.clear();
+    }
+
+    /** The big timer and score across the top of the screen. */
+    private final Map<UUID, BossBar> bars = new HashMap<>();
+    private int roundTime = 1;
+
+    private void bars() {
+        for (Player p : online()) {
+            UUID id = p.getUniqueId();
+            BossBar bar = bars.computeIfAbsent(id, k -> Bukkit.createBossBar("", BarColor.PINK, BarStyle.SOLID));
+            if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
+            String star = "§6§l" + stars.getOrDefault(id, 0) + "★";
+            if (current == null || phase == Phase.FINAL) {
+                bar.setTitle("§d§lPARTY GAMES §8| " + star);
+                bar.setProgress(1);
+                continue;
+            }
+            StringBuilder s = new StringBuilder("§d§l" + current.kind().display);
+            double progress = 1;
+            BarColor color = BarColor.PINK;
+            if (phase == Phase.PLAY) {
+                int left = Math.max(0, timeLeft);
+                s.append(" §8| §f§lTIME ").append(left <= 10 ? "§c§l" : "§e§l").append(Msg.time(left));
+                String you = current.yourLine(id);
+                if (you != null) s.append(" §8| §l").append(you);
+                else if (current.style() == MiniGame.Style.SURVIVE) s.append(" §8| §f§lALIVE §a§l").append(current.live().size());
+                progress = Math.max(0, Math.min(1, left / (double) roundTime));
+                color = left <= 10 ? BarColor.RED : left <= 30 ? BarColor.YELLOW : BarColor.GREEN;
+            }
+            bar.setTitle(s.append(" §8| ").append(star).toString());
+            bar.setProgress(progress);
+            bar.setColor(color);
+        }
     }
 
     private void nextRound() {
@@ -221,6 +261,7 @@ public class PartyGame {
         phase = Phase.PLAY;
         phaseTicks = 0;
         timeLeft = current.seconds() * manager.timeScale() / 100;
+        roundTime = Math.max(1, timeLeft);
         for (UUID uid : current.players) {
             Player p = Bukkit.getPlayer(uid);
             if (p == null) continue;
@@ -344,7 +385,11 @@ public class PartyGame {
                     e.printStackTrace();
                     current.end();
                 }
-                if (phaseTicks % 20 == 0) timeLeft--;
+                if (phaseTicks % 20 == 0) {
+                    timeLeft--;
+                    if (timeLeft > 0 && timeLeft <= 5) sound("block.note_block.hat", 1.4f);
+                    bars();
+                }
                 if (current.over || timeLeft <= 0) endRound();
             }
             case RESULTS -> {
@@ -360,7 +405,10 @@ public class PartyGame {
             default -> {
             }
         }
-        if (phaseTicks % 10 == 0 && phase != Phase.OVER) sidebar();
+        if (phaseTicks % 10 == 0 && phase != Phase.OVER) {
+            sidebar();
+            bars();
+        }
     }
 
     // ------------------------------------------------------------------ sidebar
@@ -381,9 +429,12 @@ public class PartyGame {
             lines.add("§7Game " + Math.min(round + 1, lineup.size()) + "/" + lineup.size());
             if (current != null && phase != Phase.FINAL) {
                 lines.add("§f" + current.kind().display);
-                if (phase == Phase.PLAY) lines.add("§fTime: §e" + Msg.time(Math.max(0, timeLeft)));
+                if (phase == Phase.PLAY) {
+                    lines.add("  ");
+                    lines.add("§f§lTIME: §e§l" + Msg.time(Math.max(0, timeLeft)));
+                }
                 String you = current.yourLine(p.getUniqueId());
-                if (you != null && phase == Phase.PLAY) lines.add(you);
+                if (you != null && phase == Phase.PLAY) lines.add("§l" + you);
             }
             lines.add(" ");
             List<Map.Entry<UUID, Integer>> order = new ArrayList<>(stars.entrySet());

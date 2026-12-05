@@ -6,11 +6,9 @@ import org.bukkit.Particle;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
-import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -28,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Targets cross the gallery: zombies 1, skeletons 2, chickens 10, gold rabbits 20. TNT zombies give 5 seconds of
+ * Targets cross four rows: zombies 1, skeletons 2, armored zombies 10, armored skeletons 20. TNT zombies give two
  * exploding arrows. First to 60, or most points when time runs out.
  */
 class ShootingRange extends MiniGame {
@@ -49,7 +47,7 @@ class ShootingRange extends MiniGame {
     }
 
     private final Map<UUID, Target> targets = new HashMap<>();
-    private final Map<UUID, Integer> explosiveUntil = new HashMap<>();
+    private final Map<UUID, Integer> explosive = new HashMap<>();
     private final Set<UUID> explosiveArrows = new HashSet<>();
 
     ShootingRange(PartyGame g, int x, int y, int z) {
@@ -62,13 +60,16 @@ class ShootingRange extends MiniGame {
     protected void build() {
         int half = Math.max(6, players.size() * 2);
         fill(-half, -1, -2, half, -1, 1, Material.SPRUCE_PLANKS);
-        walls(-half - 1, -3, half + 1, 2, 0, 3, Material.BARRIER);
         fill(-half, 0, 2, half, 0, 2, Material.SPRUCE_FENCE);
         fill(-HALF - 3, -1, 3, HALF + 3, -1, 32, Material.GRASS_BLOCK);
         fill(-HALF - 3, 0, 33, HALF + 3, 9, 33, Material.STONE_BRICKS);
         walls(-HALF - 3, 3, HALF + 3, 33, 0, 3, Material.STONE_BRICKS);
         fill(-HALF - 2, 0, 3, HALF + 2, 3, 3, Material.AIR);
-        for (int z = 8; z <= 28; z += 5) fill(-HALF - 2, -1, z, HALF + 2, -1, z, Material.COARSE_DIRT);
+        for (int lane = 0; lane < 4; lane++) {
+            int z = 10 + lane * 5;
+            if (lane == 0) fill(-HALF - 2, -1, z, HALF + 2, -1, z, Material.COARSE_DIRT);
+            else fill(-HALF - 2, 0, z, HALF + 2, lane - 1, z, Material.SPRUCE_PLANKS);
+        }
     }
 
     @Override
@@ -94,7 +95,7 @@ class ShootingRange extends MiniGame {
     @Override
     protected String yourLine(UUID id) {
         return "§fPoints: §a" + fmt(score.getOrDefault(id, 0.0)) + "/" + TARGET
-                + (ticks < explosiveUntil.getOrDefault(id, 0) ? " §c§lTNT" : "");
+                + (explosive.getOrDefault(id, 0) > 0 ? " §c§lTNT x" + explosive.get(id) : "");
     }
 
     @Override
@@ -122,42 +123,37 @@ class ShootingRange extends MiniGame {
     private void spawnTarget() {
         int roll = rnd.nextInt(100);
         int dir = rnd.nextBoolean() ? 1 : -1;
-        Class<? extends LivingEntity> cls;
-        int pts, lane;
-        double speed, height = 0;
-        boolean tnt = false;
-        if (roll < 40) {
-            cls = Zombie.class;
-            pts = 1;
-            speed = 0.07;
-            lane = 3;
-        } else if (roll < 65) {
+        Class<? extends LivingEntity> cls = Zombie.class;
+        int pts = 1, lane = 0;
+        double speed = 0.07;
+        boolean tnt = false, armored = false;
+        if (roll >= 40 && roll < 68) {
             cls = Skeleton.class;
             pts = 2;
-            speed = 0.11;
-            lane = 2;
-        } else if (roll < 80) {
-            cls = Zombie.class;
-            pts = 0;
-            tnt = true;
-            speed = 0.09;
-            lane = 4;
-        } else if (roll < 94) {
-            cls = Chicken.class;
-            pts = 10;
-            speed = 0.2;
             lane = 1;
-            height = 4 + rnd.nextInt(3);
-        } else {
-            cls = Rabbit.class;
+            speed = 0.11;
+        } else if (roll >= 68 && roll < 80) {
+            tnt = true;
+            pts = 0;
+            lane = rnd.nextInt(4);
+            speed = 0.16;
+        } else if (roll >= 80 && roll < 93) {
+            armored = true;
+            pts = 10;
+            lane = 2;
+            speed = 0.2;
+        } else if (roll >= 93) {
+            cls = Skeleton.class;
+            armored = true;
             pts = 20;
-            speed = 0.3;
-            lane = 0;
+            lane = 3;
+            speed = 0.28;
         }
-        int z = 28 - lane * 5;
-        Location l = at(-dir * HALF, height, z);
+        // four rows, the valuable ones furthest back, each on a higher step so the front rows don't hide them
+        Location l = at(-dir * HALF, lane, 10 + lane * 5);
         l.setYaw(dir > 0 ? -90f : 90f);
-        boolean isTnt = tnt;
+        boolean isTnt = tnt, isArmored = armored;
+        int worth = pts;
         LivingEntity mob = spawn(l, cls, m -> {
             m.setAI(false);
             m.setSilent(true);
@@ -165,12 +161,17 @@ class ShootingRange extends MiniGame {
             m.setRemoveWhenFarAway(false);
             if (m instanceof Zombie zb) zb.setAdult();
             if (m.getEquipment() != null) {
+                m.getEquipment().clear();
                 if (isTnt) m.getEquipment().setHelmet(new ItemStack(Material.TNT));
-                else if (m instanceof Rabbit) m.getEquipment().setHelmet(new ItemStack(Material.GOLDEN_HELMET));
+                if (isArmored) {
+                    m.getEquipment().setHelmet(new ItemStack(Material.GOLDEN_HELMET));
+                    m.getEquipment().setChestplate(new ItemStack(Material.GOLDEN_CHESTPLATE));
+                    m.getEquipment().setLeggings(new ItemStack(Material.GOLDEN_LEGGINGS));
+                    m.getEquipment().setBoots(new ItemStack(Material.GOLDEN_BOOTS));
+                }
             }
-            m.setCustomName(isTnt ? "§c§lTNT" : "§e+" + pts);
+            m.setCustomName(isTnt ? "§c§lTNT" : (isArmored ? "§6§l+" : "§e+") + worth);
             m.setCustomNameVisible(true);
-            if (m instanceof Rabbit) m.setGlowing(true);
         });
         targets.put(mob.getUniqueId(), new Target(mob, pts, tnt, speed * dir));
     }
@@ -179,7 +180,8 @@ class ShootingRange extends MiniGame {
     protected void onLaunch(ProjectileLaunchEvent e, Player shooter) {
         if (!(e.getEntity() instanceof AbstractArrow a) || shooter == null) return;
         a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
-        if (ticks < explosiveUntil.getOrDefault(shooter.getUniqueId(), 0)) {
+        if (explosive.getOrDefault(shooter.getUniqueId(), 0) > 0) {
+            explosive.merge(shooter.getUniqueId(), -1, Integer::sum);
             explosiveArrows.add(a.getUniqueId());
             a.setFireTicks(200);
         }
@@ -218,8 +220,8 @@ class ShootingRange extends MiniGame {
         t.mob.remove();
         particle(Particle.CRIT, l.add(0, 0.5, 0), 10, 0.3);
         if (t.tnt) {
-            explosiveUntil.put(shooter.getUniqueId(), ticks + 100);
-            shooter.sendTitle("", "§c§lEXPLODING ARROWS §7for 5s", 0, 25, 5);
+            explosive.merge(shooter.getUniqueId(), 2, Integer::sum);
+            shooter.sendTitle("", "§c§l2 EXPLODING ARROWS", 0, 25, 5);
             sound(shooter, "entity.tnt.primed", 1f, 1f);
             return;
         }
@@ -234,14 +236,16 @@ class ShootingRange extends MiniGame {
         if (e instanceof EntityDamageByEntityEvent && targets.containsKey(e.getEntity().getUniqueId())) e.setCancelled(true);
     }
 
+    /** Players are held behind the counter here: barrier walls would stop their arrows. */
     @Override
     protected Location onMove(Player p, Location from, Location to) {
-        // stay behind the counter
-        if (to.getZ() > oz + 1.7) {
-            Location back = to.clone();
-            back.setZ(oz + 1.7);
-            return back;
-        }
-        return null;
+        int half = Math.max(6, players.size() * 2);
+        double x = Math.max(ox - half + 0.3, Math.min(ox + half + 0.7, to.getX()));
+        double z = Math.max(oz - 1.7, Math.min(oz + 1.7, to.getZ()));
+        if (x == to.getX() && z == to.getZ()) return null;
+        Location held = to.clone();
+        held.setX(x);
+        held.setZ(z);
+        return held;
     }
 }
