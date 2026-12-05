@@ -1,0 +1,14 @@
+ric ric-795cfe3b49.zip
+deathswap deathswap-f4809e4e84.zip
+blockshuffle blockshuffle-9edb896837.zip
+manhunt manhunt-7200c39001.zip
+hitman hitman-6324b35342.zip
+speedrun speedrun-e0dfed2733.zip
+bingo bingo-0cf77edb2e.zip
+deathshuffle deathshuffle-1e50ca1997.zip
+survivalgames survivalgames-641e1f5cf3.zip
+copsandrobbers copsandrobbers-57cd6ec673.zip
+oneinthechamber oneinthechamber-7ea88c4ccf.zip
+zombies zombies-7c7613ed6c.zip
+hideandseek hideandseek-805b212df9.zip
+partygames partygames-f921b831aa.zip

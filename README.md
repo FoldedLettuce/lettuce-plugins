@@ -68,3 +68,9 @@ Pushing a `v*` tag by hand also works and uses that tag name.
 Put a read-only token in `deploy/.env` (`GITHUB_TOKEN=...`). Run it with the server stopped.
 
 Server configs (`config.yml` on the servers, `stats.yml`, `presets.yml`) are not in this repo.
+
+## Mode resource packs
+
+Every LettuceGames mode except Football (which has `resourcepack/build.py`) gets a themed pack from `resourcepack/modes.py`:
+weapons and items, hearts, crosshair, leather armor patterns and jingles (Zombies also gets gun art). A new mode needs a
+row in `THEMES`, then rerun the script. `/lg pack <mode|off>` tries one outside a game.

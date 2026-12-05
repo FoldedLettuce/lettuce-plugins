@@ -746,6 +746,16 @@ zombies:
     rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
 
 # Football. Anything left out uses these values.
+# themed textures, hearts, crosshair, armor and sounds for each mode (Football has its own settings below)
+mode-packs:
+  enabled: true
+  # seconds in a game before the prompt, so the teleport doesn't close it
+  delay-seconds: 3
+  # leave the pack on in the waiting area, so playing the same mode again doesn't reload it
+  keep-after-game: true
+  # blank downloads from GitHub, which needs the repo to be public. To self-host, e.g. https://example.com/packs/{file}
+  url: ""
+
 football:
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1
