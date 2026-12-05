@@ -124,6 +124,7 @@ public class ZombieManager implements Listener {
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) || (party.everyone && !party.ready.contains(p.getUniqueId()))) continue;
             if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.football().busy(p) || plugin.football().inEditMap(p) || plugin.matchFor(p.getWorld()) != null) continue;
+            if (plugin.partyGames().busy(p)) continue;
             joining.add(p);
         }
         party.ready.clear();

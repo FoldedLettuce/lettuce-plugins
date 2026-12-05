@@ -47,11 +47,15 @@ public class Stats implements CommandExecutor {
         // zombies
         BEST_ROUND, HEADSHOTS, DOWNS, REVIVES,
         // football
-        TOUCHDOWNS, PASS_YARDS, REC_YARDS, TACKLES, INTERCEPTIONS;
+        TOUCHDOWNS, PASS_YARDS, REC_YARDS, TACKLES, INTERCEPTIONS,
+        // hide and seek
+        SURVIVED, TAUNTS,
+        // party games
+        STARS, MINIGAME_WINS, BEST_STARS;
 
         /** these take the max across modes instead of adding up */
         boolean isMax() {
-            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK || this == BEST_ROUND;
+            return this == BEST_KILLS || this == BEST_STREAK || this == WIN_STREAK || this == BEST_ROUND || this == BEST_STARS;
         }
     }
 
@@ -73,6 +77,8 @@ public class Stats implements CommandExecutor {
         MODES.put("oneinthechamber", "One in the Chamber");
         MODES.put("zombies", "Zombies");
         MODES.put("football", "Football");
+        MODES.put("hideandseek", "Hide and Seek");
+        MODES.put("partygames", "Party Games");
     }
 
     public static class Entry {
@@ -159,7 +165,7 @@ public class Stats implements CommandExecutor {
         // save every 2 minutes if anything changed, refresh holograms every minute
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (dirty) save(); }, 2400L, 2400L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::updateHologramTexts, 100L, 1200L);
-        // leaderboards flip through the modes that have been played
+        // leaderboards flip through the modes that have been played (unless a mode is picked, then they stay on it)
         long cycle = Math.max(0, plugin.getConfig().getInt("leaderboard-cycle-seconds", 8));
         if (cycle > 0) Bukkit.getScheduler().runTaskTimer(plugin, () -> { holoFrame++; updateHologramTexts(); }, 100L + cycle * 20L, cycle * 20L);
     }
@@ -313,7 +319,7 @@ public class Stats implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("leaderboard")) {
-            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, Board.WINS, "all");
+            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, Board.WINS, menuMode(p));
             return true;
         }
         UUID id;
@@ -352,7 +358,23 @@ public class Stats implements CommandExecutor {
             }
             sender.sendMessage("  §fWins §a" + e.get(m, Stat.WINS) + " §8• §fGames §a" + games
                     + " §8• §fWin % §a" + Board.WINRATE.format(Board.WINRATE.of(e, m)));
-            if (m.equals("football")) {
+            if (m.equals("partygames")) {
+                long placeSum = e.get(m, Stat.PLACE_SUM);
+                String avg = games <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / games);
+                sender.sendMessage("  §fStars §6" + e.get(m, Stat.STARS) + "★ §8• §fBest Game §6" + e.get(m, Stat.BEST_STARS)
+                        + "★ §8• §fMinigames Won §a" + e.get(m, Stat.MINIGAME_WINS));
+                sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
+                        + " §8• §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")");
+                sender.sendMessage("  §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
+                continue;
+            }
+            if (m.equals("hideandseek")) {
+                sender.sendMessage("  §fHiders Found §a" + e.get(m, Stat.KILLS) + " §8• §fTimes Found §a" + e.get(m, Stat.DEATHS)
+                        + " §8• §fBest Finds §a" + e.get(m, Stat.BEST_KILLS));
+                sender.sendMessage("  §fSurvived as Hider §a" + e.get(m, Stat.SURVIVED) + " §8• §fTaunts §a" + e.get(m, Stat.TAUNTS));
+                sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")"
+                        + " §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
+            } else if (m.equals("football")) {
                 sender.sendMessage("  §fTouchdowns §a" + e.get(m, Stat.TOUCHDOWNS) + " §8• §fPass Yds §a" + e.get(m, Stat.PASS_YARDS)
                         + " §8• §fRec Yds §a" + e.get(m, Stat.REC_YARDS));
                 sender.sendMessage("  §fTackles §a" + e.get(m, Stat.TACKLES) + " §8• §fInterceptions §a" + e.get(m, Stat.INTERCEPTIONS));
@@ -360,8 +382,9 @@ public class Stats implements CommandExecutor {
                 sender.sendMessage("  §fKills §a" + e.get(m, Stat.KILLS) + " §8• §fDeaths §a" + e.get(m, Stat.DEATHS)
                         + "");
                 long placeSum = e.get(m, Stat.PLACE_SUM);
-                // football and zombies have no finishing places
-                long placed = games - (m.equals("all") ? e.get("football", Stat.GAMES) + e.get("zombies", Stat.GAMES) : 0);
+                // football, zombies and hide and seek have no finishing places
+                long placed = games - (m.equals("all") ? e.get("football", Stat.GAMES) + e.get("zombies", Stat.GAMES)
+                        + e.get("hideandseek", Stat.GAMES) : 0);
                 String avg = placed <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / placed);
                 sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
                         + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
@@ -473,10 +496,30 @@ public class Stats implements CommandExecutor {
         return out;
     }
 
+    /**
+     * The stats section for the game mode currently picked in the waiting area, so the boards match what's about to be
+     * played. Null when there's no single picked mode (parties on, or nobody has been on yet).
+     */
+    public String selectedMode() {
+        PartyManager pm = plugin.parties();
+        Party g = pm == null ? null : pm.global();
+        if (g == null) return null;
+        return MODES.containsKey(g.mode.key) ? g.mode.key : null;
+    }
+
+    /** Where a /lb menu opens for this player: their group's picked mode, or All Games. */
+    public String menuMode(Player p) {
+        Party party = plugin.parties() == null ? null : plugin.parties().get(p);
+        String key = party == null ? selectedMode() : party.mode.key;
+        return key != null && shownModes().contains(key) ? key : "all";
+    }
+
     private String holoText(Board b, List<String> modes) {
-        String mode = modes.get(Math.floorMod(holoFrame, modes.size()));
+        String picked = selectedMode();
+        // a picked mode pins the boards on it, otherwise they flip through the played modes
+        String mode = picked != null ? picked : modes.get(Math.floorMod(holoFrame, modes.size()));
         StringBuilder text = new StringBuilder("§6§lTOP " + b.display.toUpperCase(Locale.ROOT) + "\n§7" + MODES.get(mode));
-        if (modes.size() > 1) text.append(" §8(").append(modes.indexOf(mode) + 1).append("/").append(modes.size()).append(")");
+        if (picked == null && modes.size() > 1) text.append(" §8(").append(modes.indexOf(mode) + 1).append("/").append(modes.size()).append(")");
         text.append("\n");
         List<Row> rows = top(b, mode, 10);
         if (rows.isEmpty()) text.append("\n§7No data yet");

@@ -139,6 +139,7 @@ public class FootballManager implements Listener, TabExecutor {
             if (Party.sittingOut(p.getUniqueId()) || (party.everyone && !party.ready.contains(p.getUniqueId()))) continue;
             if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
                     || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) continue;
+            if (plugin.partyGames().busy(p)) continue;
             joining.add(p);
         }
         party.ready.clear();
@@ -531,6 +532,50 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§7With an odd number of players, one is all-time offense for both teams.");
         s.sendMessage("§7With 2 players (or an admin alone) it's offensive practice: no defense or clocks.");
         s.sendMessage("§7Right-click the clock to call timeout while the game clock is running between plays.");
+    }
+
+    // ------------------------------------------------------------------ team picks (also used by the game menu)
+
+    /** Team keys in menu order: whizzers, claudes. */
+    public List<String> teamKeys() {
+        List<String> out = new ArrayList<>();
+        for (Team t : Team.values()) out.add(t.key);
+        return out;
+    }
+
+    /** Colored team name for a key, like "§aWhizzers§7". */
+    public String teamName(String key) {
+        for (Team t : Team.values()) if (t.key.equals(key)) return t.tag();
+        return key;
+    }
+
+    /** Bold upper-case title for menus, like "§a§lWHIZZERS". */
+    public String teamTitle(String key) {
+        for (Team t : Team.values()) if (t.key.equals(key)) return t.color + "§l" + t.display.toUpperCase(Locale.ROOT);
+        return key;
+    }
+
+    /** The key of the team this player picked, or null for random. */
+    public String pickKey(UUID id) {
+        Team t = picks.get(id);
+        return t == null ? null : t.key;
+    }
+
+    /** Colored name of the team this player picked, or null for random. */
+    public String pickName(UUID id) {
+        Team t = picks.get(id);
+        return t == null ? null : t.color + t.display;
+    }
+
+    /** Sets a pick by key, null (or an unknown key) for random. */
+    public void setPick(UUID id, String key) {
+        for (Team t : Team.values()) {
+            if (t.key.equals(key)) {
+                picks.put(id, t);
+                return;
+            }
+        }
+        picks.remove(id);
     }
 
     @Override

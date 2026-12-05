@@ -158,6 +158,7 @@ public class AdminMenu implements Listener, CommandExecutor {
                     say(p, "§eEnded " + n + " game(s).");
                     plugin.football().command(p, new String[]{"football", "end"});
                     plugin.zombies().command(p, new String[]{"zombies", "end"});
+                    plugin.partyGames().command(p, new String[]{"partygames", "end"});
                 }
                 case 4, 5 -> {
                     boolean lock = raw == 4;

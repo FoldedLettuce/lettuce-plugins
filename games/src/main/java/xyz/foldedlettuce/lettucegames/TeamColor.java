@@ -3,6 +3,8 @@ package xyz.foldedlettuce.lettucegames;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 
+import java.util.List;
+
 public enum TeamColor {
     RED("Red", "§c", ChatColor.RED, Material.RED_WOOL),
     BLUE("Blue", "§9", ChatColor.BLUE, Material.BLUE_WOOL),
@@ -23,5 +25,44 @@ public enum TeamColor {
 
     public String tag() {
         return code + "§l" + display.toUpperCase();
+    }
+
+    /** Whether this mode names its sides (Cops/Robbers, Runners/Hunters) instead of using colors. */
+    public static boolean named(Mode m) {
+        return m == Mode.COPSANDROBBERS || m.isHunt();
+    }
+
+    /** The teams players can pick from in the team menu for this mode. */
+    public static List<TeamColor> pickable(Mode m) {
+        if (m == Mode.COPSANDROBBERS) return List.of(Match.COPS, Match.ROBBERS);
+        return List.of(values());
+    }
+
+    /** What this team is called in the given mode: Cops/Robbers, Runners/Hunters, or its color. */
+    public String label(Mode m) {
+        if (m == Mode.COPSANDROBBERS) {
+            if (this == Match.COPS) return "Cops";
+            if (this == Match.ROBBERS) return "Robbers";
+        }
+        if (m.isHunt()) {
+            if (this == Role.RUNNER.team) return m.runners();
+            if (this == Role.HUNTER.team) return m.hunters();
+        }
+        return display;
+    }
+
+    /** "the Red team" / "the Cops", for sentences like "joined the ..." (no leading "the"). */
+    public String phrase(Mode m) {
+        return code + "§l" + label(m) + (named(m) ? "" : " §7team");
+    }
+
+    public String tag(Mode m) {
+        return code + "§l" + label(m).toUpperCase();
+    }
+
+    /** The team this player picked, or null if they picked nothing or a team this mode doesn't have. */
+    public static TeamColor picked(Party party, java.util.UUID id) {
+        TeamColor t = party.teams.get(id);
+        return t != null && pickable(party.mode).contains(t) ? t : null;
     }
 }

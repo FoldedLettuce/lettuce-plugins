@@ -249,7 +249,8 @@ public class GameListener implements Listener {
 
         // map editing: hotbar items are just blocks and tools here
         if (plugin.sg().isEditor(p) || plugin.zombies().isEditor(p) || plugin.zombies().isGameWorld(p.getWorld())
-                || plugin.football().isEditor(p) || plugin.football().isGameWorld(p.getWorld())) return;
+                || plugin.football().isEditor(p) || plugin.football().isGameWorld(p.getWorld())
+                || plugin.partyGames().isGameWorld(p.getWorld())) return;
 
         // waiting area
         if (!canBuild(p) && a != Action.PHYSICAL) e.setCancelled(true);
@@ -269,7 +270,7 @@ public class GameListener implements Listener {
             case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
             case "spectate" -> plugin.spectate(p);
             case "sitout" -> plugin.parties().toggleSitOut(p);
-            case "leaderboard" -> plugin.menus().openLeaderboard(p, Stats.Board.WINS, "all");
+            case "leaderboard" -> plugin.menus().openLeaderboard(p, Stats.Board.WINS, plugin.stats().menuMode(p));
             default -> {
             }
         }
@@ -617,7 +618,8 @@ public class GameListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player victim) || plugin.zombies().isGameWorld(victim.getWorld())
-                || plugin.football().isGameWorld(victim.getWorld())) return;
+                || plugin.football().isGameWorld(victim.getWorld())
+                || plugin.partyGames().isGameWorld(victim.getWorld())) return;
         Match m = plugin.matchFor(victim.getWorld());
         if (m == null) {
             e.setCancelled(true);
@@ -663,7 +665,8 @@ public class GameListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p) || plugin.zombies().isGameWorld(p.getWorld())
-                || plugin.football().isGameWorld(p.getWorld())) return;
+                || plugin.football().isGameWorld(p.getWorld())
+                || plugin.partyGames().isGameWorld(p.getWorld())) return;
         Match m = plugin.matchFor(p.getWorld());
         if (m == null) {
             if (e.getCause().name().equals("VOID")) {
@@ -698,6 +701,10 @@ public class GameListener implements Listener {
         if (m.mode == Mode.COPSANDROBBERS) {
             m.copsDeath(p, msg);
             if (voidDeath && !m.alive.contains(p.getUniqueId())) p.teleport(m.world.getSpawnLocation().add(0, 10, 0));
+            return;
+        }
+        if (m.hs != null) {
+            m.hs.found(p);
             return;
         }
         if (m.mode == Mode.ONEINTHECHAMBER) {

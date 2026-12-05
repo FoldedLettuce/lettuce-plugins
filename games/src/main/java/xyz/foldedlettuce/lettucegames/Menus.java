@@ -354,8 +354,13 @@ public class Menus implements Listener {
             boolean ready = party.ready.contains(id);
             List<String> lore = new ArrayList<>();
             lore.add(Party.sittingOut(id) ? "§e⏸ Sitting out" : ready ? "§a✔ Ready" : "§c✖ Not ready");
-            TeamColor t = party.teams.get(id);
-            lore.add("§7Team: " + (t == null ? "§fNone" : t.code + t.display));
+            if (party.mode == Mode.FOOTBALL) {
+                String fb = plugin.football().pickName(id);
+                lore.add("§7Team: " + (fb == null ? "§fRandom" : fb));
+            } else if (party.mode != Mode.ZOMBIES && !party.mode.isHunt()) {
+                TeamColor t = TeamColor.picked(party, id);
+                lore.add("§7Team: " + (t == null ? "§fNone" : t.code + t.label(party.mode)));
+            }
             if (leader && !id.equals(v.getUniqueId())) {
                 lore.add("");
                 lore.add("§eLeft-click §7to make leader");
@@ -415,6 +420,8 @@ public class Menus implements Listener {
             case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
             case ZOMBIES -> "§7Map.";
             case FOOTBALL -> "§7Field, clocks, penalties, speed.";
+            case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
+            case PARTYGAMES -> "§7Number of games, game length.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
@@ -425,13 +432,17 @@ public class Menus implements Listener {
             case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
             case ZOMBIES -> "§7Nothing here yet.";
             case FOOTBALL -> "§7Nothing here. Teams: /football team";
+            case HIDEANDSEEK -> "§7Nothing here yet.";
+            case PARTYGAMES -> "§7Nothing here, the minigames are the twist.";
         };
         boolean hunt = party.mode.isHunt();
         String teamLore = switch (party.mode) {
             case MANHUNT, HITMAN -> party.mode.words("§7Pick runner or hunter.");
-            case COPSANDROBBERS -> "§7Pick the Blue team to volunteer as cop.";
+            case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
+            case HIDEANDSEEK -> "§7Pick the Red team to volunteer as seeker.";
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
-            case FOOTBALL -> "§7Whizzers or Claudes: /football team";
+            case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
+            case PARTYGAMES -> "§7Everyone for themselves.";
             default -> "§7Pick a team or play solo.";
         };
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",
@@ -447,7 +458,8 @@ public class Menus implements Listener {
             case TWISTS -> renderSettingList(m, v, Setting.Cat.TWISTS);
             case TEAMS -> {
                 if (hunt) renderRoles(m, v);
-                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL) {
+                else if (party.mode == Mode.FOOTBALL) renderFootballTeams(m, v);
+                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.PARTYGAMES) {
                     set(m, 22, item(party.mode.icon, "§f§lNo team colors here", teamLore), null);
                 } else renderTeams(m, v);
             }
@@ -537,16 +549,28 @@ public class Menus implements Listener {
 
     private void renderTeams(Menu m, Player v) {
         Party party = m.party;
-        int[] slots = {19, 21, 23, 25};
-        TeamColor mine = party.teams.get(v.getUniqueId());
+        Mode md = party.mode;
+        boolean cr = md == Mode.COPSANDROBBERS;
+        List<TeamColor> teams = TeamColor.pickable(md);
+        int[] slots = teams.size() == 2 ? new int[]{20, 24} : new int[]{19, 21, 23, 25};
+        TeamColor mine = TeamColor.picked(party, v.getUniqueId());
         int i = 0;
-        for (TeamColor t : TeamColor.values()) {
+        for (TeamColor t : teams) {
             List<String> lore = new ArrayList<>();
-            lore.add("§7Join the " + t.code + t.display.toLowerCase(Locale.ROOT) + " §7team.");
+            if (cr && t == Match.COPS) {
+                lore.add("§7Volunteer to be a cop.");
+                lore.add("§7Cops get picked from here first.");
+            } else if (cr) {
+                lore.add("§7Play as a robber and break out.");
+                lore.add("§7You only get a badge if there");
+                lore.add("§7aren't enough cops.");
+            } else {
+                lore.add("§7Join the " + t.code + t.display.toLowerCase(Locale.ROOT) + " §7team.");
+            }
             lore.add("");
             int count = 0;
             for (UUID id : party.members) {
-                if (party.teams.get(id) == t) {
+                if (TeamColor.picked(party, id) == t) {
                     Player p = Bukkit.getPlayer(id);
                     lore.add(t.code + "- " + (p == null ? "?" : p.getName()));
                     count++;
@@ -555,11 +579,53 @@ public class Menus implements Listener {
             if (count == 0) lore.add("§8Nobody yet");
             lore.add("");
             lore.add(t == mine ? "§a✔ You're on this team" : party.teamsLocked ? "§cTeams are locked" : "§eClick to join");
-            set(m, slots[i++], glow(item(t.wool, t.tag(), lore), t == mine), "team:" + t.name());
+            Material icon = cr ? (t == Match.COPS ? Material.IRON_BARS : Material.IRON_PICKAXE) : t.wool;
+            set(m, slots[i++], glow(item(icon, t.tag(md), lore), t == mine), "team:" + t.name());
         }
-        set(m, 31, glow(item(Material.WHITE_WOOL, "§f§lNo Team",
-                "§7If nobody picks a team it's", "§7free for all. If others do, you get", "§7put on the smallest team.", "",
-                mine == null ? "§a✔ Selected" : "§eClick to select"), mine == null), "team:NONE");
+        String[] noTeam = cr
+                ? new String[]{"§7No pick: you fill in wherever", "§7needed, cop or robber."}
+                : new String[]{"§7If nobody picks a team it's", "§7free for all. If others do, you get", "§7put on the smallest team."};
+        List<String> noLore = new ArrayList<>(List.of(noTeam));
+        noLore.add("");
+        noLore.add(mine == null ? "§a✔ Selected" : "§eClick to select");
+        set(m, 31, glow(item(Material.WHITE_WOOL, cr ? "§f§lRandom / Fill" : "§f§lNo Team", noLore), mine == null), "team:NONE");
+        if (party.isLeader(v.getUniqueId())) {
+            set(m, 40, item(party.teamsLocked ? Material.IRON_BARS : Material.TRIPWIRE_HOOK,
+                    party.teamsLocked ? "§c§lTeams Locked" : "§a§lTeams Unlocked",
+                    "§7When locked, nobody can switch teams.", "", "§eClick to toggle"), "lock");
+        }
+    }
+
+    /** Football keeps its own picks (same as /football team), shown here as Whizzers / Claudes. */
+    private void renderFootballTeams(Menu m, Player v) {
+        Party party = m.party;
+        String mine = plugin.football().pickKey(v.getUniqueId());
+        int[] slots = {20, 24};
+        Material[] icons = {Material.LIME_WOOL, Material.ORANGE_WOOL};
+        List<String> keys = plugin.football().teamKeys();
+        for (int i = 0; i < keys.size() && i < slots.length; i++) {
+            String key = keys.get(i);
+            String name = plugin.football().teamName(key);
+            List<String> lore = new ArrayList<>();
+            lore.add("§7Play for the " + name + "§7.");
+            lore.add("");
+            int count = 0;
+            for (UUID id : party.members) {
+                if (key.equals(plugin.football().pickKey(id))) {
+                    Player p = Bukkit.getPlayer(id);
+                    lore.add("§7- §f" + (p == null ? "?" : p.getName()));
+                    count++;
+                }
+            }
+            if (count == 0) lore.add("§8Nobody yet");
+            lore.add("");
+            lore.add(key.equals(mine) ? "§a✔ You're on this team" : party.teamsLocked ? "§cTeams are locked" : "§eClick to join");
+            set(m, slots[i], glow(item(icons[i], plugin.football().teamTitle(key), lore),
+                    key.equals(mine)), "fbteam:" + key);
+        }
+        set(m, 31, glow(item(Material.WHITE_WOOL, "§f§lRandom",
+                "§7No pick: you get put wherever", "§7keeps the sides even.", "",
+                mine == null ? "§a✔ Selected" : "§eClick to select"), mine == null), "fbteam:random");
         if (party.isLeader(v.getUniqueId())) {
             set(m, 40, item(party.teamsLocked ? Material.IRON_BARS : Material.TRIPWIRE_HOOK,
                     party.teamsLocked ? "§c§lTeams Locked" : "§a§lTeams Unlocked",
@@ -855,16 +921,29 @@ public class Menus implements Listener {
             case "team" -> {
                 if (party.teamsLocked && !leader) { Msg.send(p, Msg.PARTY, "§cTeams are locked."); return; }
                 if (party.inGame()) { Msg.send(p, Msg.PARTY, "§cWait for the current game to end."); return; }
-                TeamColor before = party.teams.get(p.getUniqueId());
+                TeamColor before = TeamColor.picked(party, p.getUniqueId());
                 TeamColor after = arg.equals("NONE") ? null : TeamColor.valueOf(arg);
+                if (after != null && !TeamColor.pickable(party.mode).contains(after)) return;
                 if (before == after) return;
                 if (after == null) {
                     party.teams.remove(p.getUniqueId());
                     party.broadcast("§e" + p.getName() + " §7left their team §8(no team)");
                 } else {
                     party.teams.put(p.getUniqueId(), after);
-                    party.broadcast("§e" + p.getName() + " §7joined the " + after.code + "§l" + after.display + " §7team.");
+                    party.broadcast("§e" + p.getName() + " §7joined the " + after.phrase(party.mode) + "§7.");
                 }
+                click(p);
+                refreshParty(party);
+            }
+            case "fbteam" -> {
+                if (party.teamsLocked && !leader) { Msg.send(p, Msg.PARTY, "§cTeams are locked."); return; }
+                if (party.inGame()) { Msg.send(p, Msg.PARTY, "§cWait for the current game to end."); return; }
+                String before = plugin.football().pickKey(p.getUniqueId());
+                String after = arg.equals("random") ? null : arg;
+                if (java.util.Objects.equals(before, after)) return;
+                plugin.football().setPick(p.getUniqueId(), after);
+                party.broadcast("§e" + p.getName() + (after == null ? " §7will be put on a random team."
+                        : " §7joined the " + plugin.football().teamName(after) + "§7."));
                 click(p);
                 refreshParty(party);
             }
@@ -898,6 +977,7 @@ public class Menus implements Listener {
                     return;
                 }
                 party.setMode(party.mode.step(right ? 1 : -1));
+                plugin.stats().updateHologramTexts();
                 click(p);
                 party.broadcast("§e" + p.getName() + " §7switched the game mode to §b§l" + party.mode.display);
                 for (Player x : party.online()) plugin.lobbyItems(x);
@@ -947,6 +1027,7 @@ public class Menus implements Listener {
                     }
                     party.setMode(g.mode);
                     party.settings.copyFrom(g);
+                    plugin.stats().updateHologramTexts();
                     party.broadcast("§e" + p.getName() + " §7loaded preset " + (slot + 1) + ".");
                 }
                 click(p);

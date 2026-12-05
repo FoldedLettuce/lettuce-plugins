@@ -50,6 +50,8 @@ public class Match {
     public final int radius;
     /** Survival Games map being played, null in other modes */
     public final String arena;
+    /** the Hide and Seek game, null in other modes */
+    public HideAndSeek hs;
 
     public World world;
     public World nether;
@@ -127,6 +129,7 @@ public class Match {
         return switch (mode) {
             case COPSANDROBBERS -> Setting.CR_MAP;
             case ONEINTHECHAMBER -> Setting.OITC_MAP;
+            case HIDEANDSEEK -> Setting.HS_MAP;
             default -> Setting.SG_MAP;
         };
     }
@@ -304,7 +307,13 @@ public class Match {
     /** Copies the saved arena into a throwaway world, loads it, then drops everyone on the pads. */
     private boolean startArena() {
         SurvivalGames sg = plugin.sg();
-        String problem = arena == null ? "no map is ready (/lg " + (mode == Mode.COPSANDROBBERS ? "cr" : mode == Mode.ONEINTHECHAMBER ? "oitc" : "sg") + " list)." : sg.problem(arena);
+        String lg = switch (mode) {
+            case COPSANDROBBERS -> "cr";
+            case ONEINTHECHAMBER -> "oitc";
+            case HIDEANDSEEK -> "hs";
+            default -> "sg";
+        };
+        String problem = arena == null ? "no map is ready (/lg " + lg + " list)." : sg.problem(arena);
         if (problem != null) {
             party.broadcast("§c" + mode.display + " isn't set up yet: " + problem);
             return false;
@@ -355,16 +364,18 @@ public class Match {
         return teams.get(id) == COPS;
     }
 
-    /** Blue team volunteers get the badge first, then whoever has been a cop least lately. */
+    /** Players who picked Cops get the badge first, then whoever has been a cop least lately. Robbers pickers go last. */
     private void assignCops(List<Player> players) {
         List<UUID> ids = new ArrayList<>();
-        Set<UUID> volunteers = new HashSet<>();
+        Set<UUID> volunteers = new HashSet<>(), avoid = new HashSet<>();
         for (Player p : players) {
             ids.add(p.getUniqueId());
-            if (party.teams.get(p.getUniqueId()) == COPS) volunteers.add(p.getUniqueId());
+            TeamColor want = party.teams.get(p.getUniqueId());
+            if (want == COPS) volunteers.add(p.getUniqueId());
+            else if (want == ROBBERS) avoid.add(p.getUniqueId());
         }
         int cops = Math.min(s.get(Setting.CR_COPS), players.size() - 1);
-        List<UUID> picked = plugin.teamPicker().role("cr-cops", ids, cops, volunteers);
+        List<UUID> picked = plugin.teamPicker().role("cr-cops", ids, cops, volunteers, avoid);
         for (UUID id : ids) teams.put(id, picked.contains(id) ? COPS : ROBBERS);
     }
 
@@ -381,9 +392,21 @@ public class Match {
         if (empty(inv.getLeggings())) inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
         if (empty(inv.getBoots())) inv.setBoots(new ItemStack(Material.IRON_BOOTS));
         if (!inv.contains(Material.IRON_SWORD)) inv.addItem(new ItemStack(Material.IRON_SWORD));
+        if (!inv.contains(Material.STICK)) inv.addItem(baton());
         if (!inv.contains(Material.BOW)) inv.addItem(new ItemStack(Material.BOW));
         if (!inv.contains(Material.ARROW)) inv.addItem(new ItemStack(Material.ARROW, 16));
         if (!inv.contains(Material.COOKED_BEEF)) inv.addItem(new ItemStack(Material.COOKED_BEEF, 16));
+    }
+
+    /** The guard's Baton: a stick with Knockback III, like the original Alcatraz warden kit. */
+    private static ItemStack baton() {
+        ItemStack it = new ItemStack(Material.STICK);
+        org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
+        m.setDisplayName("§6Baton");
+        m.setLore(List.of("§7Knocks robbers back into line"));
+        it.setItemMeta(m);
+        it.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.KNOCKBACK, 3);
+        return it;
     }
 
     /** A lethal hit: cops always come back, robbers go back to their cell or are out. */
@@ -599,7 +622,8 @@ public class Match {
         for (UUID id : roster) {
             Player p = Bukkit.getPlayer(id);
             if (p != null && !Party.sittingOut(id) && plugin.matchFor(p.getWorld()) == null
-                    && !plugin.zombies().busy(p) && !plugin.football().busy(p)) players.add(p);
+                    && !plugin.zombies().busy(p) && !plugin.football().busy(p)
+                    && !plugin.partyGames().busy(p)) players.add(p);
         }
         if (players.isEmpty()) {
             loading = false;
@@ -615,18 +639,24 @@ public class Match {
             useTeams = false;
             assignRoles(players);
         }
+        // cops and robbers sorts everyone itself (assignCops), picks only count as volunteering
+        if (mode == Mode.COPSANDROBBERS) useTeams = false;
         if (useTeams) {
             for (Player p : players) {
                 TeamColor t = party.teams.get(p.getUniqueId());
                 if (t == null) {
                     t = smallestTeam();
-                    p.sendMessage(tag() + "You were put on the " + t.code + t.display + " §7team.");
+                    p.sendMessage(tag() + "You were put on the " + t.phrase(mode) + "§7.");
                 }
                 teams.put(p.getUniqueId(), t);
             }
         }
 
         if (mode == Mode.COPSANDROBBERS) assignCops(players);
+        if (mode == Mode.HIDEANDSEEK) {
+            hs = new HideAndSeek(plugin, this);
+            hs.assign(players);
+        }
 
         // sides = teams, or one per player in free for all
         Map<String, List<Player>> sides = new LinkedHashMap<>();
@@ -667,6 +697,8 @@ public class Match {
             Location spot;
             if (mode == Mode.COPSANDROBBERS) {
                 spot = copsSpot(p.getUniqueId(), isCop(p.getUniqueId()) ? copCount++ : robberCount++);
+            } else if (hs != null) {
+                spot = hs.spot(p.getUniqueId());
             } else if (!pads.isEmpty()) {
                 // pads are saved in order around the circle, so even steps spread everyone out
                 spot = pads.get(spreadPad(padStart, i, n, pads.size())).clone();
@@ -708,6 +740,7 @@ public class Match {
             giveKit(p, true);
             if (mode == Mode.COPSANDROBBERS && isCop(id)) copKit(p);
             if (mode == Mode.ONEINTHECHAMBER) chamberKit(p);
+            if (hs != null) hs.setup(p);
             if (mode.isHunt()) {
                 try {
                     p.setRespawnLocation(null, true);
@@ -720,7 +753,8 @@ public class Match {
             if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
                     && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)
                     && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)
-                    && !plugin.football().busy(p) && !plugin.football().inEditMap(p)) addSpectator(p);
+                    && !plugin.football().busy(p) && !plugin.football().inEditMap(p)
+                    && !plugin.partyGames().busy(p)) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (world != null) world.removePluginChunkTickets(plugin);
@@ -733,6 +767,7 @@ public class Match {
         if (mode.isHunt()) huntBegin();
         if (mode == Mode.BINGO) bingoSetup();
         if (mode == Mode.DEATHSHUFFLE) dshSetup();
+        if (hs != null) hs.start();
         twistsBegin();
 
         int grace = s.get(Setting.GRACE);
@@ -759,6 +794,9 @@ public class Match {
             if (mode == Mode.COPSANDROBBERS && alive.contains(p.getUniqueId())) {
                 boolean cop = isCop(p.getUniqueId());
                 p.sendTitle(cop ? "§9§lYou're a Cop!" : "§c§lYou're a Robber!", cop ? "§7Stop every escape" : "§7Get to the escape point", 5, 60, 10);
+            } else if (hs != null && alive.contains(p.getUniqueId())) {
+                boolean seeker = hs.isSeeker(p.getUniqueId());
+                p.sendTitle(seeker ? "§c§lYou're a Seeker!" : "§9§lYou're a Hider!", seeker ? "§7Find every hider" : "§7Pick a block and blend in", 5, 60, 10);
             } else if (psub == null) {
                 Role r = roleOf(p.getUniqueId());
                 psub = r == Role.RUNNER
@@ -802,6 +840,8 @@ public class Match {
             case DEATHSHUFFLE -> "§7 Every round you get a way to die. Pull it off before time runs out! §c/leave §7to quit.";
             case ZOMBIES -> "§7 /leave to quit.";
             case FOOTBALL -> "§7 /leave to quit.";
+            case HIDEANDSEEK -> "§7 Hiders are blocks, standing still makes them solid. Seekers hit blocks to find them. §c/leave §7to quit.";
+            case PARTYGAMES -> "§7 /leave to quit.";
         });
         broadcast(" ");
 
@@ -999,6 +1039,9 @@ public class Match {
             if (ended) return;
         } else if (mode == Mode.ONEINTHECHAMBER) {
             tickChamber();
+        } else if (hs != null) {
+            hs.tick();
+            if (ended) return;
         }
         tickRandomOp();
         tickTwists();
@@ -1237,9 +1280,20 @@ public class Match {
     public boolean isFrozen(UUID id) {
         if (!alive.contains(id)) return false;
         if (mode == Mode.BINGO) return bingo != null && elapsed < previewEnd;
+        if (hs != null) return hs.frozen(id);
         if (!mode.isHunt()) return false;
         if (iced.containsKey(id) || seen.contains(id)) return true;
         return elapsed < (isRunner(id) ? runnersFreeAt : huntersFreeAt);
+    }
+
+    /** Standing still on purpose (a solid hider), so it doesn't count as AFK. */
+    public boolean idleOk(UUID id) {
+        return hs != null && hs.isSolid(id);
+    }
+
+    /** Whether this game counts toward stats (2+ sides when it started). */
+    public boolean counted() {
+        return counted;
     }
 
     public boolean freezeTag() {
@@ -2118,7 +2172,7 @@ public class Match {
     public String sideName(String side) {
         try {
             TeamColor t = TeamColor.valueOf(side);
-            return t.code + "§l" + t.display;
+            return t.code + "§l" + t.label(mode);
         } catch (IllegalArgumentException e) {
             try {
                 return colored(UUID.fromString(side));
@@ -3192,7 +3246,8 @@ public class Match {
                 Role r = tc == Role.RUNNER.team ? Role.RUNNER : Role.HUNTER;
                 t.setPrefix(tc.code + "[" + r.display(mode) + "] ");
             } else {
-                t.setPrefix(tc.code + "[" + tc.display.charAt(0) + "] ");
+                t.setPrefix(tc.code + "[" + (mode == Mode.COPSANDROBBERS ? (tc == COPS ? "Cop" : tc == ROBBERS ? "Robber" : tc.display)
+                        : String.valueOf(tc.display.charAt(0))) + "] ");
             }
             t.setAllowFriendlyFire(true);
         }
@@ -3272,6 +3327,7 @@ public class Match {
 
     private String timeLine() {
         if (mode == Mode.ONEINTHECHAMBER) return "§fTime: §a" + Msg.time(elapsed);
+        if (hs != null) return hs.timeLine();
         if (mode == Mode.COPSANDROBBERS) return "§fTime Left: §a" + Msg.time(Math.max(0, s.get(Setting.CR_TIME) - elapsed));
         if (mode == Mode.SURVIVALGAMES) {
             return deathmatch ? "§4§lDEATHMATCH" : "§fDeathmatch: §a" + Msg.time(Math.max(0, (dmAt < 0 ? s.get(Setting.SG_DEATHMATCH) : dmAt) - elapsed));
@@ -3359,7 +3415,9 @@ public class Match {
             for (UUID id : alive) lines.add(colored(id) + " §c" + "❤".repeat(Math.max(0, lives.getOrDefault(id, 1))));
             lines.add("    ");
         }
-        if (teams.isEmpty()) {
+        if (hs != null) {
+            hs.sidebar(lines);
+        } else if (teams.isEmpty()) {
             lines.add("§fPlayers Left: §a" + alive.size());
         } else {
             Map<TeamColor, Integer> left = new LinkedHashMap<>();
@@ -3367,7 +3425,7 @@ public class Match {
             for (TeamColor tc : TeamColor.values()) {
                 if (!teams.containsValue(tc)) continue;
                 Integer c = left.get(tc);
-                lines.add(tc.code + tc.display + ": " + (c == null ? "§c✖" : "§a" + c + " alive"));
+                lines.add(tc.code + tc.label(mode) + ": " + (c == null ? "§c✖" : "§a" + c + " alive"));
             }
         }
         lines.add("   ");
@@ -3381,6 +3439,7 @@ public class Match {
 
     public void eliminate(Player p, String deathMessage, boolean dropItems) {
         UUID id = p.getUniqueId();
+        if (hs != null && alive.contains(id)) hs.undisguise(p);
         if (!alive.remove(id)) return;
         placement.put(id, alive.size() + 1);
         outAt.put(id, elapsed);
@@ -3531,7 +3590,7 @@ public class Match {
         return who + " " + base;
     }
 
-    private void checkWin() {
+    void checkWin() {
         if (ended) return;
         if (mode.respawns()) {
             // nobody gets knocked out in these, the game only ends on its own terms
@@ -3805,6 +3864,7 @@ public class Match {
     public void end(String winningSide, String reason) {
         if (ended) return;
         ended = true;
+        if (hs != null) hs.stop();
         if (loadTask != null) loadTask.cancel();
         if (secondTask != null) secondTask.cancel();
         if (trackerTask != null) trackerTask.cancel();
@@ -3862,13 +3922,16 @@ public class Match {
         } else if (mode.isHunt()) {
             Role r = teams.get(winners.get(0)) == Role.RUNNER.team ? Role.RUNNER : Role.HUNTER;
             winnerText = "§6Winners: " + r.code() + "§l" + r.plural(mode) + (reason != null ? " §7- " + reason : "");
+        } else if (hs != null) {
+            winnerText = hs.winnerText(winners, reason);
         } else if (teams.isEmpty()) {
             winnerText = "§6Winner: " + colored(winners.get(0));
         } else {
             TeamColor t = teams.get(winners.get(0));
             StringBuilder sb = new StringBuilder();
             for (UUID w : winners) { if (sb.length() > 0) sb.append("§7, "); sb.append(colored(w)); }
-            winnerText = "§6Winner: " + t.code + "§l" + t.display + " Team §7(" + sb + "§7)";
+            winnerText = (TeamColor.named(mode) ? "§6Winners: " + t.code + "§l" + t.label(mode) : "§6Winner: " + t.code + "§l" + t.display + " Team")
+                    + " §7(" + sb + "§7)";
         }
 
         broadcast(" ");
@@ -3879,6 +3942,7 @@ public class Match {
         if (!top.isEmpty() && top.get(0).getValue() > 0) {
             broadcast("   §6Most Kills: " + colored(top.get(0).getKey()) + " §7(" + top.get(0).getValue() + ")");
         }
+        if (hs != null) hs.endLines().forEach(this::broadcast);
         broadcast("   §7Game length: §f" + Msg.time(elapsed) + (mode == Mode.RIC ? " §8• §7Drops: §f" + dropCount : ""));
         Msg.to(spectatorsAndAlive(), "   §aSeed: §f" + world.getSeed());
         broadcast(" ");

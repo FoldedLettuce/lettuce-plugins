@@ -2,9 +2,9 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek, Party Games
 
-**Current version:** 2.58.0
+**Current version:** 2.66.0
 
 ## Building
 
@@ -19,6 +19,7 @@ Releases before this repo were compiled against hand-written API stubs, because 
 ## Layout
 
 - `src/main/java/xyz/foldedlettuce/lettucegames/`: all the code
+  - `HideAndSeek`, `HideAndSeekListener`: Hide and Seek disguises, solid blocks, seeker hits and the block picker
   - `LettuceGames`: main class, commands, lobby items
   - `Match`: one running game (every mode's logic lives here)
   - `Mode`, `Setting`, `GameSettings`: modes, every setting and default, and per-mode values
@@ -46,13 +47,14 @@ Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml
 ## Stats
 
 Every mode records to `/stats` and the leaderboards. Zombies is co-op, so it has no wins (its kills stay out of the overall
-kill totals) and has a Highest Round board. Football practice and Zombies games where a round was skipped don't count.
+kill totals) and has a Highest Round board. Hide and Seek counts hiders found as kills, plus games survived as a
+hider and taunts. Football practice and Zombies games where a round was skipped don't count.
 
 ## Commands
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `partygames`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
@@ -69,7 +71,7 @@ Games map open for editing. An invite lasts until they're uninvited, disconnect 
 
 One robber reaching an escape point wins for the robbers. Cops win if time runs out or every robber is eliminated.
 Pick the Blue team to volunteer as cop. Chests keep whatever the map put in them. The Bow Damage setting (default One shot) makes any
-arrow from the other team kill.
+arrow from the other team kill. Cops also get a Baton, a stick with Knockback III.
 
 Prisons are set up with the Survival Games map tools, and `/lg cr` is the same command as `/lg sg`:
 
@@ -109,8 +111,39 @@ and dying resets your inventory. Starting arrows and arrows per kill are setting
 
 Arenas are set up like Survival Games maps, through `/lg oitc` (`edit`, `middle`, `size`, `spawn` x2 or more, `save`).
 
-Every map belongs to one mode. Survival Games, Cops and Robbers and One in the Chamber never share maps, and
-`/lg sg`, `/lg cr` and `/lg oitc` only list and edit their own.
+## Hide and Seek
+
+Hive style. Hiders pick a block during the 10 second countdown (right-click the name tag) and walk around as that block.
+Standing still for 3 seconds makes a hider **solid**: they snap into the block grid and look like a real block to
+everyone else. Moving breaks out of it. Seekers wait blind at their spot for the hiding time, then hit anything that
+looks out of place. A hit on a solid hider knocks them out of hiding, and enough hits find them. Found hiders become
+seekers (or are eliminated, it's a setting). Seekers win when every hider is found, hiders win if anyone's still hidden
+when the seeking time runs out. In the last minute every hider makes a noise every 15 seconds. Hiders can taunt
+(firework star, 20s cooldown) for bragging rights.
+
+Settings: map, seekers (1-3, the Red team volunteers), hiding time, seeking time, hits to find, found hiders.
+Only the game deals damage, so there's no fall damage and hiders can't hit back. Nothing can be broken.
+
+Maps are set up through `/lg hs`, the same tools as Survival Games:
+
+1. Put the world folder (name it `hs_<something>`) in the server's main directory, then `/lg hs edit <folder>`
+2. `/lg hs middle` and `/lg hs size <blocks>`
+3. `/lg hs spawn` where hiders start (1 or more)
+4. `/lg hs seeker` where seekers wait (optional, the middle is used if there are none)
+5. Look at a block and `/lg hs block` for each block hiders can pick. With none, they get a default set of common blocks
+6. `/lg hs save`
+
+| Command | What it does |
+|---|---|
+| `/lg hs seeker [list\|tp <#>\|delete <#>\|undo\|clear]` | Seeker spots (no word adds one where you stand) |
+| `/lg hs block` | Adds the block you're looking at to the map's disguise list |
+| `/lg hs block [list\|delete <#>\|undo\|clear]` | Manage the disguise list |
+
+Blocks the client draws as block entities (chests, signs, beds, banners, heads, shulker boxes) can't be disguises,
+they'd be invisible.
+
+Every map belongs to one mode. Survival Games, Cops and Robbers, One in the Chamber and Hide and Seek never share maps,
+and `/lg sg`, `/lg cr`, `/lg oitc` and `/lg hs` only list and edit their own.
 
 ## Survival Games maps
 
@@ -183,6 +216,27 @@ Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted int
 Teams: sides are picked by `TeamPicker`, which remembers recent games (`teams.yml`) and favors new teammate combos, and gives the all-time offense spot to whoever has had it least lately. Cops and Robbers cops and the Manhunt runner rotate the same way. `/football team` picks still win.
 
 Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.
+
+## Party Games
+
+Hypixel's Party Games: all 26 minigames. A match plays a run of them (Minigames setting: 3 to 26, default 8, no
+repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars (ties share), most stars at the end
+wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
+minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
+
+There's nothing to set up. Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards) and every minigame
+builds its own arena in it, 400 blocks apart, when its round starts.
+
+Minigames: Animal Slaughter, Anvil Spleef, Avalanche, Bombardment, Cannon Painting, Chicken Rings, Dive, Fire Leapers,
+Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, Lawn Moower, Minecart Racing, Pig Fishing,
+Pig Jousting, RPG-16, Shooting Range, Spider Maze, Super Sheep, The Floor Is Lava, Trampolinio, Volcano, Workshop.
+Pig Jousting and RPG-16 need 2 players and are left out of solo games.
+
+Knocked-out players spectate from above the arena. Leaving early records the game as last place.
+
+Admin testing (`lettucegames.admin`): `/lg partygames list`, `/lg partygames play <minigame...|all>` (starts right
+away with everyone in the waiting area, playing only those, works alone), `/lg partygames skip` (ends the current
+minigame) and `/lg partygames end`.
 
 ## Dropper respawn facing
 
