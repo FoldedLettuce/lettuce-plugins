@@ -82,6 +82,25 @@ Prisons are set up with the Survival Games map tools, and `/lg cr` is the same c
 `spawn`, `cop` and `escape` each take `list`, `tp <#>` and `delete <#>` to fix one spot (`undo` and `clear` still work).
 No blocks can be broken during a Cops and Robbers game.
 
+### Prison features
+
+Old prison maps ran their doors, stairs and alarms from datapacks or command blocks, which don't load in a game copy.
+LettuceGames does those itself:
+
+| Command | What it does |
+|---|---|
+| `/lg cr escape radius <blocks>` | How close a robber has to get to an escape point (default 2.5) |
+| `/lg cr pad from`, then `/lg cr pad to [staff\|all]` | Teleport pad: stepping on the first spot sends you to the second. `staff` = cops and robbers with clearance |
+| `/lg cr pad [list\|tp <#>\|delete <#>\|undo\|clear]` | Manage pads |
+| `/lg cr clearance [list\|tp <#>\|delete <#>\|undo\|clear]` | Spots that give a robber staff clearance until they're caught (no word adds one here) |
+| `/lg cr alarm [list\|tp <#>\|delete <#>\|undo\|clear]` | Spots that alert the cops when a robber without clearance steps on them |
+| `/lg cr secret <button\|open> [x y z]` | Secret passage: once every button has been pressed, every open block turns to air. Looks at the block if no x y z. Run again on the same block to remove it |
+| `/lg cr secret [list\|clear]` | Show or reset the secret passage |
+| `/lg cr import [radius]` | Podcrash maps (CrimeCore) mark everything with `crime_marker_*` armor stands. This reads them and sets up cells, cop spot, escape (radius 11), pads, clearance, alarm and the secret passage, plus middle and size if those aren't set |
+
+For Podcrash's Escape from Alcatraz: `/lg cr edit cr_alcatraz`, `/lg cr import`, `/lg cr save`. Use the Lettuce copy of the
+world, it has markers for all 24 cells and the secret passage (the original only marks 4 cells).
+
 ## One in the Chamber
 
 3 lives, Swiftness II, a wooden sword, a bow and 1 arrow. Any arrow or sword hit kills, each kill earns an arrow,

@@ -386,6 +386,7 @@ public class Match {
     public void copsDeath(Player p, String msg) {
         UUID id = p.getUniqueId();
         if (respawning.contains(id)) return;
+        if (!isCop(id)) plugin.prison().caught(this, id);
         if (isCop(id)) down(p, "§c☠ " + msg, true);
         else if (s.get(Setting.CR_CAUGHT) == 0) down(p, "§c☠ " + msg + " §7(back to the cell)", false);
         else eliminate(p, msg, true);

@@ -222,10 +222,67 @@ public class SurvivalGames implements Listener {
         return out;
     }
 
+    /** How close a robber has to get to an escape point, in blocks. */
+    public double escapeRadius(String map) {
+        return data.getDouble(key(map, "escape-radius"), 2.5);
+    }
+
+    /** A spot that sends whoever steps on it somewhere else. */
+    public record Pad(Location from, Location to, boolean staffOnly, boolean keepFacing) {}
+
+    /** Saved as "fromX,fromY,fromZ>toX,toY,toZ[,yaw]>all|staff". */
+    public List<Pad> pads(String map, World w) {
+        List<Pad> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "pads"))) {
+            String[] parts = s.split(">");
+            if (parts.length < 3) continue;
+            try {
+                Location to = read(w, parts[1]);
+                String[] t = parts[1].split(",");
+                boolean facing = t.length > 3;
+                if (facing) to.setYaw(Float.parseFloat(t[3]));
+                out.add(new Pad(read(w, parts[0]), to, parts[2].equals("staff"), facing));
+            } catch (RuntimeException ignored) {
+                // a hand-edited line that doesn't parse
+            }
+        }
+        return out;
+    }
+
+    public List<Location> clearanceSpots(String map, World w) {
+        List<Location> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "clearance"))) out.add(read(w, s));
+        return out;
+    }
+
+    public List<Location> alarmSpots(String map, World w) {
+        List<Location> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "alarm"))) out.add(read(w, s));
+        return out;
+    }
+
+    private static List<Block> blocks(World w, List<String> saved) {
+        List<Block> out = new ArrayList<>();
+        for (String s : saved) {
+            String[] a = s.split(",");
+            out.add(w.getBlockAt(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])));
+        }
+        return out;
+    }
+
+    public List<Block> secretButtons(String map, World w) {
+        return blocks(w, data.getStringList(key(map, "secret-buttons")));
+    }
+
+    public List<Block> secretOpen(String map, World w) {
+        return blocks(w, data.getStringList(key(map, "secret-open")));
+    }
+
     private boolean atEscape(String map, Location l) {
         for (String s : data.getStringList(key(map, "escape"))) {
             Location e = read(l.getWorld(), s);
-            if (Math.abs(l.getY() - e.getY()) <= 3 && Math.hypot(l.getX() - e.getX(), l.getZ() - e.getZ()) <= 2.5) return true;
+            double r = escapeRadius(map);
+            if (Math.abs(l.getY() - e.getY()) <= Math.max(3, r) && Math.hypot(l.getX() - e.getX(), l.getZ() - e.getZ()) <= r) return true;
         }
         return false;
     }
@@ -451,6 +508,15 @@ public class SurvivalGames implements Listener {
         if (type == Mode.COPSANDROBBERS) {
             out.add(c + "cop [list|tp <#>|delete <#>|undo|clear] §7- cop spawns (no word adds one here)");
             out.add(c + "escape [list|tp <#>|delete <#>|undo|clear] §7- escape points (no word adds one here)");
+            out.add(c + "escape radius <blocks> §7- how close robbers have to get (default 2.5)");
+            out.add(c + "pad from §7- stand on a teleport pad's trigger");
+            out.add(c + "pad to [staff|all] §7- finish it with the destination where you stand (staff = cops + clearance)");
+            out.add(c + "pad [list|tp <#>|delete <#>|undo|clear] §7- teleport pads");
+            out.add(c + "clearance [list|tp <#>|delete <#>|undo|clear] §7- spots that give robbers staff clearance");
+            out.add(c + "alarm [list|tp <#>|delete <#>|undo|clear] §7- spots that alert cops when a robber steps on them");
+            out.add(c + "secret <button|open> [x y z] §7- secret passage: every button pressed turns the open blocks to air");
+            out.add(c + "secret [list|clear] §7- show or reset the secret passage");
+            out.add(c + "import [radius] §7- read a Podcrash map's markers and set all of this up");
         }
         if (type == Mode.SURVIVALGAMES) out.add(c + "lever §7- set the lift lever you're looking at");
         out.add(c + "size <blocks> §7- border width");
@@ -474,7 +540,7 @@ public class SurvivalGames implements Listener {
         if (args.length > 3 && args[1].equalsIgnoreCase("name")) return out;
         if (args.length == 2) {
             out.addAll(List.of("list", "edit", "join", "area", "invite", "uninvite", "remove", "name", "middle", "spawn", "undo", "clear", "size", "save", "help"));
-            if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape"));
+            if (commandType(args[0]) == Mode.COPSANDROBBERS) out.addAll(List.of("cop", "escape", "pad", "clearance", "alarm", "secret", "import"));
             if (commandType(args[0]) == Mode.SURVIVALGAMES) out.add("lever");
         } else if (args.length == 3) {
             switch (args[1].toLowerCase(Locale.ROOT)) {
@@ -497,7 +563,11 @@ public class SurvivalGames implements Listener {
                 }
                 case "name" -> out.add("clear");
                 case "spawn" -> out.addAll(List.of("list", "tp", "delete"));
-                case "cop", "escape" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
+                case "cop", "clearance", "alarm" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear"));
+                case "escape" -> out.addAll(List.of("list", "tp", "delete", "undo", "clear", "radius"));
+                case "pad" -> out.addAll(List.of("from", "to", "list", "tp", "delete", "undo", "clear"));
+                case "secret" -> out.addAll(List.of("button", "open", "list", "clear"));
+                case "import" -> out.addAll(List.of("128", "256", "320", "480"));
                 case "remove" -> out.addAll(namesOf(commandType(args[0])));
                 case "size" -> out.addAll(List.of("60", "100", "150", "300", "400", "600", "800"));
                 default -> {
@@ -508,6 +578,15 @@ public class SurvivalGames implements Listener {
                 && listFor(args[1]) != null && editing() != null) {
             int count = data.getStringList(key(target(), listFor(args[1]))).size();
             for (int i = 1; i <= count; i++) out.add(String.valueOf(i));
+        }
+        if (args.length == 4 && args[1].equalsIgnoreCase("pad") && args[2].equalsIgnoreCase("to")) out.addAll(List.of("staff", "all"));
+        if (args.length == 4 && args[1].equalsIgnoreCase("escape") && args[2].equalsIgnoreCase("radius")) out.addAll(List.of("2.5", "5", "8", "11"));
+        if (args.length >= 4 && args.length <= 6 && args[1].equalsIgnoreCase("secret")
+                && (args[2].equalsIgnoreCase("button") || args[2].equalsIgnoreCase("open"))) {
+            Player looker = null;
+            for (Player o : Bukkit.getOnlinePlayers()) if (isEditor(o)) looker = o;
+            Block b = looker == null ? null : looker.getTargetBlockExact(6);
+            if (b != null) out.add(String.valueOf(args.length == 4 ? b.getX() : args.length == 5 ? b.getY() : b.getZ()));
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
@@ -522,7 +601,9 @@ public class SurvivalGames implements Listener {
             for (String n : namesOf(type)) {
                 String problem = problem(n);
                 s.sendMessage("§f" + n + (title(n).equals(n) ? "" : " §7\"§f" + title(n) + "§7\"") + (worldOf(n).equals(n) ? "" : " §8(in " + worldOf(n) + ")") + " §7spawns: §f" + data.getStringList(key(n, "spawns")).size()
-                        + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size() : "")
+                        + (type == Mode.COPSANDROBBERS ? " §7cops: §f" + data.getStringList(key(n, "cops")).size() + " §7escapes: §f" + data.getStringList(key(n, "escape")).size()
+                        + " §7pads: §f" + data.getStringList(key(n, "pads")).size()
+                        + (data.getStringList(key(n, "secret-buttons")).isEmpty() ? "" : " §7secret: §f" + data.getStringList(key(n, "secret-buttons")).size() + " buttons") : "")
                         + " §7size: §f" + radius(n) * 2
                         + (type == Mode.SURVIVALGAMES ? " §7lift: §f" + (data.contains(key(n, "lever")) ? "set" : "none") : "")
                         + (problem == null ? " §aready" : " §enot ready: " + problem));
@@ -581,7 +662,7 @@ public class SurvivalGames implements Listener {
         }
         String map = target();
         if (!sub.equals("save") && wrongType(p, map, type)) return;
-        if (((sub.equals("cop") || sub.equals("escape")) && type != Mode.COPSANDROBBERS)
+        if ((CR_ONLY.contains(sub) && type != Mode.COPSANDROBBERS)
                 || (sub.equals("lever") && type != Mode.SURVIVALGAMES)) {
             help(p, type);
             return;
@@ -594,8 +675,18 @@ public class SurvivalGames implements Listener {
                 w.setSpawnLocation(p.getLocation());
                 p.sendMessage("§aMiddle set for " + map + ".");
             }
-            case "spawn", "cop", "escape" -> {
+            case "spawn", "cop", "escape", "clearance", "alarm" -> {
                 if (!spots(p, w, map, type, sub, args)) return;
+            }
+            case "pad" -> {
+                if (!pads(p, w, map, type, args)) return;
+            }
+            case "secret" -> {
+                if (!secret(p, w, map, type, args)) return;
+            }
+            case "import" -> {
+                importMarkers(p, w, map, type, args);
+                return;
             }
             case "lever" -> {
                 Block b = p.getTargetBlockExact(6);
@@ -647,6 +738,9 @@ public class SurvivalGames implements Listener {
             case "spawn" -> "spawns";
             case "cop" -> "cops";
             case "escape" -> "escape";
+            case "clearance" -> "clearance";
+            case "alarm" -> "alarm";
+            case "pad" -> "pads";
             default -> null;
         };
     }
@@ -654,10 +748,28 @@ public class SurvivalGames implements Listener {
     /** /lg cr spawn|cop|escape [list|tp #|delete #|undo|clear]. No word adds one. @return true if the list changed */
     private boolean spots(Player p, World w, String map, Mode type, String sub, String[] args) {
         String what = listFor(sub);
-        String label = sub.equals("cop") ? "cop spot" : sub.equals("escape") ? "escape point" : type == Mode.COPSANDROBBERS ? "cell" : "spawn";
+        String label = switch (sub) {
+            case "cop" -> "cop spot";
+            case "escape" -> "escape point";
+            case "clearance" -> "clearance spot";
+            case "alarm" -> "alarm spot";
+            default -> type == Mode.COPSANDROBBERS ? "cell" : "spawn";
+        };
         String base = cmd(type) + " " + sub;
         String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         List<String> list = new ArrayList<>(data.getStringList(key(map, what)));
+        if (sub.equals("escape") && action.equals("radius")) {
+            try {
+                double r = Double.parseDouble(args[3]);
+                if (r < 1 || r > 30) throw new NumberFormatException();
+                data.set(key(map, "escape-radius"), r);
+                p.sendMessage("§aRobbers escape within §f" + r + " §ablocks of an escape point in " + map + ".");
+                return true;
+            } catch (RuntimeException e) {
+                p.sendMessage("§c" + base + " radius <1-30> §7(now " + escapeRadius(map) + ")");
+                return false;
+            }
+        }
         switch (action) {
             case "" -> {
                 list.add(write(p.getLocation()));
@@ -699,12 +811,238 @@ public class SurvivalGames implements Listener {
                 p.sendMessage("§e" + map + " now has " + list.size() + " " + label + "(s).");
             }
             default -> {
-                p.sendMessage("§c" + base + " [list|tp <#>|delete <#>]");
+                p.sendMessage("§c" + base + " [list|tp <#>|delete <#>" + (sub.equals("escape") ? "|radius <blocks>" : "") + "]");
                 return false;
             }
         }
         data.set(key(map, what), list);
         return true;
+    }
+
+    /** setup words only Cops and Robbers maps have */
+    private static final Set<String> CR_ONLY = Set.of("cop", "escape", "pad", "clearance", "alarm", "secret", "import");
+
+    /** where each editor started a pad with pad from */
+    private final Map<UUID, String> padStart = new HashMap<>();
+
+    private static String blockKey(Block b) {
+        return b.getX() + "," + b.getY() + "," + b.getZ();
+    }
+
+    /** /lg cr pad from | to [staff|all] | list | tp # | delete # | undo | clear. @return true if the list changed */
+    private boolean pads(Player p, World w, String map, Mode type, String[] args) {
+        String base = cmd(type) + " pad";
+        String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        List<String> list = new ArrayList<>(data.getStringList(key(map, "pads")));
+        switch (action) {
+            case "from" -> {
+                padStart.put(p.getUniqueId(), write(p.getLocation()));
+                p.sendMessage("§aPad trigger marked. Go to where it should send people and run §f" + base + " to [staff|all]§a.");
+                return false;
+            }
+            case "to" -> {
+                String from = padStart.remove(p.getUniqueId());
+                if (from == null) {
+                    p.sendMessage("§cStand on the trigger and run §f" + base + " from §cfirst.");
+                    return false;
+                }
+                String who = args.length > 3 && args[3].equalsIgnoreCase("all") ? "all" : "staff";
+                Location l = p.getLocation();
+                list.add(from + ">" + write(l) + "," + Math.round(l.getYaw()) + ">" + who);
+                p.sendMessage("§aAdded pad #" + list.size() + " to " + map + " §7(" + (who.equals("all") ? "anyone" : "cops and robbers with clearance") + ").");
+            }
+            case "", "list" -> {
+                if (list.isEmpty()) p.sendMessage("§e" + map + " has no pads. §7" + base + " from, then " + base + " to");
+                for (int i = 0; i < list.size(); i++) {
+                    String[] parts = list.get(i).split(">");
+                    Location f = read(w, parts[0]), t = read(w, parts[1]);
+                    Msg.tellraw(p, "[" + Msg.button("#" + (i + 1) + " ", "green", base + " tp " + (i + 1), "Teleport to the trigger") + ","
+                            + Msg.plain(f.getBlockX() + ", " + f.getBlockY() + ", " + f.getBlockZ() + " → " + t.getBlockX() + ", " + t.getBlockY() + ", " + t.getBlockZ()
+                            + (parts.length > 2 && parts[2].equals("all") ? " (anyone)" : " (staff)"), "gray") + "]");
+                }
+                return false;
+            }
+            case "tp", "delete" -> {
+                int n;
+                try {
+                    n = Integer.parseInt(args.length > 3 ? args[3] : "");
+                } catch (NumberFormatException e) {
+                    n = 0;
+                }
+                if (n < 1 || n > list.size()) {
+                    p.sendMessage("§c" + base + " " + action + " <1-" + list.size() + "> §7(see " + base + " list)");
+                    return false;
+                }
+                if (action.equals("tp")) {
+                    p.teleport(read(w, list.get(n - 1).split(">")[0]));
+                    p.sendMessage("§aAt the trigger of pad #" + n + ". §7Delete it with §f" + base + " delete " + n);
+                    return false;
+                }
+                list.remove(n - 1);
+                p.sendMessage("§eDeleted pad #" + n + ". " + list.size() + " left.");
+            }
+            case "undo", "clear" -> {
+                if (action.equals("clear")) list.clear();
+                else if (!list.isEmpty()) list.remove(list.size() - 1);
+                p.sendMessage("§e" + map + " now has " + list.size() + " pad(s).");
+            }
+            default -> {
+                p.sendMessage("§c" + base + " <from|to [staff|all]|list|tp <#>|delete <#>|undo|clear>");
+                return false;
+            }
+        }
+        data.set(key(map, "pads"), list);
+        return true;
+    }
+
+    /** /lg cr secret button|open [x y z] (or the block you look at) | list | clear. @return true if it changed */
+    private boolean secret(Player p, World w, String map, Mode type, String[] args) {
+        String base = cmd(type) + " secret";
+        String action = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        List<String> buttons = new ArrayList<>(data.getStringList(key(map, "secret-buttons")));
+        List<String> open = new ArrayList<>(data.getStringList(key(map, "secret-open")));
+        switch (action) {
+            case "button", "open" -> {
+                Block b;
+                if (args.length >= 6) {
+                    try {
+                        b = w.getBlockAt(Integer.parseInt(args[3]), Integer.parseInt(args[4]), Integer.parseInt(args[5]));
+                    } catch (NumberFormatException e) {
+                        p.sendMessage("§c" + base + " " + action + " [x y z]");
+                        return false;
+                    }
+                } else {
+                    b = p.getTargetBlockExact(6);
+                }
+                if (b == null) {
+                    p.sendMessage("§cLook at the block (or give x y z) and run it again.");
+                    return false;
+                }
+                List<String> list = action.equals("button") ? buttons : open;
+                String k = blockKey(b);
+                if (list.contains(k)) {
+                    list.remove(k);
+                    p.sendMessage("§eRemoved " + b.getType().name().toLowerCase(Locale.ROOT) + " at " + k + " from the secret " + action + "s.");
+                } else {
+                    list.add(k);
+                    p.sendMessage("§aAdded " + b.getType().name().toLowerCase(Locale.ROOT) + " at " + k + " as a secret " + action
+                            + ". §7Buttons: §f" + buttons.size() + " §7open blocks: §f" + open.size());
+                }
+            }
+            case "", "list" -> {
+                p.sendMessage("§7Secret passage in " + map + ": every button pressed turns the open blocks to air.");
+                p.sendMessage("§7Buttons: §f" + (buttons.isEmpty() ? "none" : String.join("  ", buttons)));
+                p.sendMessage("§7Open blocks: §f" + (open.isEmpty() ? "none" : String.join("  ", open)));
+                return false;
+            }
+            case "clear" -> {
+                buttons.clear();
+                open.clear();
+                p.sendMessage("§eSecret passage cleared in " + map + ".");
+            }
+            default -> {
+                p.sendMessage("§c" + base + " <button|open> [x y z] §7or §c" + base + " <list|clear>");
+                return false;
+            }
+        }
+        data.set(key(map, "secret-buttons"), buttons);
+        data.set(key(map, "secret-open"), open);
+        return true;
+    }
+
+    /**
+     * Podcrash's Cops and Robbers maps (CrimeCore) mark everything with invisible armor stands tagged crime_marker_*.
+     * Loads the chunks around the editor, reads those and fills in cells, cop spot, escape, pads, clearance and alarm.
+     * Also reads crime_marker_secret_button / crime_marker_secret_open, which Lettuce MC's copies of those maps add.
+     */
+    private void importMarkers(Player p, World w, String map, Mode type, String[] args) {
+        int blocks;
+        try {
+            blocks = args.length > 2 ? Integer.parseInt(args[2]) : 320;
+        } catch (NumberFormatException e) {
+            p.sendMessage("§c" + cmd(type) + " import [radius in blocks]");
+            return;
+        }
+        int r = Math.max(2, Math.min(40, (blocks + 15) / 16));
+        List<int[]> chunks = ChunkWork.square(p.getLocation(), r);
+        p.sendMessage("§eLooking for map markers within " + r * 16 + " blocks, hang on...");
+        ChunkWork.load(plugin, w, chunks, 8, () -> {
+            if (Bukkit.getWorld(w.getUID()) != w) return;
+            Map<String, List<org.bukkit.entity.Entity>> byTag = new HashMap<>();
+            for (int[] c : chunks) {
+                for (org.bukkit.entity.Entity e : w.getChunkAt(c[0], c[1]).getEntities()) {
+                    if (!(e instanceof org.bukkit.entity.ArmorStand)) continue;
+                    for (String t : e.getScoreboardTags()) {
+                        if (t.startsWith("crime_marker_")) byTag.computeIfAbsent(t.substring("crime_marker_".length()), k -> new ArrayList<>()).add(e);
+                    }
+                }
+            }
+            if (byTag.isEmpty()) {
+                p.sendMessage("§cNo crime_marker armor stands found. This map has to be set up by hand (" + cmd(type) + " help).");
+                return;
+            }
+            java.util.function.Function<String, List<String>> spotsOf = t -> {
+                List<String> out = new ArrayList<>();
+                for (org.bukkit.entity.Entity e : byTag.getOrDefault(t, List.of())) {
+                    String s = write(e.getLocation());
+                    if (!out.contains(s)) out.add(s);
+                }
+                return out;
+            };
+            List<String> cells = new ArrayList<>(spotsOf.apply("cell"));
+            for (String s : spotsOf.apply("spawn_prisoners")) if (!cells.contains(s)) cells.add(s);
+            List<String> cops = spotsOf.apply("spawn_wardens");
+            List<String> escape = spotsOf.apply("escape");
+            List<String> pads = new ArrayList<>();
+            for (String t : byTag.keySet()) {
+                String dest = byTag.containsKey(t + "_loc") ? t + "_loc"
+                        : t.endsWith("_trigger") && byTag.containsKey(t.substring(0, t.length() - "_trigger".length()))
+                        ? t.substring(0, t.length() - "_trigger".length()) : null;
+                if (dest == null) continue;
+                Location to = byTag.get(dest).get(0).getLocation();
+                String who = t.equals("returntotop") ? "all" : "staff";
+                for (String from : spotsOf.apply(t)) pads.add(from + ">" + write(to) + "," + Math.round(to.getYaw()) + ">" + who);
+            }
+            List<String> buttons = new ArrayList<>(), open = new ArrayList<>();
+            for (org.bukkit.entity.Entity e : byTag.getOrDefault("secret_button", List.of())) buttons.add(blockKey(e.getLocation().getBlock()));
+            for (org.bukkit.entity.Entity e : byTag.getOrDefault("secret_open", List.of())) open.add(blockKey(e.getLocation().getBlock()));
+
+            if (!cells.isEmpty()) data.set(key(map, "spawns"), cells);
+            if (!cops.isEmpty()) data.set(key(map, "cops"), cops);
+            if (!escape.isEmpty()) {
+                data.set(key(map, "escape"), escape);
+                // CrimeCore counted anyone within 11 blocks of the escape marker as out
+                data.set(key(map, "escape-radius"), 11.0);
+            }
+            data.set(key(map, "pads"), pads);
+            data.set(key(map, "clearance"), spotsOf.apply("access"));
+            data.set(key(map, "alarm"), spotsOf.apply("alarm"));
+            if (!buttons.isEmpty() && !open.isEmpty()) {
+                data.set(key(map, "secret-buttons"), buttons);
+                data.set(key(map, "secret-open"), open);
+            }
+            boolean setMiddle = !data.contains(key(map, "middle"));
+            if (setMiddle) {
+                List<Location> all = new ArrayList<>();
+                for (String s : cells) all.add(read(w, s));
+                for (String s : cops) all.add(read(w, s));
+                for (String s : escape) all.add(read(w, s));
+                double minX = all.stream().mapToDouble(Location::getX).min().orElse(0), maxX = all.stream().mapToDouble(Location::getX).max().orElse(0);
+                double minZ = all.stream().mapToDouble(Location::getZ).min().orElse(0), maxZ = all.stream().mapToDouble(Location::getZ).max().orElse(0);
+                double y = cops.isEmpty() ? (all.isEmpty() ? 70 : all.get(0).getY()) : read(w, cops.get(0)).getY();
+                Location mid = new Location(w, Math.floor((minX + maxX) / 2) + 0.5, y, Math.floor((minZ + maxZ) / 2) + 0.5);
+                data.set(key(map, "middle"), write(mid));
+                w.setSpawnLocation(mid);
+                data.set(key(map, "size"), (int) Math.max(maxX - minX, maxZ - minZ) + 80);
+            }
+            persist();
+            refreshMenu();
+            p.sendMessage("§aImported " + map + ": §f" + cells.size() + " §acells, §f" + cops.size() + " §acop spot(s), §f" + escape.size()
+                    + " §aescape(s) (radius 11), §f" + pads.size() + " §apads, §f" + spotsOf.apply("access").size() + " §aclearance, §f"
+                    + spotsOf.apply("alarm").size() + " §aalarm" + (buttons.isEmpty() ? "" : ", secret passage with §f" + buttons.size() + " §abuttons") + ".");
+            if (setMiddle) p.sendMessage("§7Middle and size worked out from the markers (" + radius(map) * 2 + " across). Change them if you like.");
+            p.sendMessage("§7Check with " + cmd(type) + " list, then " + cmd(type) + " save.");
+        });
     }
 
     private boolean saving = false;
