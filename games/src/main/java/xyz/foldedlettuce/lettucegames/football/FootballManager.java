@@ -155,7 +155,7 @@ public class FootballManager implements Listener, TabExecutor {
         }
         FootballGame game = new FootballGame(plugin, this, map, party.settings.get(Setting.FB_HALF) * 60,
                 party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK),
-                party.settings.get(Setting.FB_PI) == 1);
+                party.settings.get(Setting.FB_PI) == 1, party.settings.get(Setting.FB_SACK));
         game.practice = practice;
         game.starters = joining.size();
         if (practice) joining.forEach(p -> game.players.put(p.getUniqueId(), Team.WHIZZERS));
@@ -483,6 +483,8 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage("§7Right-click the snowball to pass or kick. Left-click a flying ball to catch it.");
         s.sendMessage("§7The blue line is the line of scrimmage, yellow is the first down.");
         s.sendMessage("§7Nobody can cross the line before the snap. Sack protection ends if the quarterback crosses it.");
+        s.sendMessage("§7Without the ball, hit an opponent who doesn't have it to block: a small push, no damage.");
+        s.sendMessage("§7With 3 players it's passing only: the quarterback can't run or hand off.");
         s.sendMessage("§7Regular play: punch a teammate behind the line to hand off (once per play).");
         s.sendMessage("§7Defense: hit the ball carrier to down them. Get a pass or kick to take it the other way.");
         s.sendMessage("§7With the ball during a play, §fsneak §7to take a knee.");

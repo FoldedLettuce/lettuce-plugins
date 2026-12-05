@@ -62,6 +62,10 @@ class FootballGame {
     private boolean tryDown;
     private boolean kneeling;
     private final boolean passInterference;
+    /** seconds after the snap the quarterback can't be hit behind the line */
+    private final int sackSeconds;
+    /** when each player last shoved someone, so spam clicking can't launch them */
+    private final Map<UUID, Long> shovedAt = new java.util.HashMap<>();
     /** the quarterback gave the ball to a teammate this play */
     private boolean handedOff;
     /** where the thrown ball has just been, for punch catches */
@@ -111,12 +115,12 @@ class FootballGame {
     private double lastInBounds;
     private Snowball ball;
     private Vector ballWas;
-    private boolean roughing;
     /** progress of the spot of a pass interference foul, or -1000 */
     private double interference = -1000;
 
     FootballGame(LettuceGames plugin, FootballManager manager, String map, int halfSeconds, boolean defenseBoost, int playClockSeconds,
-                 boolean passInterference) {
+                 boolean passInterference, int sackSeconds) {
+        this.sackSeconds = sackSeconds;
         this.passInterference = passInterference;
         this.defenseBoost = defenseBoost;
         this.playClockSeconds = playClockSeconds;
@@ -479,7 +483,6 @@ class FootballGame {
         call = Call.PASS;
         kickReturn = intercepted = caught = thrown = kneeling = rushing = handedOff = false;
         trail.clear();
-        roughing = false;
         interference = -1000;
     }
 
@@ -757,7 +760,7 @@ class FootballGame {
         clockRunning = !tryDown;
         kneeAllowedAt = tick + 20;
         carrier = quarterback;
-        graceEnds = tick + num("sack-grace-seconds", 10) * 20L;
+        graceEnds = tick + sackSeconds * 20L;
         lastInBounds = progress(p.getLocation());
         allItems();
         p.getInventory().setHeldItemSlot(0);
@@ -806,6 +809,12 @@ class FootballGame {
     /** Before the snap nobody crosses the line of scrimmage. Returns where they should be instead, or null. */
     Location hold(Player p, Location from, Location to) {
         Team t = players.get(p.getUniqueId());
+        if (phase == Phase.LIVE && passOnly() && ball == null && !thrown && !kickReturn && !intercepted
+                && p.getUniqueId().equals(carrier) && p.getUniqueId().equals(quarterback)
+                && progress(to) > los) {
+            p.sendActionBar("§cThree players is passing only, the quarterback can't run.");
+            return field.withYard(to, yardOf(los));
+        }
         if (phase != Phase.SET || t == null) return null;
         double margin = field.yards(0.4);
         double at = progress(to);
@@ -817,9 +826,14 @@ class FootballGame {
         return back;
     }
 
+    /** With three players the quarterback has to pass: no running past the line and no handoffs. */
+    private boolean passOnly() {
+        return !practice && players.size() == 3;
+    }
+
     /** The quarterback punching a teammate behind the line hands the ball off for a run. */
     private void handoff(Player from, Player to) {
-        if (handedOff || thrown || kickReturn || intercepted || rushing || call != Call.PASS || ball != null) return;
+        if (passOnly() || handedOff || thrown || kickReturn || intercepted || rushing || call != Call.PASS || ball != null) return;
         if (!from.getUniqueId().equals(carrier) || !from.getUniqueId().equals(quarterback)) return;
         if (progress(from.getLocation()) > los + 0.5 || progress(to.getLocation()) > los + 0.5
                 || !field.inBounds(to.getLocation())) return;
@@ -1084,16 +1098,8 @@ class FootballGame {
         }
         boolean ballCarrier = to.getUniqueId().equals(carrier);
         boolean onQuarterback = !intercepted && !kickReturn && to.getUniqueId().equals(quarterback);
-        if (onQuarterback && graceOn() && progress(to.getLocation()) <= los + 0.5) {
-            // no roughing the kicker: the hit just doesn't count while he's protected
-            if (call != Call.FIELD_GOAL && !roughing) {
-                roughing = true;
-                flagSound();
-                show.flag(to.getLocation(), field.ground(), dressed);
-                broadcast("§e§lFLAG: §7Roughing the passer, " + from.getName() + ".");
-            }
-            return;
-        }
+        // sack protection: the hit just doesn't count
+        if (onQuarterback && graceOn() && progress(to.getLocation()) <= los + 0.5) return;
         if (ballCarrier) {
             broadcast("§f" + to.getName() + " §7is down by contact (§f" + from.getName() + "§7).");
             show.credit(from.getUniqueId(), "tackle", 1);
@@ -1105,6 +1111,7 @@ class FootballGame {
             endAt(at, false);
             return;
         }
+        if (!from.getUniqueId().equals(carrier)) shove(from, to);
         // a receiver hit before the catch. once the quarterback runs past the line it's a running play
         boolean passing = !kickReturn && !intercepted && !caught && call == Call.PASS && b == offense && !onQuarterback;
         if (rushing || !passInterference) passing = false;
@@ -1114,6 +1121,19 @@ class FootballGame {
             show.flag(to.getLocation(), field.ground(), dressed);
             broadcast("§e§lFLAG: §7Pass interference, " + from.getName() + ".");
         }
+    }
+
+    /** A block: knocks an opponent without the ball back, softer than a normal hit and with no damage. */
+    private void shove(Player from, Player to) {
+        Long last = shovedAt.get(from.getUniqueId());
+        if (last != null && tick - last < 10) return;
+        shovedAt.put(from.getUniqueId(), tick);
+        Vector away = to.getLocation().toVector().subtract(from.getLocation().toVector()).setY(0);
+        if (away.lengthSquared() < 0.0001) away = from.getLocation().getDirection().setY(0);
+        if (away.lengthSquared() < 0.0001) return;
+        away.normalize().multiply(plugin.getConfig().getDouble("football.block-knockback", 0.3));
+        to.setVelocity(away.setY(0.2));
+        soundAt(to.getLocation(), "entity.player.attack.knockback", 0.7f, 1.2f);
     }
 
     // ------------------------------------------------------------------ results
@@ -1126,21 +1146,14 @@ class FootballGame {
      * @return true if the penalty replaced the normal result
      */
     private boolean flagged(double result, boolean gained) {
-        boolean pi = interference > -999;
-        if (!roughing && !pi) return false;
-        double spot = los;
-        if (pi) spot = Math.max(los, Math.min(99, interference));
-        if (roughing) {
-            double from = gained ? Math.max(los, result) : los;
-            spot = Math.max(spot, from + Math.min(15, (100 - from) / 2));
-        }
+        if (interference <= -999) return false;
+        double spot = Math.max(los, Math.min(99, interference));
         if (gained && result >= spot && result >= firstDown) return false;
         spot = Math.max(spot, gained ? result : los);
-        String what = roughing ? "Roughing the passer" : "Pass interference";
         clockRunning = false;
         firstAndTen(spot);
         if (clock <= 0) untimedDown = true;
-        deadBall("§e§l" + what, "Automatic first down", 70, this::set);
+        deadBall("§e§lPass interference", "Automatic first down", 70, this::set);
         return true;
     }
 
