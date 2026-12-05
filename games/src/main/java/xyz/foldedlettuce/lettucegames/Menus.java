@@ -415,6 +415,7 @@ public class Menus implements Listener {
             case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
             case ZOMBIES -> "§7Map.";
             case FOOTBALL -> "§7Field, clocks, penalties, speed.";
+            case PARTYGAMES -> "§7Number of games, game length.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
@@ -425,6 +426,7 @@ public class Menus implements Listener {
             case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
             case ZOMBIES -> "§7Nothing here yet.";
             case FOOTBALL -> "§7Nothing here. Teams: /football team";
+            case PARTYGAMES -> "§7Nothing here, the minigames are the twist.";
         };
         boolean hunt = party.mode.isHunt();
         String teamLore = switch (party.mode) {
@@ -432,6 +434,7 @@ public class Menus implements Listener {
             case COPSANDROBBERS -> "§7Pick the Blue team to volunteer as cop.";
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
             case FOOTBALL -> "§7Whizzers or Claudes: /football team";
+            case PARTYGAMES -> "§7Everyone for themselves.";
             default -> "§7Pick a team or play solo.";
         };
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",
@@ -447,7 +450,8 @@ public class Menus implements Listener {
             case TWISTS -> renderSettingList(m, v, Setting.Cat.TWISTS);
             case TEAMS -> {
                 if (hunt) renderRoles(m, v);
-                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL) {
+                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL
+                        || party.mode == Mode.PARTYGAMES) {
                     set(m, 22, item(party.mode.icon, "§f§lNo team colors here", teamLore), null);
                 } else renderTeams(m, v);
             }

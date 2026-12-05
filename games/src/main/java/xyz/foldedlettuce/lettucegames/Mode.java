@@ -33,7 +33,9 @@ public enum Mode {
     ZOMBIES("Zombies", "Zombies", "zombies", Material.ZOMBIE_HEAD, "§2§lZOMBIES",
             "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends."),
     FOOTBALL("Football", "Football", "football", Material.SNOWBALL, "§a§lFOOTBALL",
-            "Whizzers against Claudes, two halves.", "Pass the snowball and score.");
+            "Whizzers against Claudes, two halves.", "Pass the snowball and score."),
+    PARTYGAMES("Party Games", "Party Games", "partygames", Material.CAKE, "§d§lPARTY GAMES",
+            "Hypixel's 26 minigames, a few at a time.", "Top 3 of each get stars, most stars wins.");
 
     public final String display;
     public final String shortName;
@@ -68,6 +70,7 @@ public enum Mode {
             case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
             case ZOMBIES -> "§2§lZOMBIES §8» §7";
             case FOOTBALL -> "§a§lFOOTBALL §8» §7";
+            case PARTYGAMES -> "§d§lPARTY §8» §7";
         };
     }
 
