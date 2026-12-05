@@ -168,28 +168,36 @@ public class FootballManager implements Listener, TabExecutor {
     }
 
     /**
-     * Just the show: loads a field for one player, plays a halftime show and sends them back when it's over. Nothing
-     * counts toward stats.
+     * Just the show: loads a field, lifts everyone on the server who isn't in a game or editing a map into the sky
+     * box, plays a halftime show and sends them back when it's over. Nothing counts toward stats.
      */
-    private void preview(Player p, String act) {
-        if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
-                || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) {
-            p.sendMessage("§cLeave what you're in first.");
+    private void preview(Player starter, String act) {
+        List<Player> watching = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            boolean taken = busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
+                    || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null;
+            if (!taken) watching.add(p);
+        }
+        if (!watching.contains(starter)) {
+            starter.sendMessage("§cLeave what you're in first.");
             return;
         }
         String map = maps.pick("");
         if (map == null) {
-            p.sendMessage("§cNo football field is ready (" + CMD + "list).");
+            starter.sendMessage("§cNo football field is ready (" + CMD + "list).");
             return;
         }
         FootballGame game = new FootballGame(plugin, this, map, 300, false, 0, false, 5);
         game.practice = true;
-        game.starters = 1;
+        game.starters = watching.size();
         game.preview = act;
-        game.players.put(p.getUniqueId(), Team.WHIZZERS);
+        for (Player p : watching) {
+            game.players.put(p.getUniqueId(), Team.WHIZZERS);
+            p.sendMessage(FootballGame.TAG + (p.equals(starter) ? "Loading" : starter.getName() + " is starting a show. Loading")
+                    + " a field for the §f" + act + " §7halftime show...");
+            pack.offer(p);
+        }
         games.add(game);
-        p.sendMessage(FootballGame.TAG + "Loading a field for the §f" + act + " §7halftime show...");
-        pack.offer(p);
         long wait = Math.max(0, plugin.getConfig().getInt("football.resource-pack.wait-seconds", 60));
         awaitPack(game, map, System.currentTimeMillis() + wait * 1000);
     }
@@ -597,7 +605,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage(c + "save §7- save and close the field");
         s.sendMessage(c + "remove <map> §7- take a field off the list");
         s.sendMessage(c + "end §7- end every football game");
-        s.sendMessage(c + "halftime [" + String.join("|", HalftimeShow.ACTS) + "] §7- watch a halftime show (in your game, or on its own if you're not in one; next in rotation if left out)");
+        s.sendMessage(c + "halftime [" + String.join("|", HalftimeShow.ACTS) + "] §7- watch a halftime show (in your game, or if you're not in one it takes everyone on the server who isn't in a game; next in rotation if left out)");
     }
 
     /** Tab completion, args as typed after /lg. */
