@@ -381,9 +381,21 @@ public class Match {
         if (empty(inv.getLeggings())) inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
         if (empty(inv.getBoots())) inv.setBoots(new ItemStack(Material.IRON_BOOTS));
         if (!inv.contains(Material.IRON_SWORD)) inv.addItem(new ItemStack(Material.IRON_SWORD));
+        if (!inv.contains(Material.STICK)) inv.addItem(baton());
         if (!inv.contains(Material.BOW)) inv.addItem(new ItemStack(Material.BOW));
         if (!inv.contains(Material.ARROW)) inv.addItem(new ItemStack(Material.ARROW, 16));
         if (!inv.contains(Material.COOKED_BEEF)) inv.addItem(new ItemStack(Material.COOKED_BEEF, 16));
+    }
+
+    /** The guard's Baton: a stick with Knockback III, like the original Alcatraz warden kit. */
+    private static ItemStack baton() {
+        ItemStack it = new ItemStack(Material.STICK);
+        org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
+        m.setDisplayName("§6Baton");
+        m.setLore(List.of("§7Knocks robbers back into line"));
+        it.setItemMeta(m);
+        it.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.KNOCKBACK, 3);
+        return it;
     }
 
     /** A lethal hit: cops always come back, robbers go back to their cell or are out. */
