@@ -93,7 +93,8 @@ LettuceGames does those itself:
 | Command | What it does |
 |---|---|
 | `/lg cr escape radius <blocks>` | How close a robber has to get to an escape point (default 2.5) |
-| `/lg cr pad from`, then `/lg cr pad to [staff\|all]` | Teleport pad: stepping on the first spot sends you to the second. `staff` = cops and robbers with clearance |
+| `/lg cr pad from`, then `/lg cr pad to [staff\|cops\|all]` | Teleport pad: stepping on the first spot sends you to the second. `staff` = cops and robbers with clearance, `cops` = cops only. Pads on a gold block are always cops only |
+| `/lg cr wall [list\|tp <#>\|delete <#>\|undo\|clear]` | Prison wall corners, added in order walking around (3 or more). With the Death Outside Walls setting on Out for good, a robber who dies outside them is eliminated |
 | `/lg cr pad [list\|tp <#>\|delete <#>\|undo\|clear]` | Manage pads |
 | `/lg cr clearance [list\|tp <#>\|delete <#>\|undo\|clear]` | Spots that give a robber staff clearance until they're caught (no word adds one here) |
 | `/lg cr alarm [list\|tp <#>\|delete <#>\|undo\|clear]` | Spots that alert the cops when a robber without clearance steps on them |

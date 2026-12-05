@@ -195,6 +195,10 @@ public enum Setting {
             new String[]{"One shot: any arrow from the", "other team kills."},
             new String[]{"One shot", "Normal"}, new int[]{1, 0}, 0),
 
+    CR_OUTSIDE(Cat.SETTINGS, "Death Outside Walls", Material.COBBLESTONE_WALL,
+            new String[]{"A robber who dies outside the", "prison walls is out for good.", "Mark the walls with /lg cr wall."},
+            new String[]{"Normal", "Out for good"}, new int[]{0, 1}, 0),
+
     // ---------- one in the chamber ----------
     OITC_MAP(Cat.SETTINGS, "Arena", Material.FILLED_MAP,
             new String[]{"Which map to play."},
@@ -540,7 +544,7 @@ public enum Setting {
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), MAP_SIZE);
-        only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BOW);
+        only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BOW, CR_OUTSIDE);
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);

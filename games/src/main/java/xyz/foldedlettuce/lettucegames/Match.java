@@ -415,6 +415,7 @@ public class Match {
         if (respawning.contains(id)) return;
         if (!isCop(id)) plugin.prison().caught(this, id);
         if (isCop(id)) down(p, "§c☠ " + msg, true);
+        else if (s.get(Setting.CR_OUTSIDE) == 1 && plugin.sg().outsideWalls(arena, p.getLocation())) eliminate(p, msg + " §7(outside the walls, out for good)", true);
         else if (s.get(Setting.CR_CAUGHT) == 0) down(p, "§c☠ " + msg + " §7(back to the cell)", false);
         else eliminate(p, msg, true);
     }
