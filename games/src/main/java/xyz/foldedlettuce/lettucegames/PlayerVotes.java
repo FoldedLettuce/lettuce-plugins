@@ -108,7 +108,7 @@ public class PlayerVotes implements CommandExecutor, Listener {
             m.benchPlayer(t, "was voted AFK");
         }
         plugin.parties().markAfk(t);
-        t.sendTitle("§e§lAFK", "§7You were voted AFK. Move to come back.", 5, 80, 20);
+        t.sendTitle("§e§lAFK", "§7You were voted AFK. Move to come back.", 0, 40, 0);
     }
 
     @EventHandler

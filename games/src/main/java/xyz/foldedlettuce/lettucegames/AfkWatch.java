@@ -17,6 +17,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,9 +27,13 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class AfkWatch implements Listener {
     private static final int WARN_SECONDS = 30;
+    /** Longer than the one second between re-sends, so the title never blinks out. */
+    private static final int STAY_TICKS = 40;
 
     private final LettuceGames plugin;
     private final Map<UUID, Long> lastActive = new ConcurrentHashMap<>();
+    /** Players currently looking at the countdown warning. */
+    private final Set<UUID> warned = ConcurrentHashMap.newKeySet();
 
     public AfkWatch(LettuceGames plugin) {
         this.plugin = plugin;
@@ -48,7 +53,12 @@ public class AfkWatch implements Listener {
                 lastActive.put(id, now);
                 continue;
             }
-            if (Party.sittingOut(id)) continue;
+            if (Party.sittingOut(id)) {
+                warned.remove(id);
+                // re-sent every second so it stays up until they move
+                if (Party.AFK.contains(id)) showAfk(p);
+                continue;
+            }
             Match m = plugin.matchFor(p.getWorld());
             boolean zombie = plugin.zombies().playing(p);
             boolean footballer = plugin.football().playing(p);
@@ -66,11 +76,19 @@ public class AfkWatch implements Listener {
                 else if (footballer) plugin.football().leave(p);
                 else if (playing) m.benchPlayer(p, "went AFK");
                 plugin.parties().markAfk(p);
-                p.sendTitle("§e§lAFK", "§7You're sitting out until you move.", 5, 80, 20);
+                warned.remove(id);
+                showAfk(p);
             } else if (limit > WARN_SECONDS && idle >= limit - WARN_SECONDS) {
-                p.sendActionBar("§cMove or you'll be sat out for AFK in " + (limit - idle) + "s");
+                warned.add(id);
+                p.sendTitle("§c§lAFK?", "§cMove or you'll be sat out in " + (limit - idle) + "s", 0, STAY_TICKS, 0);
+            } else {
+                warned.remove(id);
             }
         }
+    }
+
+    private void showAfk(Player p) {
+        p.sendTitle("§e§lAFK", "§7You're sitting out until you move.", 0, STAY_TICKS, 0);
     }
 
     private void touch(Player p) {
@@ -80,6 +98,8 @@ public class AfkWatch implements Listener {
     /** Looking around or pressing movement keys also brings an AFK player back. */
     private void moved(Player p) {
         touch(p);
+        UUID id = p.getUniqueId();
+        if (warned.remove(id) | Party.AFK.contains(id)) p.resetTitle();
         plugin.parties().returnFromAfk(p);
     }
 
@@ -131,6 +151,7 @@ public class AfkWatch implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         UUID id = e.getPlayer().getUniqueId();
         lastActive.remove(id);
+        warned.remove(id);
         // an automatic sit out doesn't follow them to their next login
         if (Party.AFK.remove(id)) Party.SIT_OUT.remove(id);
     }
