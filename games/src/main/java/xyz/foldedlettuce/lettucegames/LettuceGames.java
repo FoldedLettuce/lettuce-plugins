@@ -54,6 +54,7 @@ public class LettuceGames extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(sg, this);
         prison = new Prison(this);
         Bukkit.getPluginManager().registerEvents(prison, this);
+        Bukkit.getPluginManager().registerEvents(new HideAndSeekListener(this), this);
         cleanupOldWorlds(maps.savedNames());
         zombies = new ZombieManager(this);
         Bukkit.getPluginManager().registerEvents(zombies, this);
@@ -645,8 +646,8 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "zombies", "football", "memory", "hologram", "dropface", "help"));
-        } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc")) {
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "hs", "zombies", "football", "memory", "hologram", "dropface", "help"));
+        } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc") || sub.equals("hs")) {
             options.addAll(sg.complete(args));
         } else if (sub.equals("zombies")) {
             options.addAll(zombies.complete(args));
@@ -675,7 +676,7 @@ public class LettuceGames extends JavaPlugin {
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
         if (limited(s)) {
-            if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "zombies", "football").contains(o));
+            if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "hs", "zombies", "football").contains(o));
             else if (args.length == 2) options.removeIf(o -> !fair(new String[]{args[0], o}));
             else if (!fair(args)) options.clear();
         }
@@ -696,7 +697,7 @@ public class LettuceGames extends JavaPlugin {
         if (FAIR.contains(sub)) return true;
         String next = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help";
         return switch (sub) {
-            case "sg", "cr", "oitc" -> FAIR_MAPS.contains(next);
+            case "sg", "cr", "oitc", "hs" -> FAIR_MAPS.contains(next);
             case "zombies", "football" -> FAIR_MAPS.contains(next) || next.equals("end");
             default -> false;
         };
@@ -774,7 +775,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
                         : "§a" + t.getName() + " is back in.");
             }
-            case "sg", "cr", "oitc" -> sg.command(s, args);
+            case "sg", "cr", "oitc", "hs" -> sg.command(s, args);
             case "zombies" -> zombies.command(s, args);
             case "football" -> football.command(s, args);
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
@@ -837,7 +838,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 if (limited(s)) {
-                    s.sendMessage("§f/lg <sg|cr|oitc|zombies|football> <list|check> §7- map status");
+                    s.sendMessage("§f/lg <sg|cr|oitc|hs|zombies|football> <list|check> §7- map status");
                     s.sendMessage("§7Setup commands need /duty.");
                     return true;
                 }
@@ -847,6 +848,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg sg §7- set up the Survival Games arena");
                 s.sendMessage("§f/lg cr §7- set up a Cops and Robbers prison (pads, clearance, alarms, secrets, import)");
                 s.sendMessage("§f/lg oitc §7- set up a One in the Chamber arena");
+                s.sendMessage("§f/lg hs §7- set up a Hide and Seek map (hider spawns, seeker spots, blocks)");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
                 s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand");

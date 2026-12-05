@@ -33,7 +33,9 @@ public enum Mode {
     ZOMBIES("Zombies", "Zombies", "zombies", Material.ZOMBIE_HEAD, "§2§lZOMBIES",
             "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends."),
     FOOTBALL("Football", "Football", "football", Material.SNOWBALL, "§a§lFOOTBALL",
-            "Whizzers against Claudes, two halves.", "Pass the snowball and score.");
+            "Whizzers against Claudes, two halves.", "Pass the snowball and score."),
+    HIDEANDSEEK("Hide and Seek", "Hide & Seek", "hideandseek", Material.BOOKSHELF, "§d§lHIDE AND SEEK",
+            "Hiders turn into blocks and go solid when still.", "Seekers find them before time runs out.");
 
     public final String display;
     public final String shortName;
@@ -68,12 +70,13 @@ public enum Mode {
             case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
             case ZOMBIES -> "§2§lZOMBIES §8» §7";
             case FOOTBALL -> "§a§lFOOTBALL §8» §7";
+            case HIDEANDSEEK -> "§d§lH&S §8» §7";
         };
     }
 
     /** Modes played on a saved map, each with its own setup command. */
     public boolean isArena() {
-        return this == SURVIVALGAMES || this == COPSANDROBBERS || this == ONEINTHECHAMBER;
+        return this == SURVIVALGAMES || this == COPSANDROBBERS || this == ONEINTHECHAMBER || this == HIDEANDSEEK;
     }
 
     /** Manhunt and Hitman: runners/survivors vs hunters/hitmen. */

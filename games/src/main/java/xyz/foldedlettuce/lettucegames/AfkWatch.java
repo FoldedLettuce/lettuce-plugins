@@ -64,7 +64,7 @@ public class AfkWatch implements Listener {
             boolean footballer = plugin.football().playing(p);
             boolean playing = zombie || footballer || m != null && m.alive.contains(id);
             // can't hold it against them while they're held still, loading or dead
-            if (p.isDead() || (m != null && playing && (m.loading || m.ended || m.isFrozen(id)))) {
+            if (p.isDead() || (m != null && playing && (m.loading || m.ended || m.isFrozen(id) || m.idleOk(id)))) {
                 lastActive.put(id, now);
                 continue;
             }
