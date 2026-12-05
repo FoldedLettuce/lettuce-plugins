@@ -30,7 +30,7 @@ import java.util.UUID;
 class ConcertAct extends HalftimeAct {
     private static final int BEAT = 10;
     /** stage front edge, how deep, how wide */
-    private static final double FRONT = 1, DEPTH = 10, DECK = 1.2;
+    private static final double FRONT = -2, DEPTH = 10, DECK = 1.2;
 
     private record Beam(BlockDisplay display, float phase, int index) {
     }
@@ -87,7 +87,11 @@ class ConcertAct extends HalftimeAct {
         part(0, DECK, back - 0.3, Material.BLACK_CONCRETE, w, 11, 0.5f, false);
         part(0, DECK + 10.6, back - 0.6, Material.SEA_LANTERN, w, 0.3f, 0.2f, true);
         if (c.dressed()) {
-            itemDisplay(spot(0, DECK + 7.2, back - 0.7), item(Material.PAPER, "halftime_screen"), (float) Math.min(10, width * 0.45));
+            float size = (float) Math.min(10, width * 0.45);
+            // item displays face the other way from text, so turn it half way round or the picture is mirrored
+            itemDisplay(spot(0, DECK + 7.2, back - 0.7), item(Material.PAPER, "halftime_screen"), size)
+                    .setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateY((float) Math.PI),
+                            new Vector3f(size, size, size), new Quaternionf()));
         }
         screen = text(spot(0, c.dressed() ? DECK + 1.2 : DECK + 3, back - 0.7), screenText(), c.dressed() ? 2.6f : 4.5f, Color.fromARGB(220, 10, 10, 14));
         // speaker stacks either side
