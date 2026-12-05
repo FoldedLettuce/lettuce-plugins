@@ -8,7 +8,7 @@ import java.util.Set;
 
 /** The game modes. Each has its own settings, sidebar, stats section and rules. */
 public enum Mode {
-    RIC("Random Items Challenge", "Random Items", "ric", Material.CHEST, "§c§lRANDOM ITEM CHALLENGE",
+    RIC("Random Items Challenge", "Random Items", "ric", Material.CHEST, "§c§lRANDOM ITEMS CHALLENGE",
             "Everyone gets a hotbar of random items on a timer.", "Last player or team alive wins."),
     DEATHSWAP("Death Swap", "Death Swap", "deathswap", Material.ENDER_PEARL, "§5§lDEATH SWAP",
             "Every few minutes everyone swaps places.", "Leave a trap behind. Last one alive wins."),
@@ -50,6 +50,25 @@ public enum Mode {
         this.icon = icon;
         this.sidebarTitle = sidebarTitle;
         this.desc = desc;
+    }
+
+    /** Chat prefix for messages about a game of this mode. */
+    public String tag() {
+        return switch (this) {
+            case RIC -> "§c§lRIC §8» §7";
+            case DEATHSWAP -> "§5§lSWAP §8» §7";
+            case BLOCKSHUFFLE -> "§a§lSHUFFLE §8» §7";
+            case MANHUNT -> "§c§lMANHUNT §8» §7";
+            case HITMAN -> "§4§lHITMAN §8» §7";
+            case SPEEDRUN -> "§b§lSPEEDRUN §8» §7";
+            case BINGO -> "§e§lBINGO §8» §7";
+            case DEATHSHUFFLE -> "§4§lDEATH §8» §7";
+            case SURVIVALGAMES -> "§6§lSG §8» §7";
+            case COPSANDROBBERS -> "§9§lC&R §8» §7";
+            case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
+            case ZOMBIES -> "§2§lZOMBIES §8» §7";
+            case FOOTBALL -> "§a§lFOOTBALL §8» §7";
+        };
     }
 
     /** Modes played on a saved map, each with its own setup command. */

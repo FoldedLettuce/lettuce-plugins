@@ -615,7 +615,7 @@ public class Match {
                 TeamColor t = party.teams.get(p.getUniqueId());
                 if (t == null) {
                     t = smallestTeam();
-                    p.sendMessage(Msg.GAME + "You were put on the " + t.code + t.display + " §7team.");
+                    p.sendMessage(tag() + "You were put on the " + t.code + t.display + " §7team.");
                 }
                 teams.put(p.getUniqueId(), t);
             }
@@ -960,7 +960,7 @@ public class Match {
 
         int grace = s.get(Setting.GRACE);
         if (grace > 0 && elapsed == graceEnd()) {
-            broadcast(Msg.GAME + "§c§lGrace period is over! §7PvP is on.");
+            broadcast(tag() + "§c§lGrace period is over! §7PvP is on.");
             for (Player p : viewers()) p.playSound(p.getLocation(), "minecraft:block.note_block.pling", 1f, 0.6f);
         }
 
@@ -1129,21 +1129,7 @@ public class Match {
     }
 
     public String tag() {
-        return switch (mode) {
-            case RIC -> "§c§lRIC §8» §7";
-            case DEATHSWAP -> "§5§lSWAP §8» §7";
-            case BLOCKSHUFFLE -> "§a§lSHUFFLE §8» §7";
-            case MANHUNT -> "§c§lMANHUNT §8» §7";
-            case HITMAN -> "§4§lHITMAN §8» §7";
-            case SPEEDRUN -> "§b§lSPEEDRUN §8» §7";
-            case BINGO -> "§e§lBINGO §8» §7";
-            case DEATHSHUFFLE -> "§4§lDEATH §8» §7";
-            case SURVIVALGAMES -> "§6§lSG §8» §7";
-            case COPSANDROBBERS -> "§9§lC&R §8» §7";
-            case ONEINTHECHAMBER -> "§e§lOITC §8» §7";
-            case ZOMBIES -> "§2§lZOMBIES §8» §7";
-            case FOOTBALL -> "§a§lFOOTBALL §8» §7";
-        };
+        return mode.tag();
     }
 
     /**
@@ -1276,7 +1262,7 @@ public class Match {
         for (Player p : players) {
             Role r = roleOf(p.getUniqueId());
             if (party.roles.get(p.getUniqueId()) != r) {
-                p.sendMessage(Msg.GAME + "You're a " + r.code() + "§l" + r.display(mode) + "§7 this game.");
+                p.sendMessage(tag() + "You're a " + r.code() + "§l" + r.display(mode) + "§7 this game.");
             }
         }
     }
@@ -2533,10 +2519,10 @@ public class Match {
 
     public void voteSkip(Player p) {
         UUID id = p.getUniqueId();
-        if (!Setting.VOTE_SKIP.in(mode)) { p.sendMessage(Msg.GAME + "§cThere's nothing to skip in this mode."); return; }
-        if (!s.on(Setting.VOTE_SKIP)) { p.sendMessage(Msg.GAME + "§cVote skip is off this game."); return; }
-        if (!alive.contains(id)) { p.sendMessage(Msg.GAME + "§cOnly players still in can vote."); return; }
-        if (!roundRunning()) { p.sendMessage(Msg.GAME + "§cWait for the round to start."); return; }
+        if (!Setting.VOTE_SKIP.in(mode)) { p.sendMessage(tag() + "§cThere's nothing to skip in this mode."); return; }
+        if (!s.on(Setting.VOTE_SKIP)) { p.sendMessage(tag() + "§cVote skip is off this game."); return; }
+        if (!alive.contains(id)) { p.sendMessage(tag() + "§cOnly players still in can vote."); return; }
+        if (!roundRunning()) { p.sendMessage(tag() + "§cWait for the round to start."); return; }
         boolean on = skipVotes.add(id);
         if (!on) skipVotes.remove(id);
         skipVotes.retainAll(alive); // votes from players who've since died don't count
@@ -2933,7 +2919,7 @@ public class Match {
         double[] ph = phases[borderPhase];
         if (borderNextAt < 0) borderNextAt = (int) ph[0];
         if (elapsed == borderNextAt - 30) {
-            broadcast(Msg.GAME + "§eThe border starts shrinking in §c30 seconds§e!");
+            broadcast(tag() + "§eThe border starts shrinking in §c30 seconds§e!");
         }
         if (elapsed >= borderNextAt) {
             double target = Math.max(MIN_BORDER, ph[1]);
@@ -2945,7 +2931,7 @@ public class Match {
             world.getWorldBorder().setSize(borderSize, (long) dur);
             if (nether != null) nether.getWorldBorder().setSize(Math.max(MIN_BORDER, borderSize / 8), (long) dur);
             borderNextAt = elapsed + dur + (borderPhase < phases.length ? (int) phases[borderPhase][0] : 0);
-            broadcast(Msg.GAME + "§c§lThe border is shrinking! §7Down to §e±" + (int) (borderSize / 2) + " §7over " + Msg.time(dur) + ".");
+            broadcast(tag() + "§c§lThe border is shrinking! §7Down to §e±" + (int) (borderSize / 2) + " §7over " + Msg.time(dur) + ".");
             for (Player p : viewers()) p.playSound(p.getLocation(), "minecraft:entity.wither.spawn", 0.5f, 1.2f);
         }
     }
@@ -3545,7 +3531,7 @@ public class Match {
             sides.add(t == null ? id.toString() : t.name());
         }
         int left = alive.size();
-        if (left > 0 && left <= 3) broadcast(Msg.GAME + "§e" + left + " §7player" + (left == 1 ? "" : "s") + " left.");
+        if (left > 0 && left <= 3) broadcast(tag() + "§e" + left + " §7player" + (left == 1 ? "" : "s") + " left.");
         if (initialSides >= 2 && sides.size() <= 1) {
             end(sides.isEmpty() ? null : sides.iterator().next(), null);
         } else if (initialSides < 2 && alive.isEmpty()) {
@@ -3569,7 +3555,7 @@ public class Match {
         for (UUID a : alive) { t = Bukkit.getPlayer(a); if (t != null) break; }
         p.teleport(t != null ? t.getLocation() : world.getSpawnLocation());
         toSpectator(p, plugin.getConfig().getString("spectator-default", "ghost").equalsIgnoreCase("ghost"));
-        p.sendMessage(Msg.GAME + "You're spectating. §e/spec §7to teleport, §e/specmode §7to switch walk/fly or noclip, §c/leave §7to go back.");
+        p.sendMessage(tag() + "You're spectating. §e/spec §7to teleport, §e/specmode §7to switch walk/fly or noclip, §c/leave §7to go back.");
     }
 
     // ------------------------------------------------------------------ spectator modes
@@ -3775,7 +3761,7 @@ public class Match {
     public void toggleSpecMode(Player p) {
         boolean toGhost = !ghosts.contains(p.getUniqueId());
         toSpectator(p, toGhost);
-        p.sendMessage(Msg.GAME + (toGhost
+        p.sendMessage(tag() + (toGhost
                 ? "§bWalk/fly mode. §7Double-tap jump to switch between flying and walking."
                 : "§dNoclip mode. §7Fly through walls, left-click a player to see through their eyes."));
     }

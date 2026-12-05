@@ -604,6 +604,8 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         p.sendMessage("§f/p ready §7: Ready up, game starts when everyone's ready");
         p.sendMessage("§f/p sitout §7: Sit out, you spectate every game until you toggle it off");
         p.sendMessage("§f/p start §7: Force start §8(leader)");
+        p.sendMessage("§f/p menu §7/ §f/p settings §7: Party menu or game settings");
+        p.sendMessage("§f/p chat <message> §7(or §f/pc§7): Party chat");
         p.sendMessage("§f/pc <msg> §7: Party chat");
         p.sendMessage("§7Nether Star = party menu, Comparator = game settings (leader changes them).");
     }
@@ -615,12 +617,23 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return true;
         }
         if (!enabled()) {
+            if (cmd.getName().equalsIgnoreCase("pc")) {
+                Msg.send(p, Msg.SYS, "§cParty chat is off while parties are off. Just use normal chat.");
+                return true;
+            }
             String sub0 = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
             switch (sub0) {
                 case "ready" -> toggleReady(p);
                 case "sitout", "sit", "spectate" -> toggleSitOut(p);
                 case "start" -> forceStart(p);
                 case "menu", "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+                case "help" -> {
+                    p.sendMessage("§a§lGames §7(parties are off, everyone plays together)");
+                    p.sendMessage("§f/p ready §7: Ready up or unready");
+                    p.sendMessage("§f/p sitout §7: Sit out until you toggle it off");
+                    p.sendMessage("§f/p start §7: Force start");
+                    p.sendMessage("§f/p settings §7: Game mode and settings");
+                }
                 default -> Msg.send(p, Msg.SYS, "Parties are off right now, everyone on the Games server plays together. "
                         + "Right-click the §edye §7to ready up, the §ecomparator §7for settings. §e/p start §7force starts.");
             }
@@ -661,6 +674,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 else promote(p, arg);
             }
             case "disband" -> disband(p);
+            case "help" -> help(p);
             case "ready" -> toggleReady(p);
             case "sitout", "sit" -> toggleSitOut(p);
             case "start" -> forceStart(p);
@@ -695,13 +709,16 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (cmd.getName().equalsIgnoreCase("pc")) return out;
         if (args.length == 1) {
-            for (String s : new String[]{"create", "invite", "accept", "deny", "join", "open", "close", "list", "leave",
-                    "kick", "lead", "disband", "ready", "sitout", "start", "menu", "settings", "chat", "help"}) {
+            String[] subs = enabled() ? new String[]{"create", "invite", "accept", "deny", "join", "open", "close", "list",
+                    "leave", "kick", "lead", "disband", "ready", "sitout", "start", "menu", "settings", "chat", "help"}
+                    : new String[]{"ready", "sitout", "start", "settings", "help"};
+            for (String s : subs) {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
-        } else if (args.length == 2) {
+        } else if (enabled() && (args.length == 2 && List.of("invite", "accept", "deny", "join", "kick", "lead")
+                .contains(args[0].toLowerCase(Locale.ROOT)) || args.length > 2 && args[0].equalsIgnoreCase("invite"))) {
             for (Player o : Bukkit.getOnlinePlayers()) {
-                if (o.getName().toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(o.getName());
+                if (o.getName().toLowerCase(Locale.ROOT).startsWith(args[args.length - 1].toLowerCase(Locale.ROOT))) out.add(o.getName());
             }
         }
         return out;

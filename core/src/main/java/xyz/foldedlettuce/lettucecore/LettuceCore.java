@@ -97,7 +97,11 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {
                 if (c.getKey().equals("maps") && !MapsMenu.available(this)) continue;
                 Object perm = c.getValue().get("permission");
-                if (perm != null && !p.hasPermission(perm.toString())) continue;
+                // "a;b" means either one, the same way the server reads it
+                if (perm != null && java.util.Arrays.stream(perm.toString().split(";")).noneMatch(p::hasPermission)) continue;
+                // archived modes don't get their commands listed
+                if (c.getKey().equals("bingocard") && ((JavaPlugin) plugin).getConfig().getStringList("disabled-modes")
+                        .stream().anyMatch("bingo"::equalsIgnoreCase)) continue;
                 Object aliases = c.getValue().get("aliases");
                 String shown = c.getKey();
                 if (aliases instanceof List<?> list && !list.isEmpty() && shown.equals("lettucegames")) shown = "lg";

@@ -88,7 +88,7 @@ public class Menus implements Listener {
     public void openBingo(Player p) {
         Match match = plugin.matchFor(p.getWorld());
         if (match == null || match.bingo == null) {
-            Msg.send(p, Msg.GAME, "§cThere's no Bingo game here.");
+            Msg.send(p, plugin.tag(p), "§cThere's no Bingo game here.");
             return;
         }
         Menu m = new Menu(Type.BINGO, match.party);
@@ -427,12 +427,19 @@ public class Menus implements Listener {
             case FOOTBALL -> "§7Nothing here. Teams: /football team";
         };
         boolean hunt = party.mode.isHunt();
+        String teamLore = switch (party.mode) {
+            case MANHUNT, HITMAN -> party.mode.words("§7Pick runner or hunter.");
+            case COPSANDROBBERS -> "§7Pick the Blue team to volunteer as cop.";
+            case ZOMBIES -> "§7Co-op, everyone's on one team.";
+            case FOOTBALL -> "§7Whizzers or Claudes: /football team";
+            default -> "§7Pick a team or play solo.";
+        };
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",
                 setLore, "", m.tab == Tab.SETTINGS ? "§aViewing" : "§eClick to view"), m.tab == Tab.SETTINGS), "tab:SETTINGS");
         set(m, 4, glow(item(Material.FIREWORK_ROCKET, (m.tab == Tab.TWISTS ? "§a▶ " : "§f") + "§lTWISTS",
                 twistLore, "", m.tab == Tab.TWISTS ? "§aViewing" : "§eClick to view"), m.tab == Tab.TWISTS), "tab:TWISTS");
         set(m, 6, glow(item(hunt ? Material.COMPASS : Material.WHITE_BANNER, (m.tab == Tab.TEAMS ? "§a▶ " : "§f") + (hunt ? "§lROLES" : "§lTEAMS"),
-                hunt ? party.mode.words("§7Pick runner or hunter.") : "§7Pick a team or play solo.", "", m.tab == Tab.TEAMS ? "§aViewing" : "§eClick to view"), m.tab == Tab.TEAMS), "tab:TEAMS");
+                teamLore, "", m.tab == Tab.TEAMS ? "§aViewing" : "§eClick to view"), m.tab == Tab.TEAMS), "tab:TEAMS");
         fillRow(m, 0);
 
         switch (m.tab) {
@@ -440,7 +447,9 @@ public class Menus implements Listener {
             case TWISTS -> renderSettingList(m, v, Setting.Cat.TWISTS);
             case TEAMS -> {
                 if (hunt) renderRoles(m, v);
-                else renderTeams(m, v);
+                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL) {
+                    set(m, 22, item(party.mode.icon, "§f§lNo team colors here", teamLore), null);
+                } else renderTeams(m, v);
             }
         }
 
@@ -468,7 +477,12 @@ public class Menus implements Listener {
             set(m, 51, item(Material.TNT_MINECART, "§c§lReset " + (m.tab == Tab.TWISTS ? "Twists" : "Settings"),
                     "§7Shift-click to put this tab", "§7back to defaults."), "reset");
         }
-        if (leader) set(m, 52, item(Material.EMERALD, "§a§lRandomize", "§7Roll random settings and twists", "§7right now. Time limit, hunger and", "§7world loot stay the same.", "", "§eClick to roll"), "randomize");
+        if (leader && party.mode != Mode.ZOMBIES) {
+            String[] roll = party.mode == Mode.FOOTBALL
+                    ? new String[]{"§7Roll random football settings", "§7right now.", "", "§eClick to roll"}
+                    : new String[]{"§7Roll random settings and twists", "§7right now. Time limit, hunger and", "§7world loot stay the same.", "", "§eClick to roll"};
+            set(m, 52, item(Material.EMERALD, "§a§lRandomize", roll), "randomize");
+        }
         if (plugin.parties().enabled()) set(m, 53, item(Material.NETHER_STAR, "§d§lParty", "§7Back to the party menu"), "party");
         fillRow(m, 5);
     }
@@ -482,7 +496,7 @@ public class Menus implements Listener {
             String val = m.party.settings.label(s);
             String col = val.equals("Off") || val.equals("None") ? "§c" : "§a";
             List<String> lore = new ArrayList<>();
-            for (String d : s.desc) lore.add("§7" + m.party.mode.words(d));
+            for (String d : s.desc(m.party.mode)) lore.add("§7" + m.party.mode.words(d));
             lore.add("");
             if (!s.isToggle()) {
                 for (int o = 0; o < s.labels.length; o++) {
