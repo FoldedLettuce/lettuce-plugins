@@ -52,7 +52,7 @@ kill totals) and has a Highest Round board. Football practice and Zombies games 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, and setup commands are off while in a game): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `zombies`, `football`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
@@ -159,3 +159,8 @@ extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punc
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 
 Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.
+
+## Dropper respawn facing
+
+Stand at a dropper entrance, look the way players should face and run `/lg dropface set`. Respawns within 8 blocks use that view.
+`/lg dropface remove` clears it and `/lg dropface list` shows them all.

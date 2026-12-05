@@ -110,8 +110,22 @@ public class GameListener implements Listener {
         p.setHealth(20.0);
         p.setFireTicks(0);
         p.setRemainingAir(p.getMaximumAir());
-        p.teleport(back);
+        p.teleport(withSavedFacing(back));
         p.setFallDistance(0f);
+    }
+
+    /** The respawn spot, turned to the closest saved dropper facing if one covers it. */
+    private org.bukkit.Location withSavedFacing(org.bukkit.Location spot) {
+        org.bukkit.Location out = spot.clone();
+        plugin.getConfig().getMapList(DropFacing.KEY).stream()
+                .filter(f -> DropFacing.near(f, spot.getX(), spot.getY(), spot.getZ()))
+                .min(java.util.Comparator.comparingDouble(
+                        f -> DropFacing.distanceSquared(f, spot.getX(), spot.getY(), spot.getZ())))
+                .ifPresent(f -> {
+                    out.setYaw((float) DropFacing.num(f, "yaw"));
+                    out.setPitch((float) DropFacing.num(f, "pitch"));
+                });
+        return out;
     }
 
     private boolean canBuild(Player p) {

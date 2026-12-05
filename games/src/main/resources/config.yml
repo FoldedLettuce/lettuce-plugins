@@ -61,6 +61,9 @@ lobby-always-day: true
 # where they last stood above this height (spawn if they haven't). Set it to -2048 to turn waiting area damage off.
 lobby-damage-below-y: 80
 
+# View directions for dropper respawns, managed with /lg dropface. Droppers without one keep the way you last faced.
+dropper-facings: []
+
 party:
   invite-expire-seconds: 60
 
