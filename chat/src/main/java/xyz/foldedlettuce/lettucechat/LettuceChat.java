@@ -58,7 +58,8 @@ public final class LettuceChat {
             "survival1", "&2Survival 1",
             "survival2", "&6Survival 2",
             "skyblock", "&bSkyblock",
-            "games", "&cGames");
+            "games", "&cGames",
+            "creative", "&dCreative");
 
     private static final Set<String> PRIVATE = Set.of("survival1", "survival2");
 
@@ -75,8 +76,9 @@ public final class LettuceChat {
             "survival1", "Survival 1",
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
-            "games", "Games");
-    static final String VERSION = "1.15.0";
+            "games", "Games",
+            "creative", "Creative");
+    static final String VERSION = "1.16.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -160,6 +162,15 @@ public final class LettuceChat {
         proxy.getEventManager().register(this, spy);
         cm.register(cm.metaBuilder("cmdspy").plugin(this).build(), spy);
         cm.register(cm.metaBuilder("pversion").aliases("pver").plugin(this).build(), new VersionCommand());
+        if (proxy.getPluginManager().getPlugin("tab").isEmpty()) {
+            NetworkTab tab = new NetworkTab(proxy, log, s -> {
+                try { return text(s); } catch (Exception e) { return Component.text(s); }
+            }, this::prefix);
+            proxy.getScheduler().buildTask(this, tab::refresh).repeat(400, TimeUnit.MILLISECONDS).schedule();
+            log.info("LettuceChat tab list ON");
+        } else {
+            log.info("LettuceChat tab list off while TAB is installed");
+        }
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
     }
 

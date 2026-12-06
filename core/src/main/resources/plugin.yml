@@ -1,10 +1,10 @@
 name: LettuceCore
-version: 1.9.0
+version: 1.10.0
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
 author: FoldedLettuce
-softdepend: [LuckPerms, Multiverse-Core, PlotSquared, ServerSelectorX]
+softdepend: [LuckPerms, TAB, TAB-Bridge, PlaceholderAPI, Multiverse-Core, PlotSquared, ServerSelectorX]
 commands:
   lversion:
     description: Lettuce plugin versions on this server, and which need updating
@@ -21,6 +21,9 @@ commands:
   maps:
     description: Pick a map to explore (/maps help)
     usage: /maps
+  sb:
+    description: Show or hide the sidebar
+    usage: /sb
 permissions:
   lettuce.updates:
     description: See Lettuce plugin versions and get told about updates on join

@@ -18,6 +18,7 @@ Everything custom on the Lettuce MC network.
 |---|---|---|
 | `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
+| `/sb` | Core | Show or hide the Lobby or Skyblock sidebar |
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
@@ -33,6 +34,13 @@ Everything custom on the Lettuce MC network.
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/football`, `/fb` | Games | Pick a football team, check the score (`/football help`) |
 | `/p`, `/lg`, others | Games | See [games/README.md](games/README.md) |
+
+## Tab list and sidebars
+
+These replace TAB. LettuceChat does the network player list, header and footer (`NetworkTab.java`), and LettuceCore does
+the Lobby and Skyblock sidebars and the prefixes over heads (`Sidebar.java`). Each stays off while TAB (on the proxy) or
+TAB-Bridge (on a backend) is still installed. Survival players are left out of the list for anyone without access.
+The Skyblock sidebar values still come from PlaceholderAPI.
 
 ## Command standard
 
