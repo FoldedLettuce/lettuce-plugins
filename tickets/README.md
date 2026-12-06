@@ -1,0 +1,24 @@
+# LettuceTickets
+
+Velocity plugin that runs a Discord bot for private tickets: Get Whitelisted, Report an Issue, Suggestion,
+Report a Player, Mute / Ban Appeal and Something Else.
+
+## Setup
+
+1. discord.com/developers/applications > New Application > Bot. Copy the token.
+   Turn on **Message Content Intent** (without it, saved transcripts have blank messages).
+2. Invite it (put your application ID in):
+   `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=268553232`
+3. Put the jar in the proxy's `plugins/` and restart the proxy once.
+4. Fill in `plugins/lettucetickets/config.properties`: `bot-token`, `guild-id`, `owner-id`.
+5. `/lettucetickets reload`, then run `/ticketpanel` in the Discord channel that should hold the buttons.
+
+## How it works
+
+- Each ticket is a private channel under **Tickets**, seen by the opener, the owner and server admins.
+- One open ticket per type, three in total per person.
+- Closing saves a transcript to a private **#ticket-logs** channel, then deletes the ticket.
+- **Approve & whitelist** (owner only, Java names only) runs `whitelist add` on the Lobby using the panel
+  settings in `plugins/lettucesleep/config.properties`.
+
+`/lettucetickets status|reload` needs `lettucetickets.admin`. Test with `bash test.sh` (set `GSON_JAR` if offline).
