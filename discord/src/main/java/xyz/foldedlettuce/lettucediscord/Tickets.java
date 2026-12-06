@@ -59,6 +59,7 @@ final class Tickets {
     private final Whitelist whitelist;
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
     private volatile String botId = "";
+    java.util.function.Consumer<String> welcome = channel -> { };
 
     Tickets(DiscordApi discord, String guildId, String ownerId, Executor workers,
             Whitelist whitelist, Logger log) {
@@ -82,6 +83,11 @@ final class Tickets {
                 JsonObject member = obj("type", 6, "name", "member", "description", "Discord user", "required", true);
                 commands.add(command("whitelist", "Choose which servers a player can join", player));
                 commands.add(command("whois", "Minecraft accounts linked to a Discord user", member));
+                JsonObject link = command("link", "Link a Minecraft account to a Discord user", member);
+                link.getAsJsonArray("options").add(player);
+                commands.add(link);
+                commands.add(obj("name", "welcomepanel", "description", "Post the welcome message in this channel",
+                        "default_member_permissions", "0"));
                 discord.call("PUT", "/applications/" + appId + "/guilds/" + guildId + "/commands", commands);
                 log.info("LettuceDiscord: online. Use /ticketpanel in your Discord to post the buttons");
             }));
@@ -108,6 +114,29 @@ final class Tickets {
                 String command = data.get("name").getAsString();
                 if (!user.equals(ownerId)) {
                     reply(d, "Only the owner can use that.");
+                    return;
+                }
+                if (command.equals("welcomepanel")) {
+                    respond(d, 5, obj("flags", EPHEMERAL));
+                    welcome.accept(d.get("channel_id").getAsString());
+                    finish(d, "Welcome message posted.");
+                    return;
+                }
+                if (command.equals("link")) {
+                    JsonArray options = data.getAsJsonArray("options");
+                    String who = "", name = "";
+                    for (JsonElement o : options) {
+                        String v = o.getAsJsonObject().get("value").getAsString();
+                        if (o.getAsJsonObject().get("name").getAsString().equals("member")) who = v;
+                        else name = v.trim();
+                    }
+                    respond(d, 5, obj("flags", EPHEMERAL));
+                    try {
+                        whitelist.link(name, who);
+                        finish(d, "Linked **" + name.replace("_", "\\_") + "** to <@" + who + ">.");
+                    } catch (RuntimeException e) {
+                        finish(d, "Couldn't link: " + e.getMessage());
+                    }
                     return;
                 }
                 if (!command.equals("ticketpanel")) {

@@ -14,6 +14,9 @@ interface Whitelist {
     /** Replaces their access. discordId links the account when it isn't null. */
     void set(String player, Set<String> servers, String discordId);
 
+    /** Links a Minecraft account to a Discord user without changing its access. */
+    void link(String player, String discordId);
+
     /** "name: servers" for each account linked to this Discord user */
     List<String> accounts(String discordId);
 }

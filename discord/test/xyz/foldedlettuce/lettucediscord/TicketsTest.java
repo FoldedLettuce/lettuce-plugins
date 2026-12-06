@@ -40,6 +40,7 @@ public final class TicketsTest {
             public java.util.Set<String> servers(String p) { return java.util.Set.of(); }
             public void set(String p, java.util.Set<String> s, String d) { listed.add(p + s + d); }
             public List<String> accounts(String d) { return List.of(); }
+            public void link(String p, String d) { }
         };
         Tickets t = new Tickets(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
                 Runnable::run, fake, Logger.getLogger("test"));

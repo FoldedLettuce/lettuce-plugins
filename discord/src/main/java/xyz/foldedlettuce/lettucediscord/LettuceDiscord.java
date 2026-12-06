@@ -4,6 +4,13 @@ import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.command.CommandExecuteEvent;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.connection.PluginMessageEvent;
+import com.velocitypowered.api.event.player.ServerConnectedEvent;
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.event.ResultedEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
@@ -23,6 +30,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import net.luckperms.api.LuckPermsProvider;
+import net.luckperms.api.node.NodeType;
+import net.luckperms.api.node.types.MetaNode;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -57,6 +68,11 @@ public final class LettuceDiscord {
             status-channel-ids=
             # true = only whitelisted players can join. Whitelist everyone first (lwl)
             enforce-whitelist=false
+            # private staff channels: everything (chat, commands, joins), and just the important stuff
+            log-channel-id=
+            staff-channel-id=
+            # LuckPerms group to private Discord role ID, like unit-sup:123,section-sup:456
+            rank-roles=
             # run on the Lobby when you press "Approve & whitelist"
             whitelist-command=whitelist add %name%
             """;
@@ -70,6 +86,14 @@ public final class LettuceDiscord {
     private volatile boolean enforce;
     private final ProxyWhitelist whitelist;
     private volatile Bridge bridge;
+    private volatile LogChannel everything, important;
+    private volatile Sync sync;
+    private volatile Welcome welcome;
+    private final Path dataDir;
+    private final java.util.Map<String, String> versions = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Integer> counts = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Boolean> online = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final MinecraftChannelIdentifier EVENTS = MinecraftChannelIdentifier.create("lettuce", "event");
     private final Path playersFile;
     private final Set<UUID> everJoined = new HashSet<>();
     private final long started = System.currentTimeMillis();
@@ -80,6 +104,7 @@ public final class LettuceDiscord {
     @Inject
     public LettuceDiscord(ProxyServer proxy, @DataDirectory Path dataDir) {
         this.proxy = proxy;
+        this.dataDir = dataDir;
         this.configFile = dataDir.resolve("config.properties");
         this.playersFile = dataDir.resolve("players.txt");
         this.whitelist = new ProxyWhitelist(proxy, dataDir.resolve("links.properties"), this::lobbyWhitelist);
@@ -91,8 +116,29 @@ public final class LettuceDiscord {
         var cm = proxy.getCommandManager();
         cm.register(cm.metaBuilder("lettucediscord").plugin(this).build(), new AdminCommand());
         cm.register(cm.metaBuilder("lwl").plugin(this).build(), new WhitelistCommand());
+        cm.register(cm.metaBuilder("ban").plugin(this).build(), new BanCommand(true));
+        cm.register(cm.metaBuilder("unban").plugin(this).build(), new BanCommand(false));
+        proxy.getChannelRegistrar().register(EVENTS);
         load();
         loadPlayers();
+        proxy.getScheduler().buildTask(this, () -> {
+            if (important == null) return;
+            StringBuilder list = new StringBuilder();
+            proxy.getPluginManager().getPlugins().forEach(pl -> pl.getDescription().getName()
+                    .filter(n -> n.startsWith("Lettuce"))
+                    .ifPresent(n -> list.append(' ').append(n).append(' ').append(pl.getDescription().getVersion().orElse("?"))));
+            important.add("Proxy started with" + list);
+        }).delay(3, TimeUnit.SECONDS).schedule();
+        proxy.getScheduler().buildTask(this, () -> {
+            if (everything != null) everything.flush();
+            if (important != null) important.flush();
+        }).delay(5, TimeUnit.SECONDS).repeat(3, TimeUnit.SECONDS).schedule();
+        proxy.getScheduler().buildTask(this, () -> {
+            if (sync != null) sync.run(whitelist.links());
+        }).delay(30, TimeUnit.SECONDS).repeat(30, TimeUnit.SECONDS).schedule();
+        proxy.getScheduler().buildTask(this, () -> {
+            if (welcome != null) welcome.refresh();
+        }).delay(25, TimeUnit.SECONDS).repeat(1, TimeUnit.MINUTES).schedule();
         Bridge b = bridge;
         if (b != null) b.say("\u2705 **Lettuce MC** is online");
         proxy.getScheduler().buildTask(this, this::pingServers).delay(20, TimeUnit.SECONDS)
@@ -108,12 +154,38 @@ public final class LettuceDiscord {
 
     private void pingServers() {
         for (var s : proxy.getAllServers()) {
-            if (Whitelist.PRIVATE.contains(s.getServerInfo().getName().toLowerCase())) continue;
             s.ping().orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
+                String id = s.getServerInfo().getName().toLowerCase();
+                Boolean was = online.put(id, error == null);
+                if (was != null && was != (error == null) && important != null) {
+                    important.add(name(id) + (error == null ? " is online" : " is offline"));
+                }
+                if (error == null) {
+                    versions.put(id, result.getVersion().getName().replaceAll("^[A-Za-z]+ ", ""));
+                    counts.put(id, s.getPlayersConnected().size());
+                }
                 Bridge b = bridge;
-                if (b != null) b.ping(name(s.getServerInfo().getName()), error == null);
+                if (b != null && !Whitelist.PRIVATE.contains(id)) b.ping(name(id), error == null);
             });
         }
+    }
+
+    private int publicPlayers() {
+        return (int) proxy.getAllPlayers().stream().filter(p -> p.getCurrentServer()
+                .map(c -> !Whitelist.PRIVATE.contains(c.getServerInfo().getName().toLowerCase())).orElse(false)).count();
+    }
+
+    private String stats() {
+        StringBuilder out = new StringBuilder("\uD83D\uDFE2 Network online \u00b7 " + publicPlayers() + " playing");
+        for (String id : Whitelist.SERVERS) {
+            if (Whitelist.PRIVATE.contains(id) || proxy.getServer(id).isEmpty()) continue;
+            boolean up = online.getOrDefault(id, false);
+            int here = proxy.getServer(id).get().getPlayersConnected().size();
+            out.append('\n').append(up ? "\uD83D\uDFE2 " : "\uD83D\uDCA4 ").append("**").append(name(id)).append("** ")
+                    .append(up ? here + " playing" : "asleep");
+            if (versions.containsKey(id)) out.append(" \u00b7 ").append(versions.get(id));
+        }
+        return out.toString();
     }
 
     private void describe() {
@@ -124,7 +196,7 @@ public final class LettuceDiscord {
         long minutes = (System.currentTimeMillis() - started) / 60000;
         String now = ZonedDateTime.now(ZoneId.of("America/Chicago"))
                 .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy h:mm a z", java.util.Locale.US));
-        b.describe(proxy.getPlayerCount() + "/" + proxy.getConfiguration().getShowMaxPlayers() + " players online | "
+        b.describe(publicPlayers() + "/" + proxy.getConfiguration().getShowMaxPlayers() + " players online | "
                 + joined + " unique players ever joined | Network online for "
                 + (minutes < 120 ? minutes + " minutes" : minutes / 60 + " hours") + " | Last update: " + now);
     }
@@ -157,10 +229,14 @@ public final class LettuceDiscord {
     @Subscribe
     public void onChat(PlayerChatEvent event) {
         Bridge b = bridge;
-        if (b == null || event.getResult() != null && !event.getResult().isAllowed()) return;
+        if (event.getResult() != null && !event.getResult().isAllowed()) return;
         var player = event.getPlayer();
         var server = player.getCurrentServer();
-        if (server.isEmpty() || Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
+        if (server.isEmpty()) return;
+        if (everything != null) {
+            everything.add("[" + name(server.get().getServerInfo().getName()) + "] " + player.getUsername() + ": " + event.getMessage());
+        }
+        if (Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
         String prefix = "";
         try {
             var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(player.getUniqueId());
@@ -170,10 +246,119 @@ public final class LettuceDiscord {
                 if (meta.getPrefix() != null) prefix = meta.getPrefix();
             }
         } catch (Throwable ignored) { } // no LuckPerms, no prefix
-        b.chat(name(server.get().getServerInfo().getName()), prefix, player.getUsername(), event.getMessage());
+        if (b != null) b.chat(name(server.get().getServerInfo().getName()), prefix, player.getUsername(), event.getMessage());
+    }
+
+    @Subscribe
+    public void onCommandRun(CommandExecuteEvent event) {
+        String command = event.getCommand();
+        String who = event.getCommandSource() instanceof Player p ? p.getUsername() : "Console";
+        String first = command.split(" ", 2)[0].toLowerCase();
+        if (everything != null) everything.add(who + " ran /" + command);
+        // LettuceSleep types "aup update" into backends itself, so this is people only
+        if (important != null && Set.of("mute", "unmute", "ban", "unban", "lwl", "restart", "lsleep", "duty", "aup")
+                .contains(first)) {
+            important.add(who + " ran /" + command);
+        }
+    }
+
+    @Subscribe
+    public void onSwitch(ServerConnectedEvent event) {
+        if (everything != null) {
+            everything.add(event.getPlayer().getUsername() + " joined " + name(event.getServer().getServerInfo().getName()));
+        }
+    }
+
+    @Subscribe
+    public void onLeave(DisconnectEvent event) {
+        if (everything != null) everything.add(event.getPlayer().getUsername() + " left");
+    }
+
+    /** Deaths and advancements reported by LettuceCore on the backends. */
+    @Subscribe
+    public void onBackendEvent(PluginMessageEvent event) {
+        if (!event.getIdentifier().equals(EVENTS)) return;
+        event.setResult(PluginMessageEvent.ForwardResult.handled());
+        if (!(event.getSource() instanceof ServerConnection conn)) return; // never trust a client
+        String id = conn.getServerInfo().getName().toLowerCase();
+        String text = Bridge.plain(new String(event.getData(), StandardCharsets.UTF_8));
+        if (everything != null) everything.add("[" + name(id) + "] " + text);
+        Bridge b = bridge;
+        if (b != null && id.equals("skyblock")) b.say("**[" + name(id) + "]** " + Bridge.escape(text));
+    }
+
+    @Subscribe
+    public void onBannedLogin(LoginEvent event) {
+        Instant end = Sync.until(event.getPlayer().getUniqueId(), Sync.BAN);
+        if (end == null) return;
+        event.setResult(ResultedEvent.ComponentResult.denied(Component.text("You're banned"
+                + (end.equals(Instant.MAX) ? "." : " until " + DateTimeFormatter.ofPattern("MMM d, h:mm a z", java.util.Locale.US)
+                .format(end.atZone(ZoneId.of("America/Chicago")))) + " Open a ticket in the Discord to appeal.")));
+    }
+
+    /** /ban <player> [time] [reason] and /unban <player>, network wide. */
+    private final class BanCommand implements SimpleCommand {
+        private final boolean ban;
+
+        BanCommand(boolean ban) { this.ban = ban; }
+
+        @Override
+        public boolean hasPermission(Invocation inv) {
+            return inv.source().hasPermission("lettucediscord.ban");
+        }
+
+        @Override
+        public List<String> suggest(Invocation inv) {
+            String[] args = inv.arguments();
+            String typed = args.length == 0 ? "" : args[args.length - 1].toLowerCase();
+            List<String> options = args.length <= 1 ? proxy.getAllPlayers().stream().map(Player::getUsername).toList()
+                    : ban && args.length == 2 ? List.of("1h", "1d", "7d", "30d") : List.of();
+            return options.stream().filter(o -> o.toLowerCase().startsWith(typed)).toList();
+        }
+
+        @Override
+        public void execute(Invocation inv) {
+            String[] args = inv.arguments();
+            var src = inv.source();
+            if (args.length == 0) {
+                src.sendMessage(Component.text(ban ? "/ban <player> [time like 1h, 7d] [reason]" : "/unban <player>"));
+                return;
+            }
+            boolean timed = args.length > 1 && args[1].matches("\\d{1,4}[mhd]");
+            Duration length = null;
+            if (timed) {
+                long n = Long.parseLong(args[1].substring(0, args[1].length() - 1));
+                length = args[1].endsWith("m") ? Duration.ofMinutes(n) : args[1].endsWith("h") ? Duration.ofHours(n) : Duration.ofDays(n);
+            }
+            Duration lasts = length;
+            String reason = String.join(" ", java.util.Arrays.copyOfRange(args, Math.min(args.length, timed ? 2 : 1), args.length));
+            proxy.getScheduler().buildTask(LettuceDiscord.this, () -> {
+                try {
+                    var luckperms = LuckPermsProvider.get();
+                    luckperms.getUserManager().modifyUser(whitelist.id(args[0]), user -> {
+                        user.data().clear(NodeType.META.predicate(n -> n.getMetaKey().equals(Sync.BAN)));
+                        if (!ban) return;
+                        var node = MetaNode.builder(Sync.BAN, "true");
+                        if (lasts != null) node.expiry(lasts);
+                        user.data().add(node.build());
+                    }).join();
+                    luckperms.getMessagingService().ifPresent(x -> x.pushUpdate());
+                    if (ban) proxy.getPlayer(args[0]).ifPresent(p -> p.disconnect(Component.text(
+                            "You've been banned." + (reason.isEmpty() ? "" : " Reason: " + reason))));
+                    src.sendMessage(Component.text((ban ? "Banned " : "Unbanned ") + args[0]));
+                    if (important != null) {
+                        important.add((ban ? "Banned " : "Unbanned ") + args[0] + (lasts == null ? "" : " for " + args[1])
+                                + (reason.isEmpty() ? "" : ": " + reason));
+                    }
+                } catch (RuntimeException e) {
+                    src.sendMessage(Component.text("Failed: " + e.getMessage()));
+                }
+            }).schedule();
+        }
     }
 
     private void toGame(Bridge.Incoming in) {
+        if (everything != null) everything.add("[Discord] " + in.name() + ": " + in.text());
         Component line = Component.text("[", NamedTextColor.DARK_GRAY)
                 .append(Component.text("Discord", TextColor.color(0x5865F2)));
         if (!in.role().isEmpty()) {
@@ -187,6 +372,11 @@ public final class LettuceDiscord {
 
     @Subscribe
     public void onShutdown(ProxyShutdownEvent event) {
+        if (important != null) {
+            important.add("Proxy shutting down");
+            important.flush();
+        }
+        if (everything != null) everything.flush();
         Bridge b = bridge;
         if (b != null) {
             try {
@@ -205,6 +395,8 @@ public final class LettuceDiscord {
         gateway = null;
         workers = null;
         bridge = null;
+        sync = null;
+        welcome = null;
     }
 
     private synchronized void load() {
@@ -242,6 +434,27 @@ public final class LettuceDiscord {
                 t.setDaemon(true);
                 return t;
             });
+            everything = new LogChannel(api, channelId(p, "log-channel-id"), log);
+            important = new LogChannel(api, channelId(p, "staff-channel-id"), log);
+            Welcome w = new Welcome(api, dataDir, this::stats, log);
+            welcome = w;
+            tickets.welcome = w::post;
+            java.util.Map<String, String> ranks = new java.util.HashMap<>();
+            for (String pair : p.getProperty("rank-roles", "").split(",")) {
+                String[] kv = pair.trim().split(":");
+                if (kv.length == 2 && kv[1].trim().matches("\\d{15,22}")) ranks.put(kv[0].trim(), kv[1].trim());
+            }
+            workers.execute(() -> {
+                List<String> guilds = new ArrayList<>(List.of(guild));
+                String other = "";
+                try {
+                    if (!chat.isEmpty()) other = api.get("/channels/" + chat).getAsJsonObject().get("guild_id").getAsString();
+                } catch (RuntimeException e) {
+                    log.warning("LettuceDiscord: couldn't find your private server: " + e.getMessage());
+                }
+                if (!other.isEmpty() && !other.equals(guild)) guilds.add(other);
+                sync = new Sync(api, guilds, other, ranks, dataDir.resolve("sync.properties"), log);
+            });
             Bridge b = new Bridge(api, chat.matches("\\d{15,22}") ? chat : "", status, this::toGame, bridgeQueue, log);
             bridge = b;
             // server messages (512) and their text (32768), only if chat is on
@@ -255,6 +468,11 @@ public final class LettuceDiscord {
             problem = "could not start: " + e.getMessage();
             log.warning("LettuceDiscord: " + problem);
         }
+    }
+
+    private static String channelId(Properties p, String key) {
+        String id = p.getProperty(key, "").trim();
+        return id.matches("\\d{15,22}") ? id : "";
     }
 
     private static Properties read(Path file) throws java.io.IOException {
@@ -274,7 +492,7 @@ public final class LettuceDiscord {
         }
     }
 
-    private static boolean hasAny(com.velocitypowered.api.proxy.Player p) {
+    private static boolean hasAny(Player p) {
         return Whitelist.SERVERS.stream().anyMatch(s -> p.hasPermission(ProxyWhitelist.NODE + s));
     }
 
