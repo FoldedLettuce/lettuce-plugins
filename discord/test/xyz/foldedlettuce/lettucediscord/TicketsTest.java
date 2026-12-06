@@ -83,6 +83,24 @@ public final class TicketsTest {
         calls.clear();
         t.onEvent("INTERACTION_CREATE", json("{'guild_id':'2'}"));
         check(calls.isEmpty(), "ignores other servers");
+        calls.clear();
+        List<Bridge.Incoming> game = new ArrayList<>();
+        Bridge b = new Bridge(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "77",
+                List.of(), game::add, Runnable::run, Logger.getLogger("test"));
+        b.chat("Games", "&c[Admin] ", "a_b", "@everyone hi");
+        check(seen("[Admin") && seen("a\\\\_b") && seen("\"parse\":[]"), "game chat is escaped and can't ping");
+        b.onMessage(json("{'channel_id':'77','content':'yo <@5>','author':{'username':'x'},'mentions':[{'id':'5','username':'zed'}]}"));
+        b.onMessage(json("{'channel_id':'77','content':'echo','author':{'username':'bot','bot':true}}"));
+        b.onMessage(json("{'channel_id':'78','content':'elsewhere','author':{'username':'x'}}"));
+        check(game.size() == 1 && game.get(0).text().equals("yo @zed"), "only people in the chat channel");
+        calls.clear();
+        b.ping("Games", true);
+        b.ping("Games", false);
+        check(calls.isEmpty(), "one missed ping is nothing");
+        b.ping("Games", false);
+        check(seen("is offline"), "two is offline");
+        b.ping("Games", true);
+        check(seen("is online"), "back online");
         server.stop(0);
         System.out.println("tickets tests passed");
     }

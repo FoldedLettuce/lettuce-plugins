@@ -15,12 +15,13 @@ import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 
 /**
- * Minimal Discord gateway: stays online and hands over events. No intents, since button clicks and slash
- * commands arrive without any. Reconnects with a fresh identify, backing off up to a minute.
+ * Minimal Discord gateway: stays online and hands over events. Button clicks and slash commands need no
+ * intents, reading chat does. Reconnects with a fresh identify, backing off up to a minute.
  * Everything runs on one thread.
  */
 final class Gateway {
     private final String url, token;
+    private final int intents;
     private final BiConsumer<String, JsonObject> events;
     private final Logger log;
     private final HttpClient http = HttpClient.newHttpClient();
@@ -37,9 +38,10 @@ final class Gateway {
     private volatile boolean stopped;
     volatile String status = "connecting";
 
-    Gateway(String url, String token, BiConsumer<String, JsonObject> events, Logger log) {
+    Gateway(String url, String token, int intents, BiConsumer<String, JsonObject> events, Logger log) {
         this.url = url;
         this.token = token;
+        this.intents = intents;
         this.events = events;
         this.log = log;
     }
@@ -117,7 +119,7 @@ final class Gateway {
                 props.addProperty("device", "LettuceDiscord");
                 JsonObject identify = new JsonObject();
                 identify.addProperty("token", token);
-                identify.addProperty("intents", 0);
+                identify.addProperty("intents", intents);
                 identify.add("properties", props);
                 send(ws, 2, identify);
             }
@@ -164,8 +166,9 @@ final class Gateway {
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
             if (!stopped) thread.execute(() -> {
                 // retrying a bad token forever gets the token reset by Discord
-                if (code == 4004 && mine == generation) {
-                    status = "bad bot token. Fix it and run /lettucediscord reload";
+                if ((code == 4004 || code == 4014) && mine == generation) {
+                    status = (code == 4004 ? "bad bot token. Fix it" : "turn on Message Content Intent in the Developer Portal")
+                            + " and run /lettucediscord reload";
                     log.severe("LettuceDiscord: " + status);
                     if (heartbeat != null) heartbeat.cancel(false);
                     generation++;

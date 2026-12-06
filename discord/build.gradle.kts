@@ -1,7 +1,7 @@
 plugins { java }
 
 group = "xyz.foldedlettuce"
-version = "1.0.0"
+version = "1.1.0"
 
 repositories {
     mavenCentral()
@@ -12,6 +12,7 @@ dependencies {
     // Match this to the Velocity API your proxy runs (check papermc.io / the Velocity docs)
     compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
     annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    compileOnly("net.luckperms:api:5.4")
 }
 
 tasks.withType<JavaCompile> {

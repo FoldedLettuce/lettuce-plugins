@@ -24,6 +24,12 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     private static final String TARGET = "lobby";
     private static final String MUTE_KEY = "lettucechat-muted";
     private Versions versions;
+    private TickWatchdog watchdog;
+
+    @Override
+    public void onDisable() {
+        if (watchdog != null) watchdog.stop(); // a shutting down server isn't a frozen one
+    }
 
     @Override
     public void onEnable() {
@@ -35,6 +41,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getCommand("servers").setTabCompleter(servers);
         getServer().getPluginManager().registerEvents(servers, this);
         servers.start();
+        watchdog = TickWatchdog.start(this);
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);

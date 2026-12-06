@@ -29,7 +29,7 @@ final class Tickets {
             new Type("whitelist", "Get Whitelisted", "✅", List.of(
                     new Question("Minecraft username", false, true, "Exactly as it's spelled in game"),
                     new Question("Java or Bedrock?", false, true, "Java = computer. Bedrock = console or phone"),
-                    new Question("Who are you / who invited you?", false, true, "Name, and area you work if you want"))),
+                    new Question("Who are you?", false, true, "Your name"))),
             new Type("issue", "Report an Issue", "🛠️", List.of(
                     new Question("Which server or game mode?", false, true, "Lobby, Games, Skyblock..."),
                     new Question("What happened?", true, true, "What you did, what you expected, what you got"))),
