@@ -151,7 +151,8 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         teleports.help(p).forEach(p::sendMessage);
         social.help(p).forEach(p::sendMessage);
         // these live on the proxy, so they aren't in any server's plugin list
-        if (p.hasPermission("lettucechat.duty")) p.sendMessage("§f/duty §7- toggle admin duty");
+        if (p.hasPermission("lettucechat.duty") || p.hasPermission("lettucechat.duty.helper"))
+            p.sendMessage("§f/duty §7- toggle staff duty");
         if (p.hasPermission("lettucechat.mute")) {
             p.sendMessage("§f/mute <player> [time] §7- mute on every server");
             p.sendMessage("§f/unmute <player> §7- remove a mute");

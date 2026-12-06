@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.17.0";
+    static final String VERSION = "1.18.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -714,16 +714,24 @@ public final class LettuceChat {
     }
 
     private void setDuty(Player p, boolean on) {
-        String cmd = "lpv user " + p.getUsername() + " parent " + (on ? "add" : "remove") + " admin";
-        proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), cmd);
-        log.info(p.getUsername() + " went " + (on ? "on" : "off") + " duty");
+        setDuty(p, on, "admin");
     }
 
-    /** /duty toggles the LuckPerms "admin" group on yourself, network-wide. */
+    private void setDuty(Player p, boolean on, String group) {
+        String cmd = "lpv user " + p.getUsername() + " parent " + (on ? "add " : "remove ") + group;
+        proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), cmd);
+        log.info(p.getUsername() + " went " + (on ? "on" : "off") + " duty (" + group + ")");
+    }
+
+    /**
+     * /duty toggles a LuckPerms group on yourself, network-wide: "admin" with lettucechat.duty,
+     * otherwise "helper-duty" with lettucechat.duty.helper.
+     */
     private final class DutyCommand implements SimpleCommand {
         @Override
         public boolean hasPermission(Invocation inv) {
-            return inv.source().hasPermission("lettucechat.duty");
+            return inv.source().hasPermission("lettucechat.duty")
+                    || inv.source().hasPermission("lettucechat.duty.helper");
         }
 
         @Override
@@ -732,10 +740,12 @@ public final class LettuceChat {
                 tell(inv.source(), "&cOnly players can go on duty.");
                 return;
             }
-            boolean onDuty = p.hasPermission("group.admin");
-            setDuty(p, !onDuty);
+            boolean full = p.hasPermission("lettucechat.duty");
+            String group = full ? "admin" : "helper-duty";
+            boolean onDuty = p.hasPermission("group." + group);
+            setDuty(p, !onDuty, group);
             tell(p, onDuty ? "&7Duty &cOFF&7. Back to regular perms."
-                           : "&7Duty &aON&7. Admin perms active on every server.");
+                           : "&7Duty &aON&7. " + (full ? "Admin" : "Helper") + " perms active on every server.");
         }
     }
 }
