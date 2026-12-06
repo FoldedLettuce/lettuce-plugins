@@ -1,4 +1,4 @@
-package xyz.foldedlettuce.lettucetickets;
+package xyz.foldedlettuce.lettucediscord;
 
 import com.google.gson.JsonObject;
 import com.google.inject.Inject;
@@ -27,9 +27,9 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 
 /** Discord ticket bot, run from the proxy because that's always up. */
-public final class LettuceTickets {
+public final class LettuceDiscord {
     private static final String DEFAULT_CONFIG = """
-            # Discord ticket bot. After editing, run: lettucetickets reload
+            # Lettuce MC Discord bot. After editing, run: lettucediscord reload
             # Developer Portal > your app > Bot > token. Keep it private.
             bot-token=
             # Turn on Developer Mode in Discord, then right click > Copy ID
@@ -41,13 +41,13 @@ public final class LettuceTickets {
 
     private final ProxyServer proxy;
     private final Path configFile, sleepConfig;
-    private final Logger log = Logger.getLogger("LettuceTickets");
+    private final Logger log = Logger.getLogger("LettuceDiscord");
     private Gateway gateway;
     private ExecutorService workers;
     private String problem = "";
 
     @Inject
-    public LettuceTickets(ProxyServer proxy, @DataDirectory Path dataDir) {
+    public LettuceDiscord(ProxyServer proxy, @DataDirectory Path dataDir) {
         this.proxy = proxy;
         this.configFile = dataDir.resolve("config.properties");
         this.sleepConfig = dataDir.toAbsolutePath().getParent().resolve("lettucesleep").resolve("config.properties");
@@ -56,7 +56,7 @@ public final class LettuceTickets {
     @Subscribe
     public void onInit(ProxyInitializeEvent event) {
         var cm = proxy.getCommandManager();
-        cm.register(cm.metaBuilder("lettucetickets").plugin(this).build(), new AdminCommand());
+        cm.register(cm.metaBuilder("lettucediscord").plugin(this).build(), new AdminCommand());
         load();
     }
 
@@ -86,22 +86,22 @@ public final class LettuceTickets {
             String owner = p.getProperty("owner-id", "").trim();
             String command = p.getProperty("whitelist-command", "whitelist add %name%").trim();
             if (token.isEmpty() || !guild.matches("\\d{15,22}") || !owner.matches("\\d{15,22}")) {
-                problem = "set bot-token, guild-id and owner-id in " + configFile + ", then /lettucetickets reload";
-                log.warning("LettuceTickets: " + problem);
+                problem = "set bot-token, guild-id and owner-id in " + configFile + ", then /lettucediscord reload";
+                log.warning("LettuceDiscord: " + problem);
                 return;
             }
             workers = Executors.newFixedThreadPool(2, r -> {
-                Thread t = new Thread(r, "LettuceTickets-Worker");
+                Thread t = new Thread(r, "LettuceDiscord-Worker");
                 t.setDaemon(true);
                 return t;
             });
-            Tickets tickets = new Tickets(new Discord("https://discord.com/api/v10", token), guild, owner, workers,
+            Tickets tickets = new Tickets(new DiscordApi("https://discord.com/api/v10", token), guild, owner, workers,
                     name -> whitelist(command.replace("%name%", name)), log);
             gateway = new Gateway("wss://gateway.discord.gg/?v=10&encoding=json", token, tickets::onEvent, log);
             gateway.start();
         } catch (Exception e) {
             problem = "could not start: " + e.getMessage();
-            log.warning("LettuceTickets: " + problem);
+            log.warning("LettuceDiscord: " + problem);
         }
     }
 
@@ -142,11 +142,11 @@ public final class LettuceTickets {
         }
     }
 
-    /** /lettucetickets status | reload */
+    /** /lettucediscord status | reload */
     private final class AdminCommand implements SimpleCommand {
         @Override
         public boolean hasPermission(Invocation inv) {
-            return inv.source().hasPermission("lettucetickets.admin");
+            return inv.source().hasPermission("lettucediscord.admin");
         }
 
         @Override
@@ -163,7 +163,7 @@ public final class LettuceTickets {
                 load();
             }
             String state = gateway == null ? problem : gateway.status;
-            inv.source().sendMessage(Component.text("LettuceTickets: " + state + "  (/lettucetickets status | reload)"));
+            inv.source().sendMessage(Component.text("LettuceDiscord: " + state + "  (/lettucediscord status | reload)"));
         }
     }
 }

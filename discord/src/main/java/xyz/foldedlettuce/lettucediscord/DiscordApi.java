@@ -1,4 +1,4 @@
-package xyz.foldedlettuce.lettucetickets;
+package xyz.foldedlettuce.lettucediscord;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -12,14 +12,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /** The few Discord REST calls the ticket bot needs. Blocking, so only call it off the gateway thread. */
-class Discord {
+class DiscordApi {
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
     private final String base, token;
 
-    Discord(String base, String token) {
+    DiscordApi(String base, String token) {
         this.base = base;
         this.token = token;
     }
@@ -52,7 +52,7 @@ class Discord {
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(base + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("Authorization", "Bot " + token)
-                .header("User-Agent", "DiscordBot (https://github.com/FoldedLettuce/lettuce-plugins, 1.0) LettuceTickets");
+                .header("User-Agent", "DiscordBot (https://github.com/FoldedLettuce/lettuce-plugins, 1.0) LettuceDiscord");
         if (body != null) req.header("Content-Type", type);
         req.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
         // the route without ids or interaction tokens, safe to log

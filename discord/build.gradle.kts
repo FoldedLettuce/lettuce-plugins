@@ -19,4 +19,4 @@ tasks.withType<JavaCompile> {
     options.release.set(21)
 }
 
-tasks.jar { archiveFileName.set("LettuceTickets-${project.version}.jar") }
+tasks.jar { archiveFileName.set("LettuceDiscord-${project.version}.jar") }

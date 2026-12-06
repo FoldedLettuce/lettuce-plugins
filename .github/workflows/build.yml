@@ -46,8 +46,8 @@ jobs:
         working-directory: sleep
         run: bash test.sh && chmod +x gradlew && ./gradlew build --no-daemon
 
-      - name: LettuceTickets
-        working-directory: tickets
+      - name: LettuceDiscord
+        working-directory: discord
         run: bash test.sh && chmod +x gradlew && ./gradlew build --no-daemon
 
       - name: LettuceRestart
@@ -62,7 +62,7 @@ jobs:
           cp parkour/build/libs/LettuceParkour-*.jar dist/
           cp chat/build/libs/LettuceChat-*.jar dist/
           cp sleep/build/libs/LettuceSleep-*.jar dist/
-          cp tickets/build/libs/LettuceTickets-*.jar dist/
+          cp discord/build/libs/LettuceDiscord-*.jar dist/
           cp restart/LettuceRestart-*.jar dist/
           ls -la dist
 

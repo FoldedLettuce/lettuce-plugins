@@ -1,4 +1,4 @@
-package xyz.foldedlettuce.lettucetickets;
+package xyz.foldedlettuce.lettucediscord;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -25,7 +25,7 @@ final class Gateway {
     private final Logger log;
     private final HttpClient http = HttpClient.newHttpClient();
     private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "LettuceTickets-Gateway");
+        Thread t = new Thread(r, "LettuceDiscord-Gateway");
         t.setDaemon(true);
         return t;
     });
@@ -79,7 +79,7 @@ final class Gateway {
         socket = null;
         long wait = Math.min(60, 2L << Math.min(5, failures++));
         status = "reconnecting (" + why + ")";
-        log.info("LettuceTickets: Discord " + why + ", reconnecting in " + wait + "s");
+        log.info("LettuceDiscord: Discord " + why + ", reconnecting in " + wait + "s");
         thread.schedule(this::connect, wait, TimeUnit.SECONDS);
     }
 
@@ -113,8 +113,8 @@ final class Gateway {
                         (long) (every * ThreadLocalRandom.current().nextDouble()), every, TimeUnit.MILLISECONDS);
                 JsonObject props = new JsonObject();
                 props.addProperty("os", "linux");
-                props.addProperty("browser", "LettuceTickets");
-                props.addProperty("device", "LettuceTickets");
+                props.addProperty("browser", "LettuceDiscord");
+                props.addProperty("device", "LettuceDiscord");
                 JsonObject identify = new JsonObject();
                 identify.addProperty("token", token);
                 identify.addProperty("intents", 0);
@@ -152,7 +152,7 @@ final class Gateway {
                     try {
                         handle(ws, mine, text);
                     } catch (Throwable t) {
-                        log.warning("LettuceTickets: bad gateway message: " + t);
+                        log.warning("LettuceDiscord: bad gateway message: " + t);
                     }
                 });
             }
@@ -165,8 +165,8 @@ final class Gateway {
             if (!stopped) thread.execute(() -> {
                 // retrying a bad token forever gets the token reset by Discord
                 if (code == 4004 && mine == generation) {
-                    status = "bad bot token. Fix it and run /lettucetickets reload";
-                    log.severe("LettuceTickets: " + status);
+                    status = "bad bot token. Fix it and run /lettucediscord reload";
+                    log.severe("LettuceDiscord: " + status);
                     if (heartbeat != null) heartbeat.cancel(false);
                     generation++;
                 } else {

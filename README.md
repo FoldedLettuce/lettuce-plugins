@@ -9,7 +9,7 @@ Everything custom on the Lettuce MC network.
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `sleep/` | LettuceSleep: stops idle servers and wakes them on join (see [sleep/README.md](sleep/README.md)) | Velocity proxy | Gradle |
-| `tickets/` | LettuceTickets: Discord ticket bot (see [tickets/README.md](tickets/README.md)) | Velocity proxy | Gradle |
+| `discord/` | LettuceDiscord: Discord bot, tickets for now (see [tickets/README.md](discord/README.md)) | Velocity proxy | Gradle |
 | `restart/` | LettuceRestart: weekly restart when the server is empty | Paper and Velocity | `build.sh` (plain JDK) |
 
 ## Commands
@@ -27,7 +27,7 @@ Everything custom on the Lettuce MC network.
 | `/lversion`, `/lver` | Core | Versions of every Lettuce plugin on this server, and which need updating. Needs `lettuce.updates`, which also gets an update notice on join |
 | `/pversion`, `/pver` | Chat | The same for the proxy plugins |
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin. Join/switch/leave goes to `discord-webhook.txt` and, if set, `discord-webhook-public.txt` |
-| `/lettucetickets status\|reload` | Tickets | Discord ticket bot admin |
+| `/lettucediscord status\|reload` | Discord | Discord bot admin |
 | `/lsleep status\|wake\|now\|keepawake\|updates\|reload\|help` | Sleep | Server sleep and wake admin |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |

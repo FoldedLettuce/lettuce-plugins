@@ -1,4 +1,4 @@
-package xyz.foldedlettuce.lettucetickets;
+package xyz.foldedlettuce.lettucediscord;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -37,7 +37,7 @@ public final class TicketsTest {
         });
         server.start();
         List<String> listed = new ArrayList<>();
-        Tickets t = new Tickets(new Discord("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
+        Tickets t = new Tickets(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
                 Runnable::run, name -> {
                     listed.add(name);
                     return CompletableFuture.completedFuture(null);

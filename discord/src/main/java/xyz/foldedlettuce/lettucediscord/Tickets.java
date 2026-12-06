@@ -1,4 +1,4 @@
-package xyz.foldedlettuce.lettucetickets;
+package xyz.foldedlettuce.lettucediscord;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -52,7 +52,7 @@ final class Tickets {
     private static final long VIEW = 1L << 10;
     private static final int EPHEMERAL = 64;
 
-    private final Discord discord;
+    private final DiscordApi discord;
     private final String guildId, ownerId;
     private final Executor workers;
     private final Logger log;
@@ -61,7 +61,7 @@ final class Tickets {
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
     private volatile String botId = "";
 
-    Tickets(Discord discord, String guildId, String ownerId, Executor workers,
+    Tickets(DiscordApi discord, String guildId, String ownerId, Executor workers,
             Function<String, CompletableFuture<Void>> whitelist, Logger log) {
         this.discord = discord;
         this.guildId = guildId;
@@ -80,7 +80,7 @@ final class Tickets {
                 commands.add(obj("name", "ticketpanel", "description", "Post the open-a-ticket buttons in this channel",
                         "default_member_permissions", "0"));
                 discord.call("PUT", "/applications/" + appId + "/guilds/" + guildId + "/commands", commands);
-                log.info("LettuceTickets: online. Use /ticketpanel in your Discord to post the buttons");
+                log.info("LettuceDiscord: online. Use /ticketpanel in your Discord to post the buttons");
             }));
         } else if (type.equals("INTERACTION_CREATE")) {
             // one server only
@@ -93,7 +93,7 @@ final class Tickets {
         try {
             r.run();
         } catch (Throwable t) {
-            log.warning("LettuceTickets: " + what + " failed: " + t.getMessage());
+            log.warning("LettuceDiscord: " + what + " failed: " + t.getMessage());
         }
     }
 
@@ -248,7 +248,7 @@ final class Tickets {
             finish(d, "✅ Whitelisted **" + name.replace("_", "\\_") + "**. Join at `play.foldedlettuce.xyz`");
         } catch (RuntimeException e) {
             Throwable why = e.getCause() == null ? e : e.getCause();
-            log.warning("LettuceTickets: whitelist " + name + " failed: " + why.getMessage());
+            log.warning("LettuceDiscord: whitelist " + name + " failed: " + why.getMessage());
             finish(d, "Whitelisting failed: " + why.getMessage());
         }
     }
