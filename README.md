@@ -42,6 +42,11 @@ the Lobby and Skyblock sidebars and the prefixes over heads (`Sidebar.java`). Ea
 TAB-Bridge (on a backend) is still installed. Survival players are left out of the list for anyone without access.
 The Skyblock sidebar values still come from PlaceholderAPI.
 
+## Chat format
+
+LettuceCore formats chat as prefix, name, message (`ChatFormat.java`). It replaces EssentialsXChat and stays off while
+that is still installed.
+
 ## Command standard
 
 Every new or changed command ships with both of these, in the same change:

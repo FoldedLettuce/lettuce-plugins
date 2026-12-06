@@ -47,6 +47,9 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getCommand("sb").setExecutor(sidebar);
         getCommand("sb").setTabCompleter(sidebar);
         sidebar.start();
+        if (getServer().getPluginManager().getPlugin("EssentialsChat") == null) {
+            getServer().getPluginManager().registerEvents(new ChatFormat(), this);
+        }
         getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
