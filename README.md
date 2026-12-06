@@ -9,7 +9,7 @@ Everything custom on the Lettuce MC network.
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `sleep/` | LettuceSleep: stops idle servers and wakes them on join (see [sleep/README.md](sleep/README.md)) | Velocity proxy | Gradle |
-| `discord/` | LettuceDiscord: Discord bot, tickets for now (see [tickets/README.md](discord/README.md)) | Velocity proxy | Gradle |
+| `discord/` | LettuceDiscord: Discord bot, tickets for now (see [discord/README.md](discord/README.md)) | Velocity proxy | Gradle |
 | `restart/` | LettuceRestart: weekly restart when the server is empty | Paper and Velocity | `build.sh` (plain JDK) |
 
 ## Commands
