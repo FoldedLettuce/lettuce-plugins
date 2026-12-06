@@ -1,10 +1,11 @@
 name: LettuceCore
-version: 1.14.1
+version: 1.15.0
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
 author: FoldedLettuce
-softdepend: [LuckPerms, Essentials, EssentialsChat, TAB, TAB-Bridge, PlaceholderAPI, Multiverse-Core, PlotSquared, ServerSelectorX]
+softdepend: [LuckPerms, Essentials, EssentialsChat, TAB, TAB-Bridge, PlaceholderAPI, Multiverse-Core, PlotSquared, ServerSelectorX, Vault]
+loadbefore: [ChestShop, BentoBox] # our economy has to be there when they look for it
 commands:
   lversion:
     description: Lettuce plugin versions on this server, and which need updating

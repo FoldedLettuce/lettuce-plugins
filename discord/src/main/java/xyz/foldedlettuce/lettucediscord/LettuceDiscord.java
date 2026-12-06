@@ -236,16 +236,18 @@ public final class LettuceDiscord {
             everything.add("[" + name(server.get().getServerInfo().getName()) + "] " + player.getUsername() + ": " + event.getMessage());
         }
         if (Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
-        String prefix = "";
+        String prefix = "", shown = player.getUsername();
         try {
             var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(player.getUniqueId());
             if (user != null) {
                 var meta = user.getCachedData().getMetaData();
                 if ("true".equalsIgnoreCase(meta.getMetaValue("lettucechat-muted"))) return;
                 if (meta.getPrefix() != null) prefix = meta.getPrefix();
+                String nick = meta.getMetaValue("lettuce-nick");
+                if (nick != null) shown = nick;
             }
         } catch (Throwable ignored) { } // no LuckPerms, no prefix
-        if (b != null) b.chat(name(server.get().getServerInfo().getName()), prefix, player.getUsername(), event.getMessage());
+        if (b != null) b.chat(name(server.get().getServerInfo().getName()), prefix, shown, event.getMessage());
     }
 
     @Subscribe

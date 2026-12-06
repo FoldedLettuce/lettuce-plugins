@@ -209,7 +209,7 @@ final class Admin implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 String nick = meta(p, NICK);
                 if (nick == null || !nick.toLowerCase(Locale.ROOT).contains(wanted)) continue;
-                say(s, "&7~" + nick + " is &f" + p.getName());
+                say(s, "&7" + nick + " is &f" + p.getName());
                 found++;
             }
             if (found == 0) say(s, "&7Nobody on this server has that nickname.");
@@ -613,7 +613,7 @@ final class Admin implements Listener {
         Player p = find(s, arg(a, 0, "/whois <player>"));
         Location l = p.getLocation();
         String nick = meta(p, NICK);
-        say(s, "&6" + p.getName() + (nick == null ? "" : " &7(~" + nick + ")"));
+        say(s, "&6" + p.getName() + (nick == null ? "" : " &7(" + nick + ")"));
         say(s, "&7UUID: &f" + p.getUniqueId());
         say(s, "&7Health: &f" + Math.round(p.getHealth()) + " &7Food: &f" + p.getFoodLevel() + " &7Level: &f" + p.getLevel());
         say(s, "&7Mode: &f" + p.getGameMode().name().toLowerCase(Locale.ROOT) + " &7Flying: &f" + p.getAllowFlight()
@@ -700,7 +700,7 @@ final class Admin implements Listener {
     }
 
     private static void applyNick(Player p, String nick) {
-        p.setDisplayName(nick == null ? p.getName() : "~" + nick);
+        p.setDisplayName(nick == null ? p.getName() : nick);
     }
 
     // nicknames and vanish live in LuckPerms so every server and the proxy see the same thing
