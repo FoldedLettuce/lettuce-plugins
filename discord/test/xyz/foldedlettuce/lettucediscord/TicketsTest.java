@@ -119,6 +119,20 @@ public final class TicketsTest {
         check(seen("bob: first\n") && seen("DELETE /channels/900"), "saves transcript then deletes");
         check(calls.toString().indexOf("bob: first") < calls.toString().indexOf("liam: second"), "oldest first");
 
+        LinkCodes codes = new LinkCodes();
+        var id = java.util.UUID.randomUUID();
+        String code = codes.issue(id, "Steve_1", 0);
+        check(codes.issue(id, "Steve_1", 5).equals(code), "same code while it lasts");
+        check(codes.redeem("nope00", 5) == null && codes.redeem(" " + code.toLowerCase(), 5).id().equals(id), "redeems");
+        check(codes.redeem(code, 5) == null, "only once");
+        check(codes.redeem(codes.issue(id, "Steve_1", 0), LinkCodes.LASTS_MS + 1) == null, "runs out");
+        t.verify = (typed, user) -> "linked " + typed + " " + user;
+        calls.clear();
+        click(t, "99", "link");
+        check(seen("form:link"), "anyone can open the link form");
+        submit(t, "99", "link", "ABC234");
+        check(seen("linked ABC234 99"), "the code goes through with who typed it");
+
         calls.clear();
         t.onEvent("INTERACTION_CREATE", json("{'guild_id':'2'}"));
         check(calls.isEmpty(), "ignores other servers");

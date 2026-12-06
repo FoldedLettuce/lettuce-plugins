@@ -50,6 +50,12 @@ Nothing is blocked until `enforce-whitelist=true`, so add your current players f
   ban and Discord link. The same menus open from a ticket's Approve button and `/whitelist`.
 - Ranks only reach Discord for linked accounts. `admin`, `helper-duty` and `lettuce` can't be handed out from Discord.
 
+## Required linking
+
+With `require-link=true` (the default) an unlinked player is turned away with the Discord invite and a code. They press
+**Link account** on the welcome message and type it. Skipped while the bot is offline, and for
+`lettucediscord.link.bypass`.
+
 ## Welcome, logs, bans and sync
 
 - `/welcomepanel` posts join info, rules (`plugins/lettucediscord/rules.txt`) and stats, updated every minute.

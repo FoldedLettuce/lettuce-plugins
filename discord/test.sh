@@ -9,5 +9,5 @@ if [ -z "$GSON" ]; then
   curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors -o "$GSON" https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
 fi
 SRC=src/main/java/xyz/foldedlettuce/lettucediscord
-javac -d "$OUT" -cp "$GSON" "$SRC/DiscordApi.java" "$SRC/Gateway.java" "$SRC/Tickets.java" "$SRC/Bridge.java" "$SRC/Whitelist.java" "$SRC/Welcome.java" "$SRC/LogChannel.java" "$SRC/Setup.java" "$SRC/PlayerBoard.java" ../common/src/xyz/foldedlettuce/common/ChatFilter.java test/xyz/foldedlettuce/lettucediscord/TicketsTest.java
+javac -d "$OUT" -cp "$GSON" "$SRC/DiscordApi.java" "$SRC/Gateway.java" "$SRC/Tickets.java" "$SRC/Bridge.java" "$SRC/Whitelist.java" "$SRC/Welcome.java" "$SRC/LogChannel.java" "$SRC/Setup.java" "$SRC/PlayerBoard.java" "$SRC/LinkCodes.java" ../common/src/xyz/foldedlettuce/common/ChatFilter.java test/xyz/foldedlettuce/lettucediscord/TicketsTest.java
 java -cp "$OUT:$GSON" xyz.foldedlettuce.lettucediscord.TicketsTest
