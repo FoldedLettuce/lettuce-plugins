@@ -45,7 +45,7 @@ Nothing is blocked until `enforce-whitelist=true`, so add your current players f
 ## Managing players
 
 - `/setupserver` makes a role for each LuckPerms rank, makes `#welcome` and `#mc-joins` read only, makes the **Admin**
-  category staff only (helpers can also use `#staff-chat`), and posts the player list in `#players`. Safe to run again.
+  category staff only (helpers can also use `#staff-chat`), and posts the player list in `#players`, which only the owner can see. Safe to run again.
 - `/playerpanel` posts that list in another private channel. Its menu opens one player: servers, ranks, mute, kick,
   ban and Discord link. The same menus open from a ticket's Approve button and `/whitelist`.
 - Ranks only reach Discord for linked accounts. `admin`, `helper-duty` and `lettuce` can't be handed out from Discord.

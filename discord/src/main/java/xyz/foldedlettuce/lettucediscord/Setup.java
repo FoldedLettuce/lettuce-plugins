@@ -103,10 +103,13 @@ final class Setup {
         }
         for (JsonObject c : private_) {
             String id = c.get("id").getAsString(), name = c.get("name").getAsString();
-            attempt(report, (c.get("type").getAsInt() == 4 ? "" : "#") + name + " is staff only", () -> {
+            boolean ownerOnly = name.equalsIgnoreCase("players"); // the server owner sees everything anyway
+            attempt(report, (c.get("type").getAsInt() == 4 ? "" : "#") + name + (ownerOnly ? " is just you" : " is staff only"), () -> {
                 allow(id, botId, 1, TALK, 0);
                 allow(id, guild, 0, 0, VIEW);
-                if (roles.containsKey("admin")) allow(id, roles.get("admin"), 0, TALK, 0);
+                if (roles.containsKey("admin")) {
+                    allow(id, roles.get("admin"), 0, ownerOnly ? 0 : TALK, ownerOnly ? VIEW : 0);
+                }
                 if (name.equalsIgnoreCase("staff-chat") && roles.containsKey("helper")) {
                     allow(id, roles.get("helper"), 0, TALK, 0);
                 }
