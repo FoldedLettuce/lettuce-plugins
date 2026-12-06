@@ -82,7 +82,7 @@ final class PrivateMessages {
     }
 
     /** hasPermission false makes Velocity hand the command to the server, which is what we want elsewhere. */
-    private SimpleCommand command(String permission, BiConsumer<CommandSource, String[]> run, boolean names) {
+    SimpleCommand command(String permission, BiConsumer<CommandSource, String[]> run, boolean names) {
         return new SimpleCommand() {
             @Override
             public boolean hasPermission(Invocation inv) {
@@ -109,8 +109,9 @@ final class PrivateMessages {
         };
     }
 
-    private boolean canSee(CommandSource viewer, Player other) {
-        return !(viewer instanceof Player p) || NetworkTab.sees(p, server(other));
+    boolean canSee(CommandSource viewer, Player other) {
+        return !(viewer instanceof Player p) || NetworkTab.sees(p, server(other))
+                && (!LettuceChat.vanished(other.getUniqueId()) || p.hasPermission("essentials.vanish.see"));
     }
 
     private List<String> visible(CommandSource viewer) {
