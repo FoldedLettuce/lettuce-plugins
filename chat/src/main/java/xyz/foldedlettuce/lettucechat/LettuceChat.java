@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.19.0";
+    static final String VERSION = "1.20.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -491,10 +491,10 @@ public final class LettuceChat {
         return "true".equals(metaValue(id, "lettuce-vanished"));
     }
 
-    /** "~Nick" if they set one with /nick, otherwise their username. */
+    /** Their nickname if they set one with /nick, otherwise their username. */
     static String shownName(Player p) {
         String nick = metaValue(p.getUniqueId(), "lettuce-nick");
-        return nick == null ? p.getUsername() : "~" + nick;
+        return nick == null ? p.getUsername() : nick;
     }
 
     static boolean isMuted(UUID id) {

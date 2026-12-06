@@ -66,6 +66,13 @@ permissions. `/kick /kickall /banip /tempbanip /unbanip /seen` are network wide 
 Nicknames and vanish are saved as LuckPerms meta (`lettuce-nick`, `lettuce-vanished`). All of it only takes over on
 servers where Essentials isn't installed.
 
+## Economy
+
+`Money.java` in LettuceCore replaces the EssentialsX economy: `/balance /balancetop /pay /paytoggle /payconfirmtoggle
+/sell /worth /setworth /eco`, with a Vault provider (`VaultEconomy.java`) for ChestShop, BentoBox and placeholders.
+Money is per server (`balances.yml`), sell prices are in `worth.yml`. Both are imported from the Essentials folder the
+first time it runs without Essentials. `/sell` skips anything enchanted, renamed or damaged.
+
 ## Command standard
 
 Every new or changed command ships with both of these, in the same change:
