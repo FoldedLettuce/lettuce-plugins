@@ -73,6 +73,8 @@ public final class LettuceDiscord {
             staff-channel-id=
             # LuckPerms group to private Discord role ID, like unit-sup:123,section-sup:456
             rank-roles=
+            # shown at the top of the welcome message
+            client-versions=Java 1.9 to the newest release, and current Bedrock
             # run on the Lobby when you press "Approve & whitelist"
             whitelist-command=whitelist add %name%
             """;
@@ -90,7 +92,6 @@ public final class LettuceDiscord {
     private volatile Sync sync;
     private volatile Welcome welcome;
     private final Path dataDir;
-    private final java.util.Map<String, String> versions = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Integer> counts = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Boolean> online = new java.util.concurrent.ConcurrentHashMap<>();
     private static final MinecraftChannelIdentifier EVENTS = MinecraftChannelIdentifier.create("lettuce", "event");
@@ -161,7 +162,6 @@ public final class LettuceDiscord {
                     important.add(name(id) + (error == null ? " is online" : " is offline"));
                 }
                 if (error == null) {
-                    versions.put(id, result.getVersion().getName().replaceAll("^[A-Za-z]+ ", ""));
                     counts.put(id, s.getPlayersConnected().size());
                 }
                 Bridge b = bridge;
@@ -183,7 +183,6 @@ public final class LettuceDiscord {
             int here = proxy.getServer(id).get().getPlayersConnected().size();
             out.append('\n').append(up ? "\uD83D\uDFE2 " : "\uD83D\uDCA4 ").append("**").append(name(id)).append("** ")
                     .append(up ? here + " playing" : "asleep");
-            if (versions.containsKey(id)) out.append(" \u00b7 ").append(versions.get(id));
         }
         return out.toString();
     }
@@ -437,6 +436,7 @@ public final class LettuceDiscord {
             everything = new LogChannel(api, channelId(p, "log-channel-id"), log);
             important = new LogChannel(api, channelId(p, "staff-channel-id"), log);
             Welcome w = new Welcome(api, dataDir, this::stats, log);
+            w.clients = p.getProperty("client-versions", Welcome.DEFAULT_CLIENTS).trim();
             welcome = w;
             tickets.welcome = w::post;
             java.util.Map<String, String> ranks = new java.util.HashMap<>();
