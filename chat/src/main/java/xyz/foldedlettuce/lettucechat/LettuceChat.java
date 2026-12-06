@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.17.0";
+    static final String VERSION = "1.18.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -171,7 +171,9 @@ public final class LettuceChat {
         } else {
             log.info("LettuceChat tab list off while TAB is installed");
         }
-        new PrivateMessages(proxy, dutyFile.getParent(), log, this::tell).register(this);
+        PrivateMessages messages = new PrivateMessages(proxy, dutyFile.getParent(), log, this::tell);
+        messages.register(this);
+        new Moderation(proxy, dutyFile.getParent(), log, this::tell, messages).register(this);
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
     }
 
@@ -196,7 +198,7 @@ public final class LettuceChat {
 
             String tag = NAMES.getOrDefault(from.toLowerCase(), "&7" + from);
             String msg = event.getMessage().replace("&", "&​"); // no player color codes
-            String line = "&8[" + tag + "&8] " + prefix(sender) + sender.getUsername() + "&7: &f" + msg;
+            String line = "&8[" + tag + "&8] " + prefix(sender) + shownName(sender) + "&7: &f" + msg;
             Component out = text(line);
 
             for (RegisteredServer server : proxy.getAllServers()) {
@@ -263,6 +265,7 @@ public final class LettuceChat {
             boolean first = event.getPreviousServer().isEmpty();
             online.add(p.getUniqueId());
             String tag = NAMES.getOrDefault(to.toLowerCase(), "&7" + to);
+            if (vanished(p.getUniqueId())) return;
             if (first) {
                 post(p, p.getUsername() + " joined the server", 0x57F287);
                 broadcast("&8[&a+&8] &f" + p.getUsername() + " &7joined the server", "lobby");
@@ -282,7 +285,7 @@ public final class LettuceChat {
     public void onDisconnect(DisconnectEvent event) {
         try {
             Player p = event.getPlayer();
-            if (online.remove(p.getUniqueId())) {
+            if (online.remove(p.getUniqueId()) && !vanished(p.getUniqueId())) {
                 post(p, p.getUsername() + " left the server", 0xED4245);
                 broadcast("&8[&c-&8] &f" + p.getUsername() + " &7left the server", "lobby");
             }
@@ -473,6 +476,25 @@ public final class LettuceChat {
     private static Object meta(UUID id) {
         var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(id);
         return user == null ? null : user.getCachedData().getMetaData();
+    }
+
+    private static String metaValue(UUID id, String key) {
+        try {
+            var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(id);
+            return user == null ? null : user.getCachedData().getMetaData().getMetaValue(key);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static boolean vanished(UUID id) {
+        return "true".equals(metaValue(id, "lettuce-vanished"));
+    }
+
+    /** "~Nick" if they set one with /nick, otherwise their username. */
+    static String shownName(Player p) {
+        String nick = metaValue(p.getUniqueId(), "lettuce-nick");
+        return nick == null ? p.getUsername() : "~" + nick;
     }
 
     static boolean isMuted(UUID id) {

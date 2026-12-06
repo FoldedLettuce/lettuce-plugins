@@ -107,11 +107,12 @@ final class NetworkTab {
         for (Player p : players) {
             String on = server(p);
             if (on.isEmpty() || !sees(viewer, on)) continue;
+            if (p != viewer && LettuceChat.vanished(p.getUniqueId()) && !viewer.hasPermission("essentials.vanish.see")) continue;
             count++;
             if (p.hasPermission("tab.staff")) staff++;
             UUID id = p.getUniqueId();
             shown.add(id);
-            Component name = text.apply(prefix.apply(p) + p.getUsername() + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8] " + ping(p.getPing()));
+            Component name = text.apply(prefix.apply(p) + LettuceChat.shownName(p) + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8] " + ping(p.getPing()));
             TabListEntry entry = list.getEntry(id).orElse(null);
             boolean same = on.equals(here);
             if (same) mine.remove(id); // the server itself manages this entry now
