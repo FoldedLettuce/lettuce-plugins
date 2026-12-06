@@ -4,6 +4,9 @@ import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.ResultedEvent;
+import com.velocitypowered.api.event.connection.LoginEvent;
+import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -52,6 +55,8 @@ public final class LettuceDiscord {
             chat-channel-id=
             # channels whose description shows network status, comma separated, from either Discord
             status-channel-ids=
+            # true = only whitelisted players can join. Whitelist everyone first (lwl)
+            enforce-whitelist=false
             # run on the Lobby when you press "Approve & whitelist"
             whitelist-command=whitelist add %name%
             """;
@@ -62,6 +67,8 @@ public final class LettuceDiscord {
     private Gateway gateway;
     private ExecutorService workers, bridgeQueue;
     private String problem = "";
+    private volatile boolean enforce;
+    private final ProxyWhitelist whitelist;
     private volatile Bridge bridge;
     private final Path playersFile;
     private final Set<UUID> everJoined = new HashSet<>();
@@ -75,6 +82,7 @@ public final class LettuceDiscord {
         this.proxy = proxy;
         this.configFile = dataDir.resolve("config.properties");
         this.playersFile = dataDir.resolve("players.txt");
+        this.whitelist = new ProxyWhitelist(proxy, dataDir.resolve("links.properties"), this::lobbyWhitelist);
         this.sleepConfig = dataDir.toAbsolutePath().getParent().resolve("lettucesleep").resolve("config.properties");
     }
 
@@ -82,6 +90,7 @@ public final class LettuceDiscord {
     public void onInit(ProxyInitializeEvent event) {
         var cm = proxy.getCommandManager();
         cm.register(cm.metaBuilder("lettucediscord").plugin(this).build(), new AdminCommand());
+        cm.register(cm.metaBuilder("lwl").plugin(this).build(), new WhitelistCommand());
         load();
         loadPlayers();
         Bridge b = bridge;
@@ -99,6 +108,7 @@ public final class LettuceDiscord {
 
     private void pingServers() {
         for (var s : proxy.getAllServers()) {
+            if (Whitelist.PRIVATE.contains(s.getServerInfo().getName().toLowerCase())) continue;
             s.ping().orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                 Bridge b = bridge;
                 if (b != null) b.ping(name(s.getServerInfo().getName()), error == null);
@@ -150,7 +160,7 @@ public final class LettuceDiscord {
         if (b == null || event.getResult() != null && !event.getResult().isAllowed()) return;
         var player = event.getPlayer();
         var server = player.getCurrentServer();
-        if (server.isEmpty()) return;
+        if (server.isEmpty() || Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
         String prefix = "";
         try {
             var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(player.getUniqueId());
@@ -209,7 +219,7 @@ public final class LettuceDiscord {
             String token = p.getProperty("bot-token", "").trim();
             String guild = p.getProperty("guild-id", "").trim();
             String owner = p.getProperty("owner-id", "").trim();
-            String command = p.getProperty("whitelist-command", "whitelist add %name%").trim();
+            enforce = Boolean.parseBoolean(p.getProperty("enforce-whitelist", "false").trim());
             if (token.isEmpty() || !guild.matches("\\d{15,22}") || !owner.matches("\\d{15,22}")) {
                 problem = "set bot-token, guild-id and owner-id in " + configFile + ", then /lettucediscord reload";
                 log.warning("LettuceDiscord: " + problem);
@@ -221,8 +231,7 @@ public final class LettuceDiscord {
                 return t;
             });
             DiscordApi api = new DiscordApi("https://discord.com/api/v10", token);
-            Tickets tickets = new Tickets(api, guild, owner, workers,
-                    name -> whitelist(command.replace("%name%", name)), log);
+            Tickets tickets = new Tickets(api, guild, owner, workers, whitelist, log);
             String chat = p.getProperty("chat-channel-id", "").trim();
             List<String> status = new ArrayList<>();
             for (String id : p.getProperty("status-channel-ids", "").split(",")) {
@@ -252,6 +261,102 @@ public final class LettuceDiscord {
         Properties p = new Properties();
         try (Reader in = Files.newBufferedReader(file)) { p.load(in); }
         return p;
+    }
+
+    private void lobbyWhitelist(String name) {
+        if (!name.matches("[A-Za-z0-9_]{3,16}")) return; // it goes into a server console
+        try {
+            String command = read(configFile).getProperty("whitelist-command", "whitelist add %name%").trim();
+            if (command.isEmpty()) return;
+            whitelist(command.replace("%name%", name)).join();
+        } catch (Exception e) {
+            log.warning("LettuceDiscord: Lobby whitelist for " + name + " failed: " + e.getMessage());
+        }
+    }
+
+    private static boolean hasAny(com.velocitypowered.api.proxy.Player p) {
+        return Whitelist.SERVERS.stream().anyMatch(s -> p.hasPermission(ProxyWhitelist.NODE + s));
+    }
+
+    @Subscribe
+    public void onWhitelistLogin(LoginEvent event) {
+        if (enforce && !hasAny(event.getPlayer())) {
+            event.setResult(ResultedEvent.ComponentResult.denied(
+                    Component.text("You're not whitelisted. Open a ticket in the Discord.")));
+        }
+    }
+
+    @Subscribe
+    public void onWhitelistConnect(ServerPreConnectEvent event) {
+        var target = event.getResult().getServer();
+        if (!enforce || target.isEmpty()) return;
+        var p = event.getPlayer();
+        if (p.hasPermission(ProxyWhitelist.NODE + target.get().getServerInfo().getName().toLowerCase())) return;
+        if (event.getPreviousServer() == null) { // joining the network: put them somewhere they can be
+            for (String s : Whitelist.SERVERS) {
+                var other = proxy.getServer(s);
+                if (other.isPresent() && p.hasPermission(ProxyWhitelist.NODE + s)) {
+                    event.setResult(ServerPreConnectEvent.ServerResult.allowed(other.get()));
+                    return;
+                }
+            }
+        }
+        event.setResult(ServerPreConnectEvent.ServerResult.denied());
+        p.sendMessage(Component.text("You can't join that server."));
+    }
+
+    /** /lwl <player[,player]> <server[,server]|public|all|none> */
+    private final class WhitelistCommand implements SimpleCommand {
+        @Override
+        public boolean hasPermission(Invocation inv) {
+            return inv.source().hasPermission("lettucediscord.admin");
+        }
+
+        @Override
+        public List<String> suggest(Invocation inv) {
+            String[] args = inv.arguments();
+            if (args.length > 2) return List.of();
+            String typed = args.length == 0 ? "" : args[args.length - 1];
+            String done = typed.substring(0, typed.lastIndexOf(',') + 1);
+            List<String> options = new ArrayList<>();
+            if (args.length <= 1) proxy.getAllPlayers().forEach(p -> options.add(p.getUsername()));
+            else {
+                options.addAll(Whitelist.SERVERS);
+                if (done.isEmpty()) options.addAll(List.of("public", "all", "none"));
+            }
+            return options.stream().map(o -> done + o).filter(o -> o.toLowerCase().startsWith(typed.toLowerCase())).toList();
+        }
+
+        @Override
+        public void execute(Invocation inv) {
+            String[] args = inv.arguments();
+            var src = inv.source();
+            Set<String> servers = new java.util.LinkedHashSet<>();
+            for (String s : args.length == 2 ? args[1].toLowerCase().split(",") : new String[0]) {
+                if (s.equals("all")) servers.addAll(Whitelist.SERVERS);
+                else if (s.equals("public")) Whitelist.SERVERS.stream()
+                        .filter(x -> !Whitelist.PRIVATE.contains(x)).forEach(servers::add);
+                else if (Whitelist.SERVERS.contains(s)) servers.add(s);
+                else if (!s.equals("none")) {
+                    src.sendMessage(Component.text("Unknown server: " + s));
+                    return;
+                }
+            }
+            if (args.length != 2) {
+                src.sendMessage(Component.text("/lwl <player[,player]> <server[,server]|public|all|none>"));
+                return;
+            }
+            proxy.getScheduler().buildTask(LettuceDiscord.this, () -> {
+                for (String name : args[0].split(",")) {
+                    try {
+                        whitelist.set(name, servers, null);
+                        src.sendMessage(Component.text(name + ": " + (servers.isEmpty() ? "removed" : String.join(", ", servers))));
+                    } catch (RuntimeException e) {
+                        src.sendMessage(Component.text(name + " failed: " + e.getMessage()));
+                    }
+                }
+            }).schedule();
+        }
     }
 
     /** Types a command into the Lobby console, using the panel login LettuceSleep already has. */

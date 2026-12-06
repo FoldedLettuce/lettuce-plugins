@@ -60,13 +60,23 @@ public final class LettuceChat {
             "skyblock", "&bSkyblock",
             "games", "&cGames");
 
+    private static final Set<String> PRIVATE = Set.of("survival1", "survival2");
+
+    /** People who haven't been given any server access yet see everything, as before. */
+    private static boolean sees(Player p, String server) {
+        String s = server.toLowerCase();
+        if (!PRIVATE.contains(s) || p.hasPermission("lettuce.server." + s)) return true;
+        return java.util.stream.Stream.of("lobby", "games", "skyblock", "creative", "survival1", "survival2")
+                .noneMatch(x -> p.hasPermission("lettuce.server." + x));
+    }
+
     private static final Map<String, String> PLAIN = Map.of(
             "lobby", "the Lobby",
             "survival1", "Survival 1",
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.14.0";
+    static final String VERSION = "1.15.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -179,7 +189,7 @@ public final class LettuceChat {
 
             for (RegisteredServer server : proxy.getAllServers()) {
                 if (server.getServerInfo().getName().equalsIgnoreCase(from)) continue;
-                for (Player p : server.getPlayersConnected()) p.sendMessage(out);
+                for (Player p : server.getPlayersConnected()) if (sees(p, from)) p.sendMessage(out);
             }
         } catch (Throwable t) {
             log.warning("LettuceChat failed to relay a message: " + t);
@@ -243,13 +253,13 @@ public final class LettuceChat {
             String tag = NAMES.getOrDefault(to.toLowerCase(), "&7" + to);
             if (first) {
                 post(p, p.getUsername() + " joined the server", 0x57F287);
-                broadcast("&8[&a+&8] &f" + p.getUsername() + " &7joined the server");
+                broadcast("&8[&a+&8] &f" + p.getUsername() + " &7joined the server", "lobby");
             } else {
                 boolean lobby = to.equalsIgnoreCase("lobby");
                 String where = lobby ? "went back to the Lobby" : "went to " + plain(to);
-                post(p, p.getUsername() + " " + where, 0x5865F2);
+                if (!PRIVATE.contains(to.toLowerCase())) post(p, p.getUsername() + " " + where, 0x5865F2);
                 broadcast("&8[&b\u2192&8] &f" + p.getUsername() + " &7"
-                        + (lobby ? "went back to the " : "went to ") + tag);
+                        + (lobby ? "went back to the " : "went to ") + tag, to);
             }
         } catch (Throwable t) {
             log.warning("LettuceChat join message failed: " + t);
@@ -262,7 +272,7 @@ public final class LettuceChat {
             Player p = event.getPlayer();
             if (online.remove(p.getUniqueId())) {
                 post(p, p.getUsername() + " left the server", 0xED4245);
-                broadcast("&8[&c-&8] &f" + p.getUsername() + " &7left the server");
+                broadcast("&8[&c-&8] &f" + p.getUsername() + " &7left the server", "lobby");
             }
         } catch (Throwable t) {
             log.warning("LettuceChat leave message failed: " + t);
@@ -322,11 +332,11 @@ public final class LettuceChat {
         }
     }
 
-    private void broadcast(String legacyText) {
+    private void broadcast(String legacyText, String about) {
         try {
             Component c = text(legacyText);
             for (RegisteredServer server : proxy.getAllServers())
-                for (Player pl : server.getPlayersConnected()) pl.sendMessage(c);
+                for (Player pl : server.getPlayersConnected()) if (sees(pl, about)) pl.sendMessage(c);
         } catch (Throwable t) {
             log.warning("LettuceChat broadcast failed: " + t);
         }

@@ -6,12 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -46,6 +45,7 @@ final class Tickets {
 
     static final int MAX_OPEN = 3;
     static final String CATEGORY = "Tickets", LOG_CHANNEL = "ticket-logs";
+    private static final Pattern PLAYER = Pattern.compile("\\.?[A-Za-z0-9_]{3,16}");
     private static final Pattern JAVA_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     // view, send, embed, attach, read history
     private static final long TALK = (1L << 10) | (1L << 11) | (1L << 14) | (1L << 15) | (1L << 16);
@@ -56,13 +56,12 @@ final class Tickets {
     private final String guildId, ownerId;
     private final Executor workers;
     private final Logger log;
-    /** runs "whitelist add name" on the Lobby; completes when the panel accepted it */
-    private final Function<String, CompletableFuture<Void>> whitelist;
+    private final Whitelist whitelist;
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
     private volatile String botId = "";
 
     Tickets(DiscordApi discord, String guildId, String ownerId, Executor workers,
-            Function<String, CompletableFuture<Void>> whitelist, Logger log) {
+            Whitelist whitelist, Logger log) {
         this.discord = discord;
         this.guildId = guildId;
         this.ownerId = ownerId;
@@ -79,6 +78,10 @@ final class Tickets {
                 JsonArray commands = new JsonArray();
                 commands.add(obj("name", "ticketpanel", "description", "Post the open-a-ticket buttons in this channel",
                         "default_member_permissions", "0"));
+                JsonObject player = obj("type", 3, "name", "player", "description", "Minecraft username", "required", true);
+                JsonObject member = obj("type", 6, "name", "member", "description", "Discord user", "required", true);
+                commands.add(command("whitelist", "Choose which servers a player can join", player));
+                commands.add(command("whois", "Minecraft accounts linked to a Discord user", member));
                 discord.call("PUT", "/applications/" + appId + "/guilds/" + guildId + "/commands", commands);
                 log.info("LettuceDiscord: online. Use /ticketpanel in your Discord to post the buttons");
             }));
@@ -102,9 +105,19 @@ final class Tickets {
         JsonObject data = d.getAsJsonObject("data");
         switch (d.get("type").getAsInt()) {
             case 2 -> {
-                if (!data.get("name").getAsString().equals("ticketpanel")) return;
+                String command = data.get("name").getAsString();
                 if (!user.equals(ownerId)) {
-                    reply(d, "Only the server owner can post the panel.");
+                    reply(d, "Only the owner can use that.");
+                    return;
+                }
+                if (!command.equals("ticketpanel")) {
+                    String value = data.getAsJsonArray("options").get(0).getAsJsonObject().get("value").getAsString();
+                    if (command.equals("whitelist")) choose(d, value.trim(), "");
+                    else {
+                        List<String> found = whitelist.accounts(value);
+                        reply(d, found.isEmpty() ? "No linked accounts."
+                                : String.join("\n", found).replace("_", "\\_"));
+                    }
                     return;
                 }
                 discord.call("POST", "/channels/" + d.get("channel_id").getAsString() + "/messages", panel());
@@ -132,7 +145,12 @@ final class Tickets {
                 close(d, user, opener);
             }
         } else if (id.startsWith("wl:")) {
-            approve(d, user, id.substring(3));
+            // wl:<name>:<discord id of the ticket opener>
+            String[] parts = id.split(":", 3);
+            if (!user.equals(ownerId)) reply(d, "Only the owner can approve this.");
+            else choose(d, parts[1], parts.length > 2 ? parts[2] : "");
+        } else if (id.startsWith("grant:")) {
+            grant(d, user, id.split(":", 3));
         }
     }
 
@@ -200,7 +218,7 @@ final class Tickets {
         if (type.id().equals("whitelist") && answers.size() > 1) {
             String mc = answers.get(0);
             if (answers.get(1).toLowerCase().startsWith("j") && JAVA_NAME.matcher(mc).matches()) {
-                buttons.add(button("wl:" + mc, "Approve & whitelist " + mc, 3, null));
+                buttons.add(button("wl:" + mc + ":" + user, "Approve " + mc, 3, null));
             } else {
                 note = "\n(No auto-whitelist button: not a plain Java username, so add this one by hand.)";
             }
@@ -236,20 +254,63 @@ final class Tickets {
         return made.get("id").getAsString();
     }
 
-    private void approve(JsonObject d, String user, String name) {
-        if (!user.equals(ownerId)) {
-            reply(d, "Only the owner can approve this.");
+    /** Shows the server picker, ticked with what they have now (or the public servers for someone new). */
+    private void choose(JsonObject d, String name, String discordId) {
+        if (!PLAYER.matcher(name).matches()) {
+            reply(d, "That isn't a Minecraft name.");
             return;
         }
-        if (!JAVA_NAME.matcher(name).matches()) return; // it goes into a server console
-        respond(d, 5, new JsonObject());
+        respond(d, 5, obj("flags", EPHEMERAL));
         try {
-            whitelist.apply(name).join();
-            finish(d, "✅ Whitelisted **" + name.replace("_", "\\_") + "**. Join at `play.foldedlettuce.xyz`");
+            Set<String> has = whitelist.servers(name);
+            JsonArray options = new JsonArray();
+            for (String server : Whitelist.SERVERS) {
+                boolean on = has.isEmpty() ? !Whitelist.PRIVATE.contains(server) : has.contains(server);
+                options.add(obj("label", server, "value", server, "default", on,
+                        "description", Whitelist.PRIVATE.contains(server) ? "private" : "public"));
+            }
+            JsonObject menu = obj("type", 3, "custom_id", "grant:" + name + ":" + discordId,
+                    "min_values", 0, "max_values", Whitelist.SERVERS.size());
+            menu.add("options", options);
+            JsonArray rows = new JsonArray();
+            rows.add(row(List.of(menu)));
+            rows.add(row(List.of(button("grant:" + name + ":" + discordId, "Save as shown", 3, null))));
+            JsonObject m = obj("content", "Servers for **" + name.replace("_", "\\_")
+                    + "**. Changing the list saves it, unticking everything removes them.");
+            m.add("components", rows);
+            discord.call("PATCH", original(d), m);
         } catch (RuntimeException e) {
-            Throwable why = e.getCause() == null ? e : e.getCause();
-            log.warning("LettuceDiscord: whitelist " + name + " failed: " + why.getMessage());
-            finish(d, "Whitelisting failed: " + why.getMessage());
+            finish(d, "Couldn't look them up: " + e.getMessage());
+        }
+    }
+
+    private void grant(JsonObject d, String user, String[] parts) {
+        if (!user.equals(ownerId) || parts.length < 2 || !PLAYER.matcher(parts[1]).matches()) return;
+        String name = parts[1], discordId = parts.length > 2 && !parts[2].isEmpty() ? parts[2] : null;
+        JsonObject data = d.getAsJsonObject("data");
+        respond(d, 6, new JsonObject());
+        try {
+            Set<String> servers = new LinkedHashSet<>();
+            if (data.has("values")) {
+                data.getAsJsonArray("values").forEach(v -> servers.add(v.getAsString()));
+            } else { // the Save button
+                Set<String> has = whitelist.servers(name);
+                for (String s : Whitelist.SERVERS) {
+                    if (has.isEmpty() ? !Whitelist.PRIVATE.contains(s) : has.contains(s)) servers.add(s);
+                }
+            }
+            servers.retainAll(Whitelist.SERVERS);
+            whitelist.set(name, servers, discordId);
+            finish(d, servers.isEmpty() ? "Removed **" + name.replace("_", "\\_") + "** from the whitelist."
+                    : "\u2705 **" + name.replace("_", "\\_") + "** can join: " + String.join(", ", servers));
+            if (discordId != null && !servers.isEmpty()) {
+                // tell them in the ticket, without naming any private server
+                JsonObject m = obj("content", "<@" + discordId + "> you're whitelisted! Join at `play.foldedlettuce.xyz`");
+                discord.call("POST", "/channels/" + d.get("channel_id").getAsString() + "/messages", m);
+            }
+        } catch (RuntimeException e) {
+            log.warning("LettuceDiscord: whitelisting " + name + " failed: " + e.getMessage());
+            finish(d, "Whitelisting failed: " + e.getMessage());
         }
     }
 
@@ -379,10 +440,23 @@ final class Tickets {
         respond(d, 4, obj("content", text, "flags", EPHEMERAL));
     }
 
+    private static JsonObject command(String name, String description, JsonObject option) {
+        JsonObject c = obj("name", name, "description", description, "default_member_permissions", "0");
+        JsonArray options = new JsonArray();
+        options.add(option);
+        c.add("options", options);
+        return c;
+    }
+
+    private static String original(JsonObject d) {
+        return "/webhooks/" + d.get("application_id").getAsString() + "/" + d.get("token").getAsString() + "/messages/@original";
+    }
+
     /** Fills in an earlier "thinking..." response. */
     private void finish(JsonObject d, String text) {
-        discord.call("PATCH", "/webhooks/" + d.get("application_id").getAsString() + "/" + d.get("token").getAsString()
-                + "/messages/@original", obj("content", text));
+        JsonObject m = obj("content", text);
+        m.add("components", new JsonArray());
+        discord.call("PATCH", original(d), m);
     }
 
     static JsonObject obj(Object... pairs) {

@@ -107,8 +107,15 @@ final class ServersMenu implements Listener, TabExecutor {
         return e.port() == plugin.getServer().getPort();
     }
 
+    /** Servers they weren't given don't exist to them. Anyone with no access set up yet sees all, as before. */
+    private boolean allowed(Player p, Entry e) {
+        return p == null || p.hasPermission("lettuce.server." + e.server().toLowerCase())
+                || entries.stream().noneMatch(x -> p.hasPermission("lettuce.server." + x.server().toLowerCase()));
+    }
+
     private static final class Holder implements InventoryHolder {
         Inventory inventory;
+        Player viewer;
 
         @Override
         public Inventory getInventory() {
@@ -121,6 +128,7 @@ final class ServersMenu implements Listener, TabExecutor {
         int rows = Math.max(1, Math.min(6, config.getInt("rows", 3)));
         holder.inventory = plugin.getServer().createInventory(holder, rows * 9,
                 text(config.getString("title", "Servers")));
+        holder.viewer = p;
         fill(holder);
         p.openInventory(holder.inventory);
     }
@@ -130,7 +138,7 @@ final class ServersMenu implements Listener, TabExecutor {
         ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
         for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, filler);
         for (Entry e : entries) {
-            if (e.slot() < 0 || e.slot() >= inv.getSize() || (e.hideWhenHere() && here(e))) continue;
+            if (e.slot() < 0 || e.slot() >= inv.getSize() || (e.hideWhenHere() && here(e)) || !allowed(holder.viewer, e)) continue;
             ServerPing.Result r = up.get(e.server());
             List<String> lore = new ArrayList<>(e.lore());
             lore.add("");
@@ -238,7 +246,7 @@ final class ServersMenu implements Listener, TabExecutor {
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player p)) return;
         for (Entry e : entries) {
-            if (e.slot() != event.getRawSlot() || here(e)) continue;
+            if (e.slot() != event.getRawSlot() || here(e) || !allowed(p, e)) continue;
             // run next tick, closing an inventory inside its own click event isn't safe
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 p.closeInventory();
