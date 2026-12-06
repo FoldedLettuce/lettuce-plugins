@@ -24,6 +24,12 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     private static final String TARGET = "lobby";
     private static final String MUTE_KEY = "lettucechat-muted";
     private Versions versions;
+    private TickWatchdog watchdog;
+
+    @Override
+    public void onDisable() {
+        if (watchdog != null) watchdog.stop(); // a shutting down server isn't a frozen one
+    }
 
     @Override
     public void onEnable() {
@@ -35,6 +41,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getCommand("servers").setTabCompleter(servers);
         getServer().getPluginManager().registerEvents(servers, this);
         servers.start();
+        watchdog = TickWatchdog.start(this);
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);
@@ -119,6 +126,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         if (p.hasPermission(Versions.PERMISSION)) p.sendMessage("§f/pversion §7- Lettuce plugin versions on the proxy");
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lettucediscord status|reload §7- Discord bot admin");
+        if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lwl <player> <servers> §7- whitelist per server");
         if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
         if (p.hasPermission("lettucesleep.restart")) p.sendMessage("§f/restart help §7- restart parts of the network");
         p.sendMessage("§7More: §f/p help§7, §f/lg help§7 on Games. Other plugins: §f/help 1");

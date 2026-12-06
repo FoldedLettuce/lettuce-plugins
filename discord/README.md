@@ -22,3 +22,22 @@ Report a Player, Mute / Ban Appeal and Something Else.
   settings in `plugins/lettucesleep/config.properties`.
 
 `/lettucediscord status|reload` needs `lettucediscord.admin`. Test with `bash test.sh` (set `GSON_JAR` if offline).
+
+## Chat bridge (replaces DiscordSRV)
+
+Invite the same bot to the private Discord, then set `chat-channel-id` and `status-channel-ids` and reload.
+The bot needs View Channel, Send Messages, and Manage Channels on any channel whose description it sets.
+
+- Game chat from every server goes to the channel, and the channel goes to every server.
+- Server online/offline notices come from the proxy pinging each server. A sleeping server counts as offline.
+- Channel descriptions update every 10 minutes. Unique players are counted from when this version was installed.
+- Lag and freeze alerts are in LettuceCore: put a webhook URL in `plugins/LettuceCore/alert-webhook.txt`
+  on each server and restart it.
+
+## Whitelist
+
+Access is the LuckPerms permission `lettuce.server.<name>`. Approving a ticket or `/whitelist` in Discord picks the
+servers, and links the account (several per Discord user, see `/whois`). In game or console:
+`/lwl <player[,player]> <server[,server]|public|all|none>` (needs `lettucediscord.admin`).
+Survival 1 and 2 are private: hidden from the selector, chat and Discord for people without access.
+Nothing is blocked until `enforce-whitelist=true`, so add your current players first.

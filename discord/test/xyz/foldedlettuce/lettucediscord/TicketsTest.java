@@ -6,7 +6,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 
 /** Runs the ticket flow against a fake Discord. */
@@ -37,11 +36,13 @@ public final class TicketsTest {
         });
         server.start();
         List<String> listed = new ArrayList<>();
+        Whitelist fake = new Whitelist() {
+            public java.util.Set<String> servers(String p) { return java.util.Set.of(); }
+            public void set(String p, java.util.Set<String> s, String d) { listed.add(p + s + d); }
+            public List<String> accounts(String d) { return List.of(); }
+        };
         Tickets t = new Tickets(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
-                Runnable::run, name -> {
-                    listed.add(name);
-                    return CompletableFuture.completedFuture(null);
-                }, Logger.getLogger("test"));
+                Runnable::run, fake, Logger.getLogger("test"));
         t.onEvent("READY", json("{'user':{'id':'7'},'application':{'id':'8'}}"));
         check(seen("PUT /applications/8/guilds/1/commands"), "registers the command");
 
@@ -64,8 +65,13 @@ public final class TicketsTest {
 
         click(t, "99", "wl:Steve_1");
         check(listed.isEmpty(), "only the owner approves");
-        click(t, "50", "wl:Steve_1");
-        check(listed.equals(List.of("Steve_1")), "owner approves");
+        calls.clear();
+        click(t, "50", "wl:Steve_1:99");
+        check(seen("grant:Steve_1:99") && listed.isEmpty(), "owner gets the server picker");
+        click(t, "99", "grant:Steve_1:99");
+        check(listed.isEmpty(), "only the owner grants");
+        click(t, "50", "grant:Steve_1:99");
+        check(listed.equals(List.of("Steve_1[lobby, games, skyblock, creative]99")), "public servers and the link");
 
         calls.clear();
         click(t, "42", "confirm:99");
@@ -83,6 +89,24 @@ public final class TicketsTest {
         calls.clear();
         t.onEvent("INTERACTION_CREATE", json("{'guild_id':'2'}"));
         check(calls.isEmpty(), "ignores other servers");
+        calls.clear();
+        List<Bridge.Incoming> game = new ArrayList<>();
+        Bridge b = new Bridge(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "77",
+                List.of(), game::add, Runnable::run, Logger.getLogger("test"));
+        b.chat("Games", "&c[Admin] ", "a_b", "@everyone hi");
+        check(seen("[Admin") && seen("a\\\\_b") && seen("\"parse\":[]"), "game chat is escaped and can't ping");
+        b.onMessage(json("{'channel_id':'77','content':'yo <@5>','author':{'username':'x'},'mentions':[{'id':'5','username':'zed'}]}"));
+        b.onMessage(json("{'channel_id':'77','content':'echo','author':{'username':'bot','bot':true}}"));
+        b.onMessage(json("{'channel_id':'78','content':'elsewhere','author':{'username':'x'}}"));
+        check(game.size() == 1 && game.get(0).text().equals("yo @zed"), "only people in the chat channel");
+        calls.clear();
+        b.ping("Games", true);
+        b.ping("Games", false);
+        check(calls.isEmpty(), "one missed ping is nothing");
+        b.ping("Games", false);
+        check(seen("is offline"), "two is offline");
+        b.ping("Games", true);
+        check(seen("is online"), "back online");
         server.stop(0);
         System.out.println("tickets tests passed");
     }
