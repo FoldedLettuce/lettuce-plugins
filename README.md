@@ -47,6 +47,12 @@ The Skyblock sidebar values still come from PlaceholderAPI.
 LettuceCore formats chat as prefix, name, message (`ChatFormat.java`). It replaces EssentialsXChat and stays off while
 that is still installed.
 
+## Teleports
+
+`Teleports.java` replaces EssentialsX homes, warps, spawn, `/tpa` and the other teleport commands (plain `/help` lists
+them). It only switches on when Essentials isn't installed, uses the same `essentials.*` permissions, and copies homes,
+warps and spawn from `plugins/Essentials` on its first start into `plugins/LettuceCore/teleports.yml`.
+
 ## Command standard
 
 Every new or changed command ships with both of these, in the same change:
