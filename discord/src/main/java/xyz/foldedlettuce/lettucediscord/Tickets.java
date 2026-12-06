@@ -62,6 +62,8 @@ final class Tickets {
     java.util.function.Consumer<String> welcome = channel -> { };
     Setup setup;
     PlayerBoard board;
+    /** (code, Discord user id) -> what to tell them */
+    java.util.function.BinaryOperator<String> verify = (code, user) -> "Linking is off right now.";
 
     Tickets(DiscordApi discord, String guildId, String ownerId, Executor workers,
             Whitelist whitelist, Logger log) {
@@ -189,7 +191,9 @@ final class Tickets {
     }
 
     private void button(JsonObject d, String user, String id) {
-        if (id.startsWith("open:")) {
+        if (id.equals("link")) {
+            respond(d, 9, linkForm());
+        } else if (id.startsWith("open:")) {
             Type type = type(id.substring(5));
             if (type != null) respond(d, 9, modal(type));
         } else if (id.startsWith("close:") || id.startsWith("confirm:")) {
@@ -232,6 +236,18 @@ final class Tickets {
     }
 
     private void submitted(JsonObject d, String user, JsonObject data) {
+        if (data.get("custom_id").getAsString().equals("form:link")) {
+            String code = data.getAsJsonArray("components").get(0).getAsJsonObject().getAsJsonArray("components")
+                    .get(0).getAsJsonObject().get("value").getAsString();
+            respond(d, 5, obj("flags", EPHEMERAL));
+            try {
+                finish(d, verify.apply(code, user));
+            } catch (RuntimeException e) {
+                finish(d, "Couldn't link, let the owner know.");
+                throw e;
+            }
+            return;
+        }
         Type type = type(data.get("custom_id").getAsString().replaceFirst("^form:", ""));
         if (type == null) return;
         List<String> answers = new ArrayList<>();
@@ -538,6 +554,15 @@ final class Tickets {
             rows.add(row(List.of(input)));
         }
         JsonObject m = obj("custom_id", "form:" + type.id(), "title", type.label());
+        m.add("components", rows);
+        return m;
+    }
+
+    private static JsonObject linkForm() {
+        JsonArray rows = new JsonArray();
+        rows.add(row(List.of(obj("type", 4, "custom_id", "code", "label", "Code shown when you tried to join",
+                "style", 1, "required", true, "min_length", 6, "max_length", 8))));
+        JsonObject m = obj("custom_id", "form:link", "title", "Link your Minecraft account");
         m.add("components", rows);
         return m;
     }

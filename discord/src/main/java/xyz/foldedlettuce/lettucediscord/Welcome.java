@@ -47,7 +47,8 @@ final class Welcome {
             log.warning("LettuceDiscord: could not read " + rules);
         }
         JsonObject embed = Tickets.obj("title", "\uD83E\uDD6C Welcome to Lettuce MC", "color", 0x57F287, "description",
-                "**IP:** `play.foldedlettuce.xyz`\n**Versions:** " + clients + "\n**To join:** open a **Get Whitelisted** ticket");
+                "**IP:** `play.foldedlettuce.xyz`\n**Versions:** " + clients + "\n**To join:** open a **Get Whitelisted** ticket"
+                        + "\n**Asked for a code?** Press **Link account** below");
         JsonArray fields = new JsonArray();
         fields.add(Tickets.obj("name", "Rules", "value", text.length() > 1024 ? text.substring(0, 1024) : text));
         fields.add(Tickets.obj("name", "Live Stats", "value", stats.get()));
@@ -56,6 +57,15 @@ final class Welcome {
         embeds.add(embed);
         JsonObject m = new JsonObject();
         m.add("embeds", embeds);
+        JsonObject button = Tickets.obj("type", 2, "style", 1, "label", "Link account", "custom_id", "link");
+        button.add("emoji", Tickets.obj("name", "\uD83D\uDD17"));
+        JsonArray parts = new JsonArray();
+        parts.add(button);
+        JsonObject row = Tickets.obj("type", 1);
+        row.add("components", parts);
+        JsonArray rows = new JsonArray();
+        rows.add(row);
+        m.add("components", rows);
         return m;
     }
 

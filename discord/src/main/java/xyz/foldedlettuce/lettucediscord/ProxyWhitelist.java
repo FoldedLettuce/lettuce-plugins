@@ -221,8 +221,13 @@ final class ProxyWhitelist implements Whitelist {
 
     @Override
     public synchronized void link(String player, String discordId) {
+        link(id(player), player, discordId);
+    }
+
+    /** For someone who proved the account is theirs, so there's nothing to look up. */
+    synchronized void link(UUID id, String player, String discordId) {
         Properties p = load();
-        p.setProperty(id(player).toString(), discordId + "," + player);
+        p.setProperty(id.toString(), discordId + "," + player);
         try (Writer out = Files.newBufferedWriter(links)) {
             p.store(out, "uuid=discordId,name");
         } catch (IOException e) {

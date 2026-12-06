@@ -69,6 +69,9 @@ public final class LettuceDiscord {
             status-channel-ids=
             # true = only whitelisted players can join. Whitelist everyone first (lwl)
             enforce-whitelist=false
+            # true = players must link a Discord account (they get a code when they try to join)
+            require-link=true
+            discord-invite=https://discord.gg/d64rvFjv9b
             # private staff channels: everything (chat, commands, joins), and just the important stuff
             log-channel-id=
             staff-channel-id=
@@ -83,10 +86,13 @@ public final class LettuceDiscord {
     private final ProxyServer proxy;
     private final Path configFile, sleepConfig;
     private final Logger log = Logger.getLogger("LettuceDiscord");
-    private Gateway gateway;
+    private volatile Gateway gateway;
     private ExecutorService workers, bridgeQueue;
     private String problem = "";
-    private volatile boolean enforce;
+    private volatile boolean enforce, requireLink;
+    private volatile String invite = INVITE;
+    private static final String INVITE = "https://discord.gg/d64rvFjv9b";
+    private final LinkCodes codes = new LinkCodes();
     private final ProxyWhitelist whitelist;
     private volatile Bridge bridge;
     private volatile LogChannel everything, important;
@@ -453,6 +459,8 @@ public final class LettuceDiscord {
             String guild = p.getProperty("guild-id", "").trim();
             String owner = p.getProperty("owner-id", "").trim();
             enforce = Boolean.parseBoolean(p.getProperty("enforce-whitelist", "false").trim());
+            requireLink = Boolean.parseBoolean(p.getProperty("require-link", "true").trim());
+            invite = p.getProperty("discord-invite", INVITE).trim();
             if (token.isEmpty() || !guild.matches("\\d{15,22}") || !owner.matches("\\d{15,22}")) {
                 problem = "set bot-token, guild-id and owner-id in " + configFile + ", then /lettucediscord reload";
                 log.warning("LettuceDiscord: " + problem);
@@ -481,6 +489,15 @@ public final class LettuceDiscord {
             w.clients = p.getProperty("client-versions", Welcome.DEFAULT_CLIENTS).trim();
             welcome = w;
             tickets.welcome = w::post;
+            tickets.verify = (code, discordId) -> {
+                var pending = codes.redeem(code, System.currentTimeMillis());
+                if (pending == null) return "That code is wrong or has run out. Try joining again for a new one.";
+                whitelist.link(pending.id(), pending.name(), discordId);
+                LogChannel to = important;
+                if (to != null) to.add(pending.name() + " linked their Discord account (id " + discordId + ")");
+                return "\u2705 Linked **" + pending.name().replace("_", "\\_") + "**. Join again. "
+                        + "If it says you're not whitelisted, open a **Get Whitelisted** ticket.";
+            };
             PlayerBoard players = new PlayerBoard(api, dataDir.resolve("player-board.txt"), () -> whitelist.board(stats), log);
             board = players;
             tickets.board = players;
@@ -552,9 +569,20 @@ public final class LettuceDiscord {
 
     @Subscribe
     public void onWhitelistLogin(LoginEvent event) {
-        if (enforce && !hasAny(event.getPlayer())) {
+        if (!event.getResult().isAllowed()) return; // banned, keep that message
+        Player p = event.getPlayer();
+        // only while the bot is online, or nobody could use their code
+        Gateway bot = gateway;
+        if (requireLink && bot != null && bot.status.equals("online") && !p.hasPermission("lettucediscord.link.bypass")
+                && !whitelist.links().containsKey(p.getUniqueId())) {
+            String code = codes.issue(p.getUniqueId(), p.getUsername(), System.currentTimeMillis());
+            event.setResult(ResultedEvent.ComponentResult.denied(Component.text(
+                    "Please join the Discord and link your account\n" + invite
+                            + "\n\nPress \"Link account\" in #welcome and enter: " + code
+                            + "\n(good for 10 minutes)")));
+        } else if (enforce && !hasAny(p)) {
             event.setResult(ResultedEvent.ComponentResult.denied(
-                    Component.text("You're not whitelisted. Open a ticket in the Discord.")));
+                    Component.text("You're not whitelisted. Open a ticket in the Discord.\n" + invite)));
         }
     }
 
