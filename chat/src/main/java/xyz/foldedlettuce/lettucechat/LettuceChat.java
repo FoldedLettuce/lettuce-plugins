@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.16.1";
+    static final String VERSION = "1.17.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -171,6 +171,7 @@ public final class LettuceChat {
         } else {
             log.info("LettuceChat tab list off while TAB is installed");
         }
+        new PrivateMessages(proxy, dutyFile.getParent(), log, this::tell).register(this);
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
     }
 
