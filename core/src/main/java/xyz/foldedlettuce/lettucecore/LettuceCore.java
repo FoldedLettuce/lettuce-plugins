@@ -25,6 +25,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     private static final String MUTE_KEY = "lettucechat-muted";
     private Versions versions;
     private TickWatchdog watchdog;
+    private Sidebar sidebar;
 
     @Override
     public void onDisable() {
@@ -42,6 +43,10 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(servers, this);
         servers.start();
         watchdog = TickWatchdog.start(this);
+        sidebar = new Sidebar(this);
+        getCommand("sb").setExecutor(sidebar);
+        getCommand("sb").setTabCompleter(sidebar);
+        sidebar.start();
         getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
@@ -120,6 +125,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             if (plugin == null || !plugin.isEnabled()) continue;
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {
                 if (c.getKey().equals("maps") && !MapsMenu.available(this)) continue;
+                if (c.getKey().equals("sb") && !sidebar.hasSidebar()) continue;
                 Object perm = c.getValue().get("permission");
                 // "a;b" means either one, the same way the server reads it
                 if (perm != null && java.util.Arrays.stream(perm.toString().split(";")).noneMatch(p::hasPermission)) continue;
