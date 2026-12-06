@@ -66,7 +66,7 @@ public final class LettuceChat {
             "survival2", "Survival 2",
             "skyblock", "Skyblock",
             "games", "Games");
-    static final String VERSION = "1.13.0";
+    static final String VERSION = "1.14.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -82,7 +82,6 @@ public final class LettuceChat {
     private final Versions versions;
 
     private final ProxyServer proxy;
-    private final Path webhookFile;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     // HTTP/1.1 on purpose: a long-lived HTTP/2 connection to Discord/Cloudflare gets dropped while idle and
     // the client keeps trying to reuse it, so every webhook after that fails. 1.1 + retries doesn't have that problem.
@@ -90,14 +89,28 @@ public final class LettuceChat {
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
-    // one thread so Discord messages go out in order (join before switch before leave) and never block the proxy
-    private final ExecutorService discord = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "LettuceChat-Discord");
-        t.setDaemon(true);
-        return t;
-    });
-    private volatile String webhook = "";
-    private volatile boolean webhookFailing = false;
+    /** One Discord server's webhook. Each gets its own thread so a broken one can't hold up the other. */
+    private static final class Hook {
+        final String label;
+        final Path file;
+        volatile String url = "";
+        volatile boolean failing = false;
+        final ExecutorService queue;
+
+        Hook(String label, Path file) {
+            this.label = label;
+            this.file = file;
+            // one thread so messages go out in order (join before switch before leave) and never block the proxy
+            this.queue = Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "LettuceChat-Discord-" + label);
+                t.setDaemon(true);
+                return t;
+            });
+        }
+    }
+
+    /** main = the friends Discord, public = the voice chat Discord. Only join/switch/leave goes to either. */
+    private final java.util.List<Hook> hooks;
     private final Logger log = Logger.getLogger("LettuceChat");
     private Object legacy;
     private Method deserialize;
@@ -111,7 +124,9 @@ public final class LettuceChat {
         this.versions = new Versions(dataDir.toAbsolutePath().getParent());
         Path file = dataDir.resolve("discord-webhook.txt");
         Path legacyFile = Path.of("plugins", "lettucechat", "discord-webhook.txt"); // where 1.6.x looked
-        this.webhookFile = (!Files.exists(file) && Files.exists(legacyFile)) ? legacyFile : file;
+        this.hooks = java.util.List.of(
+                new Hook("main", (!Files.exists(file) && Files.exists(legacyFile)) ? legacyFile : file),
+                new Hook("public", dataDir.resolve("discord-webhook-public.txt")));
         try {
             Class<?> c = Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
             legacy = c.getMethod("legacyAmpersand").invoke(null);
@@ -126,7 +141,7 @@ public final class LettuceChat {
         var cm = proxy.getCommandManager();
         cm.register(cm.metaBuilder("mute").plugin(this).build(), new MuteCommand(true));
         cm.register(cm.metaBuilder("unmute").plugin(this).build(), new MuteCommand(false));
-        loadWebhook();
+        hooks.forEach(this::loadWebhook);
         loadDutyOwed();
         proxy.getChannelRegistrar().register(IN_GAME);
         cm.register(cm.metaBuilder("duty").plugin(this).build(), new DutyCommand());
@@ -141,8 +156,10 @@ public final class LettuceChat {
     @Subscribe
     public void onShutdown(ProxyShutdownEvent event) {
         // let queued leave messages go out before the proxy exits
-        discord.shutdown();
-        try { discord.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        hooks.forEach(h -> h.queue.shutdown());
+        try {
+            for (Hook h : hooks) h.queue.awaitTermination(5, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) { }
     }
 
     @Subscribe
@@ -172,14 +189,14 @@ public final class LettuceChat {
     // ---------- Discord join / switch / leave ----------
 
     /** Reads the webhook URL file. Returns a one-line status for the console / command. */
-    private String loadWebhook() {
+    private String loadWebhook(Hook hook) {
         try {
-            if (!Files.exists(webhookFile)) {
-                Files.createDirectories(webhookFile.getParent());
-                Files.writeString(webhookFile, "");
+            if (!Files.exists(hook.file)) {
+                Files.createDirectories(hook.file.getParent());
+                Files.writeString(hook.file, "");
             }
             String found = "";
-            for (String line : Files.readAllLines(webhookFile, StandardCharsets.UTF_8)) {
+            for (String line : Files.readAllLines(hook.file, StandardCharsets.UTF_8)) {
                 // tolerate a BOM, stray quotes/spaces and # comments from editing the file by hand
                 String s = line.replace("﻿", "").replace("​", "").trim();
                 if (s.length() >= 2 && (s.startsWith("\"") && s.endsWith("\"") || s.startsWith("'") && s.endsWith("'")))
@@ -190,23 +207,23 @@ public final class LettuceChat {
             }
             String status;
             if (found.isEmpty()) {
-                webhook = "";
-                status = "no webhook set. Put a Discord webhook URL in " + webhookFile.toAbsolutePath() + " then run /lettucechat reload";
+                hook.url = "";
+                status = "no webhook set. Put a Discord webhook URL in " + hook.file.toAbsolutePath() + " then run /lettucechat reload";
             } else if (!WEBHOOK_URL.matcher(found).matches()) {
-                webhook = "";
-                status = "the line in " + webhookFile.toAbsolutePath() + " doesn't look like a Discord webhook URL, Discord messages are OFF";
-                log.warning("LettuceChat: " + status);
+                hook.url = "";
+                status = "the line in " + hook.file.toAbsolutePath() + " doesn't look like a Discord webhook URL, Discord messages to it are OFF";
+                log.warning("LettuceChat (" + hook.label + "): " + status);
                 return status;
             } else {
-                webhook = found;
-                webhookFailing = false;
+                hook.url = found;
+                hook.failing = false;
                 status = "Discord join/switch/leave messages ON";
             }
-            log.info("LettuceChat: " + status);
+            log.info("LettuceChat (" + hook.label + "): " + status);
             return status;
         } catch (Exception e) {
-            log.warning("LettuceChat could not read " + webhookFile + ": " + e);
-            return "could not read " + webhookFile + ": " + e;
+            log.warning("LettuceChat could not read " + hook.file + ": " + e);
+            return "could not read " + hook.file + ": " + e;
         }
     }
 
@@ -316,10 +333,11 @@ public final class LettuceChat {
     }
 
     private void post(Player p, String text, int color) {
-        if (webhook.isEmpty()) return;
         try {
             String json = embed(text, color, "https://mc-heads.net/avatar/" + p.getUniqueId() + "/64");
-            discord.execute(() -> deliver(json));
+            for (Hook h : hooks) {
+                if (!h.url.isEmpty()) h.queue.execute(() -> deliver(h, json));
+            }
         } catch (Throwable t) {
             log.warning("LettuceChat could not queue a Discord message: " + t);
         }
@@ -335,14 +353,14 @@ public final class LettuceChat {
      * Sends one webhook message, retrying network errors, Discord 5xx and rate limits.
      * Runs on the Discord thread. Returns a short result for /lettucechat test.
      */
-    private String deliver(String json) {
-        String url = webhook;
+    private String deliver(Hook hook, String json) {
+        String url = hook.url;
         if (url.isEmpty()) return "no webhook set";
         URI uri;
         try {
             uri = URI.create(url + (url.contains("?") ? "&" : "?") + "wait=true"); // makes Discord report real errors
         } catch (IllegalArgumentException e) {
-            return fail("webhook URL is malformed: " + e.getMessage());
+            return fail(hook, "webhook URL is malformed: " + e.getMessage());
         }
         HttpRequest req = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(15))
@@ -356,8 +374,8 @@ public final class LettuceChat {
                 HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
                 int code = res.statusCode();
                 if (code >= 200 && code < 300) {
-                    if (webhookFailing) log.info("LettuceChat: Discord webhook is working again");
-                    webhookFailing = false;
+                    if (hook.failing) log.info("LettuceChat: " + hook.label + " Discord webhook is working again");
+                    hook.failing = false;
                     return "OK (HTTP " + code + ")";
                 }
                 last = "HTTP " + code + " " + shorten(res.body());
@@ -365,23 +383,23 @@ public final class LettuceChat {
                 if (code >= 500) { sleep(1000L * attempt); continue; }
                 String hint = (code == 401 || code == 404)
                         ? " (that webhook was deleted or the URL is wrong. Make a new one in Discord, put it in "
-                          + webhookFile + ", then /lettucechat reload)"
+                          + hook.file + ", then /lettucechat reload)"
                         : (code == 403 ? " (blocked by Discord/Cloudflare, check the proxy's outbound IP)" : "");
-                return fail(last + hint);
+                return fail(hook, last + hint);
             } catch (IOException e) {
                 last = e.getClass().getSimpleName() + ": " + e.getMessage();
                 sleep(1000L * attempt);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return fail("interrupted");
+                return fail(hook, "interrupted");
             }
         }
-        return fail("gave up after 4 tries, last error: " + last);
+        return fail(hook, "gave up after 4 tries, last error: " + last);
     }
 
-    private String fail(String why) {
-        webhookFailing = true;
-        log.warning("LettuceChat Discord webhook failed: " + why);
+    private String fail(Hook hook, String why) {
+        hook.failing = true;
+        log.warning("LettuceChat " + hook.label + " Discord webhook failed: " + why);
         return "FAILED: " + why;
     }
 
@@ -581,21 +599,30 @@ public final class LettuceChat {
             CommandSource src = inv.source();
             String sub = inv.arguments().length > 0 ? inv.arguments()[0].toLowerCase() : "status";
             switch (sub) {
-                case "reload" -> tell(src, "&aLettuceChat: &f" + loadWebhook());
+                case "reload" -> hooks.forEach(h -> tell(src, "&aLettuceChat " + h.label + ": &f" + loadWebhook(h)));
                 case "test" -> {
-                    if (webhook.isEmpty()) { tell(src, "&cNo working webhook loaded. &7" + loadWebhook()); return; }
                     String who = src instanceof Player pl ? pl.getUsername() : "Console";
                     String icon = src instanceof Player pl
                             ? "https://mc-heads.net/avatar/" + pl.getUniqueId() + "/64"
                             : "https://mc-heads.net/avatar/MHF_Question/64";
                     String json = embed("Test message from LettuceChat " + VERSION + " (sent by " + who + ")", 0xFEE75C, icon);
-                    tell(src, "&7Sending a test message to Discord...");
-                    CompletableFuture.supplyAsync(() -> deliver(json), discord)
-                            .thenAccept(r -> tell(src, (r.startsWith("OK") ? "&a" : "&c") + "Discord: &f" + r));
+                    for (Hook h : hooks) {
+                        if (h.url.isEmpty()) {
+                            tell(src, "&e" + h.label + ": &7no working webhook loaded (" + h.file + ")");
+                            continue;
+                        }
+                        CompletableFuture.supplyAsync(() -> deliver(h, json), h.queue).thenAccept(r ->
+                                tell(src, (r.startsWith("OK") ? "&a" : "&c") + h.label + " Discord: &f" + r));
+                    }
                 }
-                default -> tell(src, "&aLettuceChat " + VERSION + "&7: webhook "
-                        + (webhook.isEmpty() ? "&cnot loaded" : webhookFailing ? "&eloaded, last send FAILED" : "&aloaded")
-                        + "&7 (" + webhookFile + "). &f/lettucechat reload | test");
+                default -> {
+                    for (Hook h : hooks) {
+                        tell(src, "&aLettuceChat " + VERSION + "&7: " + h.label + " webhook "
+                                + (h.url.isEmpty() ? "&cnot loaded" : h.failing ? "&eloaded, last send FAILED" : "&aloaded")
+                                + "&7 (" + h.file + ")");
+                    }
+                    tell(src, "&f/lettucechat reload | test");
+                }
             }
         }
     }

@@ -1,0 +1,120 @@
+package xyz.foldedlettuce.lettucediscord;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
+
+/** Runs the ticket flow against a fake Discord. */
+public final class TicketsTest {
+    static final List<String> calls = new ArrayList<>();
+    static String channels = "[]", topic = "";
+    static boolean failUpload;
+
+    public static void main(String[] args) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", x -> {
+            String path = x.getRequestURI().getPath(), method = x.getRequestMethod();
+            String body = new String(x.getRequestBody().readAllBytes(), "UTF-8");
+            calls.add(method + " " + path + " " + body);
+            String out = "{}";
+            int code = 200;
+            if (method.equals("GET") && path.endsWith("/channels")) out = channels;
+            else if (method.equals("GET") && path.endsWith("/messages")) {
+                out = "[{\"id\":\"2\",\"timestamp\":\"t2\",\"content\":\"second\",\"author\":{\"username\":\"liam\"}},"
+                        + "{\"id\":\"1\",\"timestamp\":\"t1\",\"content\":\"first\",\"author\":{\"username\":\"bob\"}}]";
+            } else if (method.equals("GET")) out = "{\"name\":\"issue-bob\",\"topic\":\"" + topic + "\"}";
+            else if (method.equals("POST") && path.endsWith("/channels")) out = "{\"id\":\"900\",\"type\":0,\"name\":\"x\"}";
+            else if (failUpload && body.contains("payload_json")) code = 500;
+            byte[] b = out.getBytes("UTF-8");
+            x.sendResponseHeaders(code, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        server.start();
+        List<String> listed = new ArrayList<>();
+        Tickets t = new Tickets(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
+                Runnable::run, name -> {
+                    listed.add(name);
+                    return CompletableFuture.completedFuture(null);
+                }, Logger.getLogger("test"));
+        t.onEvent("READY", json("{'user':{'id':'7'},'application':{'id':'8'}}"));
+        check(seen("PUT /applications/8/guilds/1/commands"), "registers the command");
+
+        click(t, "99", "open:whitelist");
+        check(seen("custom_id\":\"form:whitelist"), "button opens the form");
+
+        submit(t, "99", "whitelist", "Steve_1", "Java", "@everyone");
+        check(seen("\"topic\":\"ticket:99:whitelist\""), "makes a ticket channel");
+        check(seen("\"id\":\"1\",\"type\":0,\"allow\":\"0\",\"deny\":\"1024\""), "hidden from everyone else");
+        check(seen("wl:Steve_1") && seen("\"allowed_mentions\":{\"users\":[\"50\",\"99\"]}"), "approve button, safe pings");
+
+        calls.clear();
+        submit(t, "99", "whitelist", "x; stop", "Java", "me");
+        check(!seen("wl:"), "no button for a bad name");
+
+        calls.clear();
+        channels = "[{\"id\":\"5\",\"type\":0,\"topic\":\"ticket:99:issue\",\"name\":\"issue-bob\"}]";
+        submit(t, "99", "issue", "Games", "broke");
+        check(!seen("POST /guilds/1/channels") && seen("already have"), "no duplicate tickets");
+
+        click(t, "99", "wl:Steve_1");
+        check(listed.isEmpty(), "only the owner approves");
+        click(t, "50", "wl:Steve_1");
+        check(listed.equals(List.of("Steve_1")), "owner approves");
+
+        calls.clear();
+        click(t, "42", "confirm:99");
+        check(!seen("DELETE"), "strangers can't close");
+        topic = "ticket:99:issue";
+        failUpload = true;
+        click(t, "99", "confirm:99");
+        check(!seen("DELETE"), "kept when the transcript fails");
+        failUpload = false;
+        calls.clear();
+        click(t, "99", "confirm:99");
+        check(seen("bob: first\n") && seen("DELETE /channels/900"), "saves transcript then deletes");
+        check(calls.toString().indexOf("bob: first") < calls.toString().indexOf("liam: second"), "oldest first");
+
+        calls.clear();
+        t.onEvent("INTERACTION_CREATE", json("{'guild_id':'2'}"));
+        check(calls.isEmpty(), "ignores other servers");
+        server.stop(0);
+        System.out.println("tickets tests passed");
+    }
+
+    static JsonObject json(String s) {
+        return JsonParser.parseString(s.replace('\'', '"')).getAsJsonObject();
+    }
+
+    static JsonObject base(String user, int type) {
+        return json("{'guild_id':'1','id':'i','token':'k','application_id':'8','channel_id':'900','type':" + type
+                + ",'member':{'user':{'id':'" + user + "','username':'bob'}}}");
+    }
+
+    static void click(Tickets t, String user, String id) {
+        JsonObject d = base(user, 3);
+        d.add("data", json("{'custom_id':'" + id + "'}"));
+        t.onEvent("INTERACTION_CREATE", d);
+    }
+
+    static void submit(Tickets t, String user, String type, String... answers) {
+        StringBuilder rows = new StringBuilder();
+        for (String a : answers) rows.append(rows.length() == 0 ? "" : ",").append("{'components':[{'value':'").append(a).append("'}]}");
+        JsonObject d = base(user, 5);
+        d.add("data", json("{'custom_id':'form:" + type + "','components':[" + rows + "]}"));
+        t.onEvent("INTERACTION_CREATE", d);
+    }
+
+    static boolean seen(String part) {
+        return calls.stream().anyMatch(c -> c.contains(part));
+    }
+
+    static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what + "\n" + String.join("\n", calls));
+    }
+}

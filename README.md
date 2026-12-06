@@ -9,6 +9,7 @@ Everything custom on the Lettuce MC network.
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `sleep/` | LettuceSleep: stops idle servers and wakes them on join (see [sleep/README.md](sleep/README.md)) | Velocity proxy | Gradle |
+| `discord/` | LettuceDiscord: Discord bot, tickets for now (see [discord/README.md](discord/README.md)) | Velocity proxy | Gradle |
 | `restart/` | LettuceRestart: weekly restart when the server is empty | Paper and Velocity | `build.sh` (plain JDK) |
 
 ## Commands
@@ -25,7 +26,8 @@ Everything custom on the Lettuce MC network.
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
 | `/lversion`, `/lver` | Core | Versions of every Lettuce plugin on this server, and which need updating. Needs `lettuce.updates`, which also gets an update notice on join |
 | `/pversion`, `/pver` | Chat | The same for the proxy plugins |
-| `/lettucechat reload\|test\|status` | Chat | Discord webhook admin |
+| `/lettucechat reload\|test\|status` | Chat | Discord webhook admin. Join/switch/leave goes to `discord-webhook.txt` and, if set, `discord-webhook-public.txt` |
+| `/lettucediscord status\|reload` | Discord | Discord bot admin |
 | `/lsleep status\|wake\|now\|keepawake\|updates\|reload\|help` | Sleep | Server sleep and wake admin |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
@@ -46,7 +48,7 @@ Update this README (and the plugin's own) when commands change.
 
 ## Building
 
-CI builds all six on every push. Locally you need JDK 25:
+CI builds all seven on every push. Locally you need JDK 25:
 
     cd games && chmod +x gradlew && ./gradlew build --no-daemon     # same for core/, parkour/, chat/ and sleep/
     cd restart && bash build.sh
@@ -59,7 +61,7 @@ It reads the GitHub token from `updates.key` in the AutoUpdatePlugins config on 
 
 ## Releasing
 
-Every push to `main` builds and publishes a release named `vYYYY.MM.DD-r<run number, 5 digits>` with all six jars. Nothing to run.
+Every push to `main` builds and publishes a release named `vYYYY.MM.DD-r<run number, 5 digits>` with all seven jars. Nothing to run.
 Pushing a `v*` tag by hand also works and uses that tag name.
 
 ## Deploying
