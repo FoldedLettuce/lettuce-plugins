@@ -11,6 +11,17 @@ interface Whitelist {
 
     Set<String> servers(String player);
 
+    /** Ranks that can be handed out from Discord, highest first. */
+    List<String> ranksAvailable();
+
+    Set<String> ranks(String player);
+
+    /** Replaces the ranks they have out of ranksAvailable. Other groups are left alone. */
+    void setRanks(String player, Set<String> ranks);
+
+    /** mute1h, mute1d, unmute, kick, ban1d, ban7d, ban or unban. Returns what happened. */
+    String moderate(String player, String action);
+
     /** Replaces their access. discordId links the account when it isn't null. */
     void set(String player, Set<String> servers, String discordId);
 

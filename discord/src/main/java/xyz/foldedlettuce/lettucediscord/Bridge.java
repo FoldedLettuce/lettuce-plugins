@@ -90,12 +90,22 @@ final class Bridge {
         }
     }
 
+    private final Map<String, String> described = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Discord only allows two description changes per ten minutes per channel, so an unchanged one isn't sent,
+     * and a rate limit (a restart can use both up) just waits for the next round.
+     */
     void describe(String topic) {
         for (String channel : statusChannels) queue.execute(() -> {
+            if (topic.equals(described.get(channel))) return;
             try {
                 discord.call("PATCH", "/channels/" + channel, Tickets.obj("topic", topic));
+                described.put(channel, topic);
             } catch (RuntimeException e) {
-                log.warning("LettuceDiscord: could not set a channel description: " + e.getMessage());
+                if (!String.valueOf(e.getMessage()).contains("HTTP 429")) {
+                    log.warning("LettuceDiscord: could not set a channel description: " + e.getMessage());
+                }
             }
         });
     }

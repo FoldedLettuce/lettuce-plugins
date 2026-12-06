@@ -22,6 +22,7 @@ Everything custom on the Lettuce MC network.
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
+| `/chatfilter reload\|list\|add\|remove\|test` | Chat | Chat filter (`plugins/lettucechat/filter.txt` on the proxy). Needs `lettucechat.admin` |
 | `/duty` | Chat | Toggle the `admin` group (`lettucechat.duty`) or the `helper-duty` group (`lettucechat.duty.helper`), works everywhere including in games |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
@@ -72,6 +73,13 @@ servers where Essentials isn't installed.
 /sell /worth /setworth /eco`, with a Vault provider (`VaultEconomy.java`) for ChestShop, BentoBox and placeholders.
 Money is per server (`balances.yml`), sell prices are in `worth.yml`. Both are imported from the Essentials folder the
 first time it runs without Essentials. `/sell` skips anything enchanted, renamed or damaged.
+
+## Chat filter
+
+`common/.../ChatFilter.java` blocks listed words, Discord invites, IP addresses and spam, and lowercases shouting. The
+proxy owns `filter.txt` and sends it to each backend as players arrive. It covers chat, `/msg`, `/mail`, signs, `/me`,
+`/nick` and both directions of the Discord bridge. Three blocked words in ten minutes is a 10 minute mute.
+`lettucechat.filter.bypass` skips it (so does `*`).
 
 ## Command standard
 

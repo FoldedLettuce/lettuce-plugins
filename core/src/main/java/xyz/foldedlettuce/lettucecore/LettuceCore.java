@@ -63,6 +63,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         if (getServer().getPluginManager().getPlugin("EssentialsChat") == null) {
             getServer().getPluginManager().registerEvents(new ChatFormat(), this);
         }
+        new FilterListener().start(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
@@ -169,6 +170,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         if (p.hasPermission("lettucechat.commandspy")) p.sendMessage("§f/cmdspy [on|off|status] §7- see commands players run");
         if (p.hasPermission(Versions.PERMISSION)) p.sendMessage("§f/pversion §7- Lettuce plugin versions on the proxy");
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
+        if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/chatfilter reload|list|add|remove|test §7- chat filter");
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lettucediscord status|reload §7- Discord bot admin");
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lwl <player> <servers> §7- whitelist per server");
         if (p.hasPermission("lettucediscord.ban")) p.sendMessage("§f/ban <player> [time] [reason]§7, §f/unban <player> §7- network ban");
