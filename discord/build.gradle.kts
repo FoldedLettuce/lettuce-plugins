@@ -1,7 +1,7 @@
 plugins { java }
 
 group = "xyz.foldedlettuce"
-version = "1.2.2"
+version = "1.3.0"
 
 repositories {
     mavenCentral()
@@ -14,6 +14,8 @@ dependencies {
     annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
     compileOnly("net.luckperms:api:5.4")
 }
+
+sourceSets.main { java.srcDir("../common/src") } // the chat filter
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"

@@ -66,8 +66,10 @@ class DiscordApi {
                     try {
                         wait = JsonParser.parseString(res.body()).getAsJsonObject().get("retry_after").getAsDouble();
                     } catch (RuntimeException ignored) { }
-                    Thread.sleep((long) (Math.min(10, Math.max(0.25, wait)) * 1000));
-                    continue;
+                    if (wait <= 10) {
+                        Thread.sleep((long) (Math.max(0.25, wait) * 1000));
+                        continue;
+                    }
                 }
                 if (code / 100 != 2) {
                     String why = res.body().replaceAll("\\s+", " ");

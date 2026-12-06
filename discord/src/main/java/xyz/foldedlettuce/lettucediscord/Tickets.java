@@ -60,6 +60,8 @@ final class Tickets {
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
     private volatile String botId = "";
     java.util.function.Consumer<String> welcome = channel -> { };
+    Setup setup;
+    PlayerBoard board;
 
     Tickets(DiscordApi discord, String guildId, String ownerId, Executor workers,
             Whitelist whitelist, Logger log) {
@@ -87,6 +89,10 @@ final class Tickets {
                 link.getAsJsonArray("options").add(player);
                 commands.add(link);
                 commands.add(obj("name", "welcomepanel", "description", "Post the welcome message in this channel",
+                        "default_member_permissions", "0"));
+                commands.add(obj("name", "setupserver", "description", "Make rank roles, set channel permissions and add #players",
+                        "default_member_permissions", "0"));
+                commands.add(obj("name", "playerpanel", "description", "Post the player list in this private channel",
                         "default_member_permissions", "0"));
                 discord.call("PUT", "/applications/" + appId + "/guilds/" + guildId + "/commands", commands);
                 log.info("LettuceDiscord: online. Use /ticketpanel in your Discord to post the buttons");
@@ -120,6 +126,30 @@ final class Tickets {
                     respond(d, 5, obj("flags", EPHEMERAL));
                     welcome.accept(d.get("channel_id").getAsString());
                     finish(d, "Welcome message posted.");
+                    return;
+                }
+                if (command.equals("setupserver")) {
+                    respond(d, 5, obj("flags", EPHEMERAL));
+                    try {
+                        finish(d, cut(String.join("\n", setup.run(botId, board)), 1900));
+                    } catch (RuntimeException e) {
+                        finish(d, "Setup failed: " + e.getMessage());
+                    }
+                    return;
+                }
+                if (command.equals("playerpanel")) {
+                    respond(d, 5, obj("flags", EPHEMERAL));
+                    String here = d.get("channel_id").getAsString();
+                    try {
+                        if (!hidden(discord.get("/channels/" + here).getAsJsonObject())) {
+                            finish(d, "Everyone can see this channel. Run it in a private one.");
+                            return;
+                        }
+                        board.post(here);
+                        finish(d, "Player list posted.");
+                    } catch (RuntimeException e) {
+                        finish(d, "Couldn't post it: " + e.getMessage());
+                    }
                     return;
                 }
                 if (command.equals("link")) {
@@ -178,9 +208,27 @@ final class Tickets {
             String[] parts = id.split(":", 3);
             if (!user.equals(ownerId)) reply(d, "Only the owner can approve this.");
             else choose(d, parts[1], parts.length > 2 ? parts[2] : "");
-        } else if (id.startsWith("grant:")) {
-            grant(d, user, id.split(":", 3));
+        } else if (id.startsWith("pm:")) {
+            if (!user.equals(ownerId)) reply(d, "Only the owner can manage players.");
+            else choose(d, value(d), "");
+        } else {
+            manage(d, user, id.split(":", 3));
         }
+    }
+
+    private static String value(JsonObject d) {
+        JsonObject data = d.getAsJsonObject("data");
+        return data.has("values") && !data.getAsJsonArray("values").isEmpty()
+                ? data.getAsJsonArray("values").get(0).getAsString() : "";
+    }
+
+    private boolean hidden(JsonObject channel) {
+        if (!channel.has("permission_overwrites")) return false;
+        for (JsonElement e : channel.getAsJsonArray("permission_overwrites")) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.get("id").getAsString().equals(guildId) && (Long.parseLong(o.get("deny").getAsString()) & VIEW) != 0) return true;
+        }
+        return false;
     }
 
     private void submitted(JsonObject d, String user, JsonObject data) {
@@ -283,7 +331,7 @@ final class Tickets {
         return made.get("id").getAsString();
     }
 
-    /** Shows the server picker, ticked with what they have now (or the public servers for someone new). */
+    /** Shows the player's menus: servers, ranks, moderation and the Discord link. */
     private void choose(JsonObject d, String name, String discordId) {
         if (!PLAYER.matcher(name).matches()) {
             reply(d, "That isn't a Minecraft name.");
@@ -291,55 +339,119 @@ final class Tickets {
         }
         respond(d, 5, obj("flags", EPHEMERAL));
         try {
-            Set<String> has = whitelist.servers(name);
-            JsonArray options = new JsonArray();
-            for (String server : Whitelist.SERVERS) {
-                boolean on = has.isEmpty() ? !Whitelist.PRIVATE.contains(server) : has.contains(server);
-                options.add(obj("label", server, "value", server, "default", on,
-                        "description", Whitelist.PRIVATE.contains(server) ? "private" : "public"));
-            }
-            JsonObject menu = obj("type", 3, "custom_id", "grant:" + name + ":" + discordId,
-                    "min_values", 0, "max_values", Whitelist.SERVERS.size());
-            menu.add("options", options);
-            JsonArray rows = new JsonArray();
-            rows.add(row(List.of(menu)));
-            rows.add(row(List.of(button("grant:" + name + ":" + discordId, "Save as shown", 3, null))));
-            JsonObject m = obj("content", "Servers for **" + name.replace("_", "\\_")
-                    + "**. Changing the list saves it, unticking everything removes them.");
-            m.add("components", rows);
-            discord.call("PATCH", original(d), m);
+            discord.call("PATCH", original(d), controls(name, discordId, ""));
         } catch (RuntimeException e) {
             finish(d, "Couldn't look them up: " + e.getMessage());
         }
     }
 
-    private void grant(JsonObject d, String user, String[] parts) {
-        if (!user.equals(ownerId) || parts.length < 2 || !PLAYER.matcher(parts[1]).matches()) return;
-        String name = parts[1], discordId = parts.length > 2 && !parts[2].isEmpty() ? parts[2] : null;
-        JsonObject data = d.getAsJsonObject("data");
+    /** Every custom_id in one message has to be different, or Discord refuses the whole thing. */
+    private JsonObject controls(String name, String discordId, String note) {
+        String key = name + ":" + discordId;
+        Set<String> has = whitelist.servers(name), mine = whitelist.ranks(name);
+        JsonArray rows = new JsonArray();
+
+        List<JsonObject> servers = new ArrayList<>();
+        for (String server : Whitelist.SERVERS) {
+            boolean on = has.isEmpty() ? !Whitelist.PRIVATE.contains(server) : has.contains(server);
+            servers.add(obj("label", server, "value", server, "default", on,
+                    "description", Whitelist.PRIVATE.contains(server) ? "private" : "public"));
+        }
+        rows.add(row(List.of(menu("grant:" + key, "Servers", 0, Whitelist.SERVERS.size(), servers))));
+
+        List<String> available = whitelist.ranksAvailable();
+        if (!available.isEmpty()) {
+            List<JsonObject> ranks = available.stream().limit(25)
+                    .map(r -> obj("label", r, "value", r, "default", mine.contains(r))).toList();
+            rows.add(row(List.of(menu("rank:" + key, "Ranks", 0, ranks.size(), ranks))));
+        }
+
+        String[][] actions = {{"mute1h", "Mute for 1 hour"}, {"mute1d", "Mute for 1 day"}, {"unmute", "Unmute"},
+                {"kick", "Kick"}, {"ban1d", "Ban for 1 day"}, {"ban7d", "Ban for 7 days"}, {"ban", "Ban forever"},
+                {"unban", "Unban"}};
+        List<JsonObject> moderation = new ArrayList<>();
+        for (String[] a : actions) moderation.add(obj("label", a[1], "value", a[0]));
+        rows.add(row(List.of(menu("act:" + key, "Mute, kick or ban", 1, 1, moderation))));
+
+        rows.add(row(List.of(obj("type", 5, "custom_id", "tie:" + key, "placeholder", "Link to a Discord user"))));
+        rows.add(row(List.of(button("save:" + key, "Save servers as shown", 3, null))));
+
+        JsonObject m = obj("content", (note.isEmpty() ? "" : note + "\n") + "**" + name.replace("_", "\\_") + "**: "
+                + (has.isEmpty() ? "not whitelisted" : String.join(", ", has))
+                + (mine.isEmpty() ? "" : " | " + String.join(", ", mine))
+                + "\n-# Changing a menu saves it straight away.");
+        m.add("components", rows);
+        return m;
+    }
+
+    private static JsonObject menu(String id, String placeholder, int min, int max, List<JsonObject> options) {
+        JsonObject menu = obj("type", 3, "custom_id", id, "placeholder", placeholder, "min_values", min, "max_values", max);
+        JsonArray a = new JsonArray();
+        options.forEach(a::add);
+        menu.add("options", a);
+        return menu;
+    }
+
+    /** One of the player menus was used. parts is action, player, and the ticket opener's id or "". */
+    private void manage(JsonObject d, String user, String[] parts) {
+        if (!user.equals(ownerId) || parts.length < 3 || !PLAYER.matcher(parts[1]).matches()) return;
+        String action = parts[0], name = parts[1], extra = parts[2];
+        if (!List.of("grant", "save", "rank", "act", "tie", "sure").contains(action)) return;
+        String shown = name.replace("_", "\\_");
+        // a ban asks first
+        if (action.equals("act") && value(d).startsWith("ban")) {
+            JsonObject m = obj("content", "Really ban **" + shown + "** (" + value(d) + ")?", "flags", EPHEMERAL);
+            m.add("components", rows(List.of(button("sure:" + name + ":" + value(d), "Yes, ban", 4, null))));
+            respond(d, 4, m);
+            return;
+        }
         respond(d, 6, new JsonObject());
         try {
-            Set<String> servers = new LinkedHashSet<>();
-            if (data.has("values")) {
-                data.getAsJsonArray("values").forEach(v -> servers.add(v.getAsString()));
-            } else { // the Save button
-                Set<String> has = whitelist.servers(name);
-                for (String s : Whitelist.SERVERS) {
-                    if (has.isEmpty() ? !Whitelist.PRIVATE.contains(s) : has.contains(s)) servers.add(s);
+            if (action.equals("sure")) {
+                finish(d, whitelist.moderate(name, extra));
+                return;
+            }
+            String discordId = extra.isEmpty() ? null : extra, note = "";
+            JsonObject data = d.getAsJsonObject("data");
+            Set<String> picked = new LinkedHashSet<>();
+            if (data.has("values")) data.getAsJsonArray("values").forEach(v -> picked.add(v.getAsString()));
+            switch (action) {
+                case "grant", "save" -> {
+                    Set<String> had = whitelist.servers(name);
+                    if (action.equals("save")) {
+                        picked.clear();
+                        for (String s : Whitelist.SERVERS) {
+                            if (had.isEmpty() ? !Whitelist.PRIVATE.contains(s) : had.contains(s)) picked.add(s);
+                        }
+                    }
+                    picked.retainAll(Whitelist.SERVERS);
+                    whitelist.set(name, picked, discordId);
+                    note = picked.isEmpty() ? "Removed from the whitelist." : "\u2705 Saved servers.";
+                    if (discordId != null && !picked.isEmpty() && had.isEmpty()) {
+                        // tell them in the ticket, without naming any private server
+                        JsonObject m = obj("content", "<@" + discordId + "> you're whitelisted! Join at `play.foldedlettuce.xyz`");
+                        discord.call("POST", "/channels/" + d.get("channel_id").getAsString() + "/messages", m);
+                    }
                 }
+                case "rank" -> {
+                    picked.retainAll(whitelist.ranksAvailable());
+                    whitelist.setRanks(name, picked);
+                    if (discordId != null) whitelist.link(name, discordId);
+                    note = "\u2705 Saved ranks.";
+                }
+                case "act" -> note = whitelist.moderate(name, value(d));
+                case "tie" -> {
+                    if (!value(d).matches("\\d{1,22}")) return;
+                    whitelist.link(name, value(d));
+                    discordId = value(d);
+                    note = "Linked to <@" + value(d) + ">.";
+                }
+                default -> { }
             }
-            servers.retainAll(Whitelist.SERVERS);
-            whitelist.set(name, servers, discordId);
-            finish(d, servers.isEmpty() ? "Removed **" + name.replace("_", "\\_") + "** from the whitelist."
-                    : "\u2705 **" + name.replace("_", "\\_") + "** can join: " + String.join(", ", servers));
-            if (discordId != null && !servers.isEmpty()) {
-                // tell them in the ticket, without naming any private server
-                JsonObject m = obj("content", "<@" + discordId + "> you're whitelisted! Join at `play.foldedlettuce.xyz`");
-                discord.call("POST", "/channels/" + d.get("channel_id").getAsString() + "/messages", m);
-            }
+            discord.call("PATCH", original(d), controls(name, discordId == null ? "" : discordId, note));
         } catch (RuntimeException e) {
-            log.warning("LettuceDiscord: whitelisting " + name + " failed: " + e.getMessage());
-            finish(d, "Whitelisting failed: " + e.getMessage());
+            log.warning("LettuceDiscord: managing " + name + " failed: " + e.getMessage());
+            finish(d, "That failed: " + e.getMessage());
         }
     }
 

@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.20.0";
+    static final String VERSION = "1.21.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -94,6 +94,7 @@ public final class LettuceChat {
     private final Versions versions;
 
     private final ProxyServer proxy;
+    private volatile Filtering filtering;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     // HTTP/1.1 on purpose: a long-lived HTTP/2 connection to Discord/Cloudflare gets dropped while idle and
     // the client keeps trying to reuse it, so every webhook after that fails. 1.1 + retries doesn't have that problem.
@@ -171,7 +172,10 @@ public final class LettuceChat {
         } else {
             log.info("LettuceChat tab list off while TAB is installed");
         }
+        filtering = new Filtering(proxy, dutyFile.resolveSibling("filter.txt"), log, this::tell);
+        filtering.register(this);
         PrivateMessages messages = new PrivateMessages(proxy, dutyFile.getParent(), log, this::tell);
+        messages.filter = filtering;
         messages.register(this);
         new Moderation(proxy, dutyFile.getParent(), log, this::tell, messages).register(this);
         log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
@@ -197,7 +201,9 @@ public final class LettuceChat {
             String from = conn.get().getServerInfo().getName();
 
             String tag = NAMES.getOrDefault(from.toLowerCase(), "&7" + from);
-            String msg = event.getMessage().replace("&", "&​"); // no player color codes
+            String said = filtering == null ? event.getMessage() : filtering.allow(sender, event.getMessage());
+            if (said == null) return; // the backend tells them why
+            String msg = said.replace("&", "&​"); // no player color codes
             String line = "&8[" + tag + "&8] " + prefix(sender) + shownName(sender) + "&7: &f" + msg;
             Component out = text(line);
 

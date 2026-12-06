@@ -41,6 +41,10 @@ public final class TicketsTest {
             public void set(String p, java.util.Set<String> s, String d) { listed.add(p + s + d); }
             public List<String> accounts(String d) { return List.of(); }
             public void link(String p, String d) { }
+            public List<String> ranksAvailable() { return List.of("unit-sup", "guest"); }
+            public java.util.Set<String> ranks(String p) { return java.util.Set.of(); }
+            public void setRanks(String p, java.util.Set<String> r) { listed.add("ranks " + p + r); }
+            public String moderate(String p, String a) { listed.add(a + " " + p); return "ok"; }
         };
         Tickets t = new Tickets(new DiscordApi("http://127.0.0.1:" + server.getAddress().getPort(), "tok"), "1", "50",
                 Runnable::run, fake, Logger.getLogger("test"));
@@ -72,7 +76,35 @@ public final class TicketsTest {
         click(t, "99", "grant:Steve_1:99");
         check(listed.isEmpty(), "only the owner grants");
         click(t, "50", "grant:Steve_1:99");
+        check(listed.isEmpty() == false && listed.get(0).startsWith("Steve_1["), "a server pick saves");
+        listed.clear();
+        click(t, "50", "save:Steve_1:99");
         check(listed.equals(List.of("Steve_1[lobby, games, skyblock, creative]99")), "public servers and the link");
+        check(uniqueIds(), "no custom id is used twice");
+        listed.clear();
+        pick(t, "50", "rank:Steve_1:", "guest");
+        check(listed.equals(List.of("ranks Steve_1[guest]")), "sets ranks");
+        listed.clear();
+        pick(t, "50", "act:Steve_1:", "ban");
+        check(listed.isEmpty() && seen("sure:Steve_1:ban"), "a ban asks first");
+        click(t, "99", "sure:Steve_1:ban");
+        check(listed.isEmpty(), "only the owner bans");
+        click(t, "50", "sure:Steve_1:ban");
+        check(listed.equals(List.of("ban Steve_1")), "then bans");
+
+        PlayerBoard board = new PlayerBoard(null, null, () -> List.of(new PlayerBoard.Entry("a_b", "1234abcd", "games",
+                List.of("guest"), List.of("lobby"), "99", 5, 5, 3700, 2, "MUTED")), Logger.getLogger("test"));
+        String shown = board.message().toString();
+        check(shown.contains("1 online, 1 total") && shown.contains("1h 1m played") && shown.contains("pm:0"), "player list");
+
+        var filter = new xyz.foldedlettuce.common.ChatFilter();
+        check(filter.check("you F4GG0T").blocked() && filter.check("f a g").blocked() && filter.check("k.y.s").blocked(), "tricks");
+        check(!filter.check("spicy snigger, I got a flame retardant").blocked(), "whole words only");
+        check(filter.check("join discord.gg/abc").blocked() && filter.check("1.2.3.4").blocked(), "ads");
+        check(filter.check("WHY IS EVERYONE YELLING").text().equals("why is everyone yelling"), "caps");
+        var who = java.util.UUID.randomUUID();
+        check(!filter.chat(who, "gg", 0).blocked() && !filter.chat(who, "gg", 1000).blocked()
+                && filter.chat(who, "gg", 2000).blocked() && !filter.chat(who, "gg", 60000).blocked(), "repeats");
 
         calls.clear();
         click(t, "42", "confirm:99");
@@ -125,6 +157,22 @@ public final class TicketsTest {
         JsonObject d = base(user, 3);
         d.add("data", json("{'custom_id':'" + id + "'}"));
         t.onEvent("INTERACTION_CREATE", d);
+    }
+
+    static void pick(Tickets t, String user, String id, String value) {
+        JsonObject d = base(user, 3);
+        d.add("data", json("{'custom_id':'" + id + "','values':['" + value + "']}"));
+        t.onEvent("INTERACTION_CREATE", d);
+    }
+
+    /** Discord refuses a message that reuses a custom_id. */
+    static boolean uniqueIds() {
+        for (String call : calls) {
+            var ids = new java.util.HashSet<String>();
+            var m = java.util.regex.Pattern.compile("\"custom_id\":\"([^\"]*)\"").matcher(call);
+            while (m.find()) if (!ids.add(m.group(1))) return false;
+        }
+        return true;
     }
 
     static void submit(Tickets t, String user, String type, String... answers) {

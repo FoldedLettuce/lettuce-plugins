@@ -25,17 +25,16 @@ final class Sync {
     static final String MUTE = "lettucechat-muted", BAN = "lettuce-banned";
     private final DiscordApi discord;
     private final List<String> guilds;
-    private final String roleGuild;
-    private final Map<String, String> rankRoles;
+    /** server id -> (LuckPerms group -> role id), asked each time so /setupserver takes effect at once */
+    private final java.util.function.Supplier<Map<String, Map<String, String>>> roles;
     private final Path stateFile;
     private final Logger log;
 
-    Sync(DiscordApi discord, List<String> guilds, String roleGuild, Map<String, String> rankRoles, Path stateFile,
-         Logger log) {
+    Sync(DiscordApi discord, List<String> guilds, java.util.function.Supplier<Map<String, Map<String, String>>> roles,
+         Path stateFile, Logger log) {
         this.discord = discord;
         this.guilds = guilds;
-        this.roleGuild = roleGuild;
-        this.rankRoles = rankRoles;
+        this.roles = roles;
         this.stateFile = stateFile;
         this.log = log;
     }
@@ -74,6 +73,8 @@ final class Sync {
             for (InheritanceNode node : user.getNodes(NodeType.INHERITANCE)) {
                 if (!node.hasExpired()) set.add(node.getGroupName());
             }
+            // the admin role shouldn't come and go with /duty
+            if (user.getNodes().stream().anyMatch(n -> n.getKey().equals("lettucechat.duty") && n.getValue())) set.add("admin");
         });
 
         Instant limit = Instant.now().plus(Duration.ofDays(27));
@@ -95,7 +96,7 @@ final class Sync {
             else state.setProperty(key, stamp);
         }
 
-        if (!roleGuild.isEmpty()) ranks.forEach((discordId, groups) -> rankRoles.forEach((group, role) -> {
+        roles.get().forEach((roleGuild, rankRoles) -> ranks.forEach((discordId, groups) -> rankRoles.forEach((group, role) -> {
             String key = "role." + discordId + "." + role;
             boolean should = groups.contains(group), has = state.containsKey(key);
             if (should == has) return;
@@ -105,7 +106,7 @@ final class Sync {
                 if (should) state.setProperty(key, group);
                 else state.remove(key);
             }
-        }));
+        })));
 
         try (var out = Files.newBufferedWriter(stateFile)) {
             state.store(out, "what has been applied in Discord");

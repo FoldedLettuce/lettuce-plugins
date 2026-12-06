@@ -21,6 +21,7 @@ import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.io.Reader;
+import xyz.foldedlettuce.common.ChatFilter;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -91,6 +92,10 @@ public final class LettuceDiscord {
     private volatile LogChannel everything, important;
     private volatile Sync sync;
     private volatile Welcome welcome;
+    private volatile PlayerBoard board;
+    private final PlayerStats stats;
+    private final ChatFilter filter = new ChatFilter();
+    private final Path filterFile;
     private final Path dataDir;
     private final java.util.Map<String, Integer> counts = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Boolean> online = new java.util.concurrent.ConcurrentHashMap<>();
@@ -109,6 +114,12 @@ public final class LettuceDiscord {
         this.configFile = dataDir.resolve("config.properties");
         this.playersFile = dataDir.resolve("players.txt");
         this.whitelist = new ProxyWhitelist(proxy, dataDir.resolve("links.properties"), this::lobbyWhitelist);
+        this.stats = new PlayerStats(dataDir.resolve("stats.properties"), log);
+        this.filterFile = dataDir.toAbsolutePath().getParent().resolve("lettucechat").resolve("filter.txt");
+        this.whitelist.audit = line -> {
+            LogChannel to = important;
+            if (to != null) to.add(line);
+        };
         this.sleepConfig = dataDir.toAbsolutePath().getParent().resolve("lettucesleep").resolve("config.properties");
     }
 
@@ -139,7 +150,9 @@ public final class LettuceDiscord {
         }).delay(30, TimeUnit.SECONDS).repeat(30, TimeUnit.SECONDS).schedule();
         proxy.getScheduler().buildTask(this, () -> {
             if (welcome != null) welcome.refresh();
+            if (board != null) board.refresh();
         }).delay(25, TimeUnit.SECONDS).repeat(1, TimeUnit.MINUTES).schedule();
+        proxy.getAllPlayers().forEach(p -> stats.join(p.getUniqueId(), p.getUsername(), System.currentTimeMillis() / 1000));
         Bridge b = bridge;
         if (b != null) b.say("\u2705 **Lettuce MC** is online");
         proxy.getScheduler().buildTask(this, this::pingServers).delay(20, TimeUnit.SECONDS)
@@ -175,7 +188,7 @@ public final class LettuceDiscord {
                 .map(c -> !Whitelist.PRIVATE.contains(c.getServerInfo().getName().toLowerCase())).orElse(false)).count();
     }
 
-    private String stats() {
+    private String liveStats() {
         StringBuilder out = new StringBuilder("\uD83D\uDFE2 Network online \u00b7 " + publicPlayers() + " playing");
         for (String id : Whitelist.SERVERS) {
             if (Whitelist.PRIVATE.contains(id) || proxy.getServer(id).isEmpty()) continue;
@@ -192,12 +205,10 @@ public final class LettuceDiscord {
         if (b == null) return;
         int joined;
         synchronized (everJoined) { joined = everJoined.size(); }
-        long minutes = (System.currentTimeMillis() - started) / 60000;
-        String now = ZonedDateTime.now(ZoneId.of("America/Chicago"))
-                .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy h:mm a z", java.util.Locale.US));
+        String since = java.time.Instant.ofEpochMilli(started).atZone(ZoneId.of("America/Chicago"))
+                .format(DateTimeFormatter.ofPattern("EEE, d MMM h:mm a z", java.util.Locale.US));
         b.describe(publicPlayers() + "/" + proxy.getConfiguration().getShowMaxPlayers() + " players online | "
-                + joined + " unique players ever joined | Network online for "
-                + (minutes < 120 ? minutes + " minutes" : minutes / 60 + " hours") + " | Last update: " + now);
+                + joined + " unique players ever joined | Network online since " + since);
     }
 
     private void loadPlayers() {
@@ -215,6 +226,7 @@ public final class LettuceDiscord {
 
     @Subscribe
     public void onLogin(PostLoginEvent event) {
+        stats.join(event.getPlayer().getUniqueId(), event.getPlayer().getUsername(), System.currentTimeMillis() / 1000);
         synchronized (everJoined) {
             if (!everJoined.add(event.getPlayer().getUniqueId())) return;
             try {
@@ -235,6 +247,19 @@ public final class LettuceDiscord {
         if (everything != null) {
             everything.add("[" + name(server.get().getServerInfo().getName()) + "] " + player.getUsername() + ": " + event.getMessage());
         }
+        String said = event.getMessage();
+        if (!player.hasPermission(ChatFilter.BYPASS)) {
+            loadFilter();
+            var v = filter.chat(player.getUniqueId(), said, System.currentTimeMillis());
+            if (v.blocked()) {
+                if (v.badWord() && important != null) {
+                    important.add("Filter blocked " + player.getUsername() + " on "
+                            + name(server.get().getServerInfo().getName()) + ": " + said);
+                }
+                return;
+            }
+            said = v.text();
+        }
         if (Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
         String prefix = "", shown = player.getUsername();
         try {
@@ -247,7 +272,18 @@ public final class LettuceDiscord {
                 if (nick != null) shown = nick;
             }
         } catch (Throwable ignored) { } // no LuckPerms, no prefix
-        if (b != null) b.chat(name(server.get().getServerInfo().getName()), prefix, shown, event.getMessage());
+        if (b != null) b.chat(name(server.get().getServerInfo().getName()), prefix, shown, said);
+    }
+
+    /** LettuceChat owns the filter file, we just follow it. */
+    private void loadFilter() {
+        try {
+            if (!Files.exists(filterFile)) return;
+            String text = Files.readString(filterFile);
+            if (!text.equals(filter.source())) filter.load(text);
+        } catch (java.io.IOException e) {
+            log.warning("LettuceDiscord: could not read " + filterFile + ": " + e.getMessage());
+        }
     }
 
     @Subscribe
@@ -257,7 +293,7 @@ public final class LettuceDiscord {
         String first = command.split(" ", 2)[0].toLowerCase();
         if (everything != null) everything.add(who + " ran /" + command);
         // LettuceSleep types "aup update" into backends itself, so this is people only
-        if (important != null && Set.of("mute", "unmute", "ban", "unban", "lwl", "restart", "lsleep", "duty", "aup")
+        if (important != null && Set.of("mute", "unmute", "ban", "unban", "lwl", "chatfilter", "restart", "lsleep", "duty", "aup")
                 .contains(first)) {
             important.add(who + " ran /" + command);
         }
@@ -272,6 +308,7 @@ public final class LettuceDiscord {
 
     @Subscribe
     public void onLeave(DisconnectEvent event) {
+        stats.leave(event.getPlayer().getUniqueId(), System.currentTimeMillis() / 1000);
         if (everything != null) everything.add(event.getPlayer().getUsername() + " left");
     }
 
@@ -360,6 +397,8 @@ public final class LettuceDiscord {
 
     private void toGame(Bridge.Incoming in) {
         if (everything != null) everything.add("[Discord] " + in.name() + ": " + in.text());
+        loadFilter();
+        if (filter.check(in.text()).blocked()) return;
         Component line = Component.text("[", NamedTextColor.DARK_GRAY)
                 .append(Component.text("Discord", TextColor.color(0x5865F2)));
         if (!in.role().isEmpty()) {
@@ -398,6 +437,7 @@ public final class LettuceDiscord {
         bridge = null;
         sync = null;
         welcome = null;
+        board = null;
     }
 
     private synchronized void load() {
@@ -437,10 +477,15 @@ public final class LettuceDiscord {
             });
             everything = new LogChannel(api, channelId(p, "log-channel-id"), log);
             important = new LogChannel(api, channelId(p, "staff-channel-id"), log);
-            Welcome w = new Welcome(api, dataDir, this::stats, log);
+            Welcome w = new Welcome(api, dataDir, this::liveStats, log);
             w.clients = p.getProperty("client-versions", Welcome.DEFAULT_CLIENTS).trim();
             welcome = w;
             tickets.welcome = w::post;
+            PlayerBoard players = new PlayerBoard(api, dataDir.resolve("player-board.txt"), () -> whitelist.board(stats), log);
+            board = players;
+            tickets.board = players;
+            Path rolesFile = dataDir.resolve("roles.properties");
+            tickets.setup = new Setup(api, guild, whitelist::discordRanks, rolesFile);
             java.util.Map<String, String> ranks = new java.util.HashMap<>();
             for (String pair : p.getProperty("rank-roles", "").split(",")) {
                 String[] kv = pair.trim().split(":");
@@ -455,7 +500,14 @@ public final class LettuceDiscord {
                     log.warning("LettuceDiscord: couldn't find your private server: " + e.getMessage());
                 }
                 if (!other.isEmpty() && !other.equals(guild)) guilds.add(other);
-                sync = new Sync(api, guilds, other, ranks, dataDir.resolve("sync.properties"), log);
+                String privateGuild = other;
+                sync = new Sync(api, guilds, () -> {
+                    java.util.Map<String, java.util.Map<String, String>> all = new java.util.HashMap<>();
+                    all.put(guild, Setup.saved(rolesFile));
+                    // rank-roles in the config is for the private server (or this one if there's only one)
+                    all.computeIfAbsent(privateGuild.isEmpty() ? guild : privateGuild, x -> new java.util.HashMap<>()).putAll(ranks);
+                    return all;
+                }, dataDir.resolve("sync.properties"), log);
             });
             Bridge b = new Bridge(api, chat.matches("\\d{15,22}") ? chat : "", status, this::toGame, bridgeQueue, log);
             bridge = b;

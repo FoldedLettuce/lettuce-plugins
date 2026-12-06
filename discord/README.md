@@ -42,6 +42,14 @@ servers, and links the account (several per Discord user, see `/whois`). In game
 Survival 1 and 2 are private: hidden from the selector, chat and Discord for people without access.
 Nothing is blocked until `enforce-whitelist=true`, so add your current players first.
 
+## Managing players
+
+- `/setupserver` makes a role for each LuckPerms rank, makes `#welcome` and `#mc-joins` read only, makes the **Admin**
+  category staff only (helpers can also use `#staff-chat`), and posts the player list in `#players`. Safe to run again.
+- `/playerpanel` posts that list in another private channel. Its menu opens one player: servers, ranks, mute, kick,
+  ban and Discord link. The same menus open from a ticket's Approve button and `/whitelist`.
+- Ranks only reach Discord for linked accounts. `admin`, `helper-duty` and `lettuce` can't be handed out from Discord.
+
 ## Welcome, logs, bans and sync
 
 - `/welcomepanel` posts join info, rules (`plugins/lettucediscord/rules.txt`) and stats, updated every minute.

@@ -40,6 +40,7 @@ final class PrivateMessages {
     private static final UUID CONSOLE = new UUID(0, 0);
 
     private final ProxyServer proxy;
+    Filtering filter;
     private final Path mailFile, spyFile;
     private final Logger log;
     private final BiConsumer<CommandSource, String> tell;
@@ -157,8 +158,15 @@ final class PrivateMessages {
         else send(from, to, clean(a, 0));
     }
 
+    private boolean refused(CommandSource s, String text) {
+        if (filter == null || !(s instanceof Player p) || p.hasPermission(xyz.foldedlettuce.common.ChatFilter.BYPASS)) return false;
+        var v = filter.filter.check(text);
+        if (v.blocked()) tell.accept(s, "&cNot sent: " + v.reason() + ".");
+        return v.blocked();
+    }
+
     private void send(CommandSource from, Player to, String text) {
-        if (muted(from)) return;
+        if (muted(from) || refused(from, text)) return;
         tell.accept(from, "&6[me -> " + to.getUsername() + "] &f" + text);
         tell.accept(to, "&6[" + name(from) + " -> me] &f" + text);
         replyTo.put(to.getUniqueId(), id(from));
@@ -208,6 +216,7 @@ final class PrivateMessages {
         } else if (sub.equals("send") && a.length >= 3) {
             if (muted(s) || (s instanceof Player p && !p.hasPermission("essentials.mail.send"))) return;
             String to = a[1], text = clean(a, 2);
+            if (refused(s, String.join(" ", Arrays.copyOfRange(a, 2, a.length)))) return;
             net.luckperms.api.LuckPermsProvider.get().getUserManager().lookupUniqueId(to).thenAccept(uuid -> {
                 if (uuid == null) tell.accept(s, "&cNobody called " + to + " has played here.");
                 else if (!deliver(uuid, name(s), text)) tell.accept(s, "&cTheir mailbox is full.");
