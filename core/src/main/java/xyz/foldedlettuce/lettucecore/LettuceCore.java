@@ -42,10 +42,27 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(servers, this);
         servers.start();
         watchdog = TickWatchdog.start(this);
+        getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
         MapsMenu maps = new MapsMenu(this);
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);
         if (MapsMenu.available(this)) getServer().getPluginManager().registerEvents(maps, this);
+    }
+
+    // deaths and advancements, passed to the proxy for Discord (the Games server's would be spam)
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeathReport(org.bukkit.event.entity.PlayerDeathEvent event) {
+        if (event.deathMessage() != null) report(event.getEntity(), event.deathMessage());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onAdvancement(org.bukkit.event.player.PlayerAdvancementDoneEvent event) {
+        if (event.message() != null) report(event.getPlayer(), event.message());
+    }
+
+    private void report(Player p, net.kyori.adventure.text.Component message) {
+        String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(message);
+        p.sendPluginMessage(this, "lettuce:event", text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** Tells admins about newer releases a few seconds after they join, so it isn't buried by join messages. */
@@ -127,6 +144,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         if (p.hasPermission("lettucechat.admin")) p.sendMessage("§f/lettucechat reload|test|status §7- chat plugin admin");
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lettucediscord status|reload §7- Discord bot admin");
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lwl <player> <servers> §7- whitelist per server");
+        if (p.hasPermission("lettucediscord.ban")) p.sendMessage("§f/ban <player> [time] [reason]§7, §f/unban <player> §7- network ban");
         if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
         if (p.hasPermission("lettucesleep.restart")) p.sendMessage("§f/restart help §7- restart parts of the network");
         p.sendMessage("§7More: §f/p help§7, §f/lg help§7 on Games. Other plugins: §f/help 1");

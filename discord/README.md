@@ -41,3 +41,12 @@ servers, and links the account (several per Discord user, see `/whois`). In game
 `/lwl <player[,player]> <server[,server]|public|all|none>` (needs `lettucediscord.admin`).
 Survival 1 and 2 are private: hidden from the selector, chat and Discord for people without access.
 Nothing is blocked until `enforce-whitelist=true`, so add your current players first.
+
+## Welcome, logs, bans and sync
+
+- `/welcomepanel` posts join info, rules (`plugins/lettucediscord/rules.txt`) and stats, updated every minute.
+- `log-channel-id` gets chat, commands, joins, deaths and advancements from every server, private ones included.
+  `staff-channel-id` gets mutes, bans, restarts and servers going up or down. Keep both channels private.
+- `/ban <player> [time] [reason]`, `/unban <player>` (permission `lettucediscord.ban`).
+- Linked accounts (tickets, or `/link`) that are muted or banned are timed out in Discord. `rank-roles` maps
+  LuckPerms groups to roles. The bot needs Moderate Members and Manage Roles, with its role above theirs.

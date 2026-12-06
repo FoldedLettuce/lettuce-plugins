@@ -39,7 +39,7 @@ final class ProxyWhitelist implements Whitelist {
         this.added = added;
     }
 
-    private UUID id(String name) {
+    UUID id(String name) {
         var online = proxy.getPlayer(name);
         if (online.isPresent()) return online.get().getUniqueId();
         UUID known = LuckPermsProvider.get().getUserManager().lookupUniqueId(name).join();
@@ -83,15 +83,25 @@ final class ProxyWhitelist implements Whitelist {
         }).join();
         luckperms.getMessagingService().ifPresent(m -> m.pushUpdate());
         if (!servers.isEmpty()) added.accept(player);
-        if (discordId != null) {
-            Properties p = load();
-            p.setProperty(id.toString(), discordId + "," + player);
-            try (Writer out = Files.newBufferedWriter(links)) {
-                p.store(out, "uuid=discordId,name");
-            } catch (IOException e) {
-                throw new IllegalStateException("access saved, but not the Discord link: " + e.getMessage());
-            }
+        if (discordId != null) link(player, discordId);
+    }
+
+    @Override
+    public synchronized void link(String player, String discordId) {
+        Properties p = load();
+        p.setProperty(id(player).toString(), discordId + "," + player);
+        try (Writer out = Files.newBufferedWriter(links)) {
+            p.store(out, "uuid=discordId,name");
+        } catch (IOException e) {
+            throw new IllegalStateException("couldn't save the Discord link: " + e.getMessage());
         }
+    }
+
+    synchronized java.util.Map<UUID, String> links() {
+        java.util.Map<UUID, String> out = new java.util.HashMap<>();
+        Properties p = load();
+        for (String uuid : p.stringPropertyNames()) out.put(UUID.fromString(uuid), p.getProperty(uuid).split(",", 2)[0]);
+        return out;
     }
 
     private Properties load() {
