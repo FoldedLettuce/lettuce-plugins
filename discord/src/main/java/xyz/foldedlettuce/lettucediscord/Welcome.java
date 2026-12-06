@@ -15,10 +15,10 @@ final class Welcome {
             2. Keep work drama out.
             3. No griefing or stealing.
             4. No cheats, hacked clients or exploits.
-            5. Builds, skins, names or talk that do NOT comply with these may be removed.
+            5. Builds, skins, names or talk may be removed if deemed inappropriate.
             6. Problems go in a ticket. Admins have the final say.
 
-            Failure to follow these will result in mutes, bans, or further escalation as necessary. All actions are logged, saved, and able to be traced back to the individual. Anything you do in the server can be traced and will be taken seriously.
+            Failure to follow these will result in mutes, bans, or further escalation as necessary. All actions are logged, saved, and able to be traced back to the individual. Anything you do in the server can and will be taken seriously if needed.
             """;
 
     private final DiscordApi discord;
@@ -26,6 +26,9 @@ final class Welcome {
     private final Supplier<String> stats;
     private final Logger log;
     private String shown = "";
+    /** which clients can join, from client-versions in the config */
+    String clients = DEFAULT_CLIENTS;
+    static final String DEFAULT_CLIENTS = "Java 1.9 to the newest release, and current Bedrock";
 
     Welcome(DiscordApi discord, Path dir, Supplier<String> stats, Logger log) {
         this.discord = discord;
@@ -44,7 +47,7 @@ final class Welcome {
             log.warning("LettuceDiscord: could not read " + rules);
         }
         JsonObject embed = Tickets.obj("title", "\uD83E\uDD6C Welcome to Lettuce MC", "color", 0x57F287, "description",
-                "**IP:** `play.foldedlettuce.xyz` (Java and Bedrock)\n**To join:** open a **Get Whitelisted** ticket");
+                "**IP:** `play.foldedlettuce.xyz`\n**Versions:** " + clients + "\n**To join:** open a **Get Whitelisted** ticket");
         JsonArray fields = new JsonArray();
         fields.add(Tickets.obj("name", "Rules", "value", text.length() > 1024 ? text.substring(0, 1024) : text));
         fields.add(Tickets.obj("name", "Live Stats", "value", stats.get()));
