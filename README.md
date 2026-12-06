@@ -53,6 +53,12 @@ that is still installed.
 them). It only switches on when Essentials isn't installed, uses the same `essentials.*` permissions, and copies homes,
 warps and spawn from `plugins/Essentials` on its first start into `plugins/LettuceCore/teleports.yml`.
 
+## Messages, AFK, rules and info
+
+LettuceChat does `/msg`, `/r`, `/mail` and `/socialspy` across the network (`PrivateMessages.java`). LettuceCore does
+`/afk` with auto AFK, `/rules` (`rules.txt`) and `/info` (`info.txt`, copied from Essentials) in `Social.java`. All of it
+only takes over on servers where Essentials isn't installed. Old Essentials mail isn't carried over.
+
 ## Command standard
 
 Every new or changed command ships with both of these, in the same change:

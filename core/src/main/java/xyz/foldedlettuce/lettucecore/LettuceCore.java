@@ -27,6 +27,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     private TickWatchdog watchdog;
     private Sidebar sidebar;
     private Teleports teleports;
+    private Social social;
 
     @Override
     public void onDisable() {
@@ -50,6 +51,8 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         sidebar.start();
         teleports = new Teleports(this);
         teleports.start();
+        social = new Social(this);
+        social.start();
         if (getServer().getPluginManager().getPlugin("EssentialsChat") == null) {
             getServer().getPluginManager().registerEvents(new ChatFormat(), this);
         }
@@ -146,6 +149,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             }
         }
         teleports.help(p).forEach(p::sendMessage);
+        social.help(p).forEach(p::sendMessage);
         // these live on the proxy, so they aren't in any server's plugin list
         if (p.hasPermission("lettucechat.duty")) p.sendMessage("§f/duty §7- toggle admin duty");
         if (p.hasPermission("lettucechat.mute")) {

@@ -65,7 +65,7 @@ final class NetworkTab {
         return p.getCurrentServer().map(c -> c.getServerInfo().getName().toLowerCase(Locale.ROOT)).orElse("");
     }
 
-    private static boolean sees(Player viewer, String server) {
+    static boolean sees(Player viewer, String server) {
         return !PRIVATE.contains(server) || server(viewer).equals(server)
                 || viewer.hasPermission("lettuce.server." + server);
     }
