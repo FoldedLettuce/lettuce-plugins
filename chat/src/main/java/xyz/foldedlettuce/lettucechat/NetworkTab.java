@@ -75,6 +75,12 @@ final class NetworkTab {
         return 0;
     }
 
+    /** Green is good, yellow is so-so, red is bad. The proxy reports -1 until it has measured one. */
+    private static String ping(long ms) {
+        if (ms < 0) return "&7...";
+        return (ms < 100 ? "&a" : ms < 200 ? "&e" : "&c") + ms + "ms";
+    }
+
     /** One pass over everyone. Synchronized so two scheduler runs can't overlap. */
     synchronized void refresh() {
         var players = List.copyOf(proxy.getAllPlayers());
@@ -105,7 +111,7 @@ final class NetworkTab {
             if (p.hasPermission("tab.staff")) staff++;
             UUID id = p.getUniqueId();
             shown.add(id);
-            Component name = text.apply(prefix.apply(p) + p.getUsername() + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8]");
+            Component name = text.apply(prefix.apply(p) + p.getUsername() + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8] " + ping(p.getPing()));
             TabListEntry entry = list.getEntry(id).orElse(null);
             boolean same = on.equals(here);
             if (same) mine.remove(id); // the server itself manages this entry now
