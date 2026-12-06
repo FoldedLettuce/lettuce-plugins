@@ -59,6 +59,13 @@ LettuceChat does `/msg`, `/r`, `/mail` and `/socialspy` across the network (`Pri
 `/afk` with auto AFK, `/rules` (`rules.txt`) and `/info` (`info.txt`, copied from Essentials) in `Social.java`. All of it
 only takes over on servers where Essentials isn't installed. Old Essentials mail isn't carried over.
 
+## Admin and fun commands
+
+`Admin.java` in LettuceCore replaces the EssentialsX admin, item, world and fun commands with the same `essentials.*`
+permissions. `/kick /kickall /banip /tempbanip /unbanip /seen` are network wide in LettuceChat (`Moderation.java`).
+Nicknames and vanish are saved as LuckPerms meta (`lettuce-nick`, `lettuce-vanished`). All of it only takes over on
+servers where Essentials isn't installed.
+
 ## Command standard
 
 Every new or changed command ships with both of these, in the same change:

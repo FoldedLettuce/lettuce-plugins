@@ -1,5 +1,5 @@
 name: LettuceCore
-version: 1.13.1
+version: 1.14.1
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
