@@ -130,6 +130,17 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         }
     }
 
+    /** LettuceChat on the proxy already announces joins and leaves, so the vanilla yellow lines would double up. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void hideJoinMessage(org.bukkit.event.player.PlayerJoinEvent event) {
+        event.setJoinMessage(null);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void hideQuitMessage(org.bukkit.event.player.PlayerQuitEvent event) {
+        event.setQuitMessage(null);
+    }
+
     /** Plain /help lists the Lettuce commands. /help <page or topic> still goes to the normal help. */
     @EventHandler(ignoreCancelled = true)
     public void onHelp(PlayerCommandPreprocessEvent event) {
