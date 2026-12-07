@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.Rail;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
@@ -25,8 +26,8 @@ import java.util.UUID;
  * wool: shoot your own color to speed your cart up.
  */
 class MinecartRacing extends MiniGame {
-    private static final int LENGTH = 200, LANE = 3, ROOF = 7;
-    private static final double BASE = 0.15, BOOST = 0.09, MAX = 0.75;
+    private static final int LENGTH = 150, LANE = 3, ROOF = 7;
+    private static final double BASE = 0.2, BOOST = 0.09, MAX = 0.75;
     private final Map<UUID, Minecart> carts = new HashMap<>();
     private final Map<UUID, Double> speed = new HashMap<>();
 
@@ -63,7 +64,11 @@ class MinecartRacing extends MiniGame {
         for (int i = 0; i < n; i++) {
             int z = laneZ(i);
             fill(-2, -1, z, LENGTH + 3, -1, z, wool(players.get(i)));
-            fill(-2, 0, z, LENGTH + 3, 0, z, Material.RAIL);
+            // physics are off while building, so rails need their direction set or they point across the tunnel
+            // and pull the cart back to the middle of its block every tick
+            Rail rail = (Rail) Material.RAIL.createBlockData();
+            rail.setShape(Rail.Shape.EAST_WEST);
+            for (int x = -2; x <= LENGTH + 3; x++) set(x, 0, z, rail);
         }
         fill(LENGTH, -1, a + 1, LENGTH, -1, b - 1, Material.GOLD_BLOCK);
         // every racer's color, topped up with decoys so there's always a mix

@@ -36,10 +36,10 @@ import java.util.UUID;
 
 /**
  * Two floors of shelves. Break shelf blocks for materials, smelt at the furnace (instant), craft at the workbench and
- * take it to your Foreman. Five orders, the same for everyone. First to finish wins.
+ * take it to your Foreman. Three orders, the same for everyone. First to finish wins.
  */
 class Workshop extends MiniGame {
-    private static final int ORDERS = 5, SPACING = 13;
+    private static final int ORDERS = 3, SPACING = 13;
     private static final String[] NAMES = {"Bob", "Gus", "Hank", "Ollie", "Mabel", "Otto", "Rosa", "Fitz"};
     private static final Material[] POOL = {Material.TORCH, Material.STONE_PICKAXE, Material.STONE_SWORD, Material.IRON_SWORD,
             Material.IRON_PICKAXE, Material.BUCKET, Material.LADDER, Material.SHEARS, Material.CHEST, Material.FURNACE,

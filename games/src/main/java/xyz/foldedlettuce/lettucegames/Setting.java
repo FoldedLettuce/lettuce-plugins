@@ -260,7 +260,7 @@ public enum Setting {
             new String[]{"How many minigames in a match.", "No repeats until all 26 have been played."},
             new String[]{"3", "5", "8", "10", "12", "15", "26"}, new int[]{3, 5, 8, 10, 12, 15, 26}, 2),
     PG_LENGTH(Cat.SETTINGS, "Minigame Length", Material.CLOCK,
-            new String[]{"Time limit for each minigame.", "Normal is about Hypixel's."},
+            new String[]{"Time limit for each minigame.", "Normal is about 45 seconds."},
             new String[]{"Short", "Normal", "Long"}, new int[]{0, 1, 2}, 1),
 
     // ---------- manhunt / hitman ----------

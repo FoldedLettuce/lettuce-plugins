@@ -20,7 +20,7 @@ import java.util.HashSet;
  * Your next ring shows lime, ones you made turn green and ones you missed red.
  */
 class ChickenRings extends MiniGame {
-    private static final int RINGS = 30, GAP = 22, START = 18;
+    private static final int RINGS = 18, GAP = 22, START = 18;
     private static final double BASE = 0.6, BOOST = 0.1, MAX = 1.6, RADIUS = 3.0;
     private final int[][] rings = new int[RINGS][2];
     private final List<List<int[]>> blocks = new ArrayList<>();
