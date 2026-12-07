@@ -6,9 +6,10 @@ Report a Player, Mute / Ban Appeal and Something Else.
 ## Setup
 
 1. discord.com/developers/applications > New Application > Bot. Copy the token.
-   Turn on **Message Content Intent** (without it, saved transcripts have blank messages).
+   Turn on **Message Content Intent** (without it, saved transcripts have blank messages) and
+   **Server Members Intent** (for join and leave logs).
 2. Invite it (put your application ID in):
-   `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=268553232`
+   `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=268553360`
 3. Put the jar in the proxy's `plugins/` and restart the proxy once.
 4. Fill in `plugins/lettucediscord/config.properties`: `bot-token`, `guild-id`, `owner-id`.
 5. `/lettucediscord reload`, then run `/ticketpanel` in the Discord channel that should hold the buttons.
@@ -62,5 +63,12 @@ With `require-link=true` (the default) an unlinked player is turned away with th
 - `log-channel-id` gets chat, commands, joins, deaths and advancements from every server, private ones included.
   `staff-channel-id` gets mutes, bans, restarts and servers going up or down. Keep both channels private.
 - `/ban <player> [time] [reason]`, `/unban <player>` (permission `lettucediscord.ban`).
-- Linked accounts (tickets, or `/link`) that are muted or banned are timed out in Discord. `rank-roles` maps
+- Linked accounts (tickets, or `/link`) that are muted or banned are timed out in the public Discord (`guild-id`) only. `rank-roles` maps
   LuckPerms groups to roles. The bot needs Moderate Members and Manage Roles, with its role above theirs.
+
+## Audit log
+
+The public Discord gets a staff only `#audit-log` under **Admin** (made automatically): joins and leaves, voice joins,
+leaves, moves, streams and cameras, message edits and deletes, and everything in Discord's own audit log (roles,
+nicknames, timeouts, bans, channels, invites and so on) with who did it. The bot needs **View Audit Log**.
+Message text is only known for messages sent since the proxy last started (the latest 5000).

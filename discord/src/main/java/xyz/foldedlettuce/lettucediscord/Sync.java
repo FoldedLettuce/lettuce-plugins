@@ -17,23 +17,27 @@ import net.luckperms.api.node.types.InheritanceNode;
 import net.luckperms.api.node.types.MetaNode;
 
 /**
- * Keeps Discord in step with the game for linked accounts. A mute or ban becomes a Discord timeout (stops text
- * and voice), and LuckPerms ranks become Discord roles. Works from what LuckPerms says now, so it doesn't matter
+ * Keeps Discord in step with the game for linked accounts. A mute or ban becomes a timeout (stops text
+ * and voice) in the public Discord only, and LuckPerms ranks become Discord roles. Works from what LuckPerms says now, so it doesn't matter
  * which command changed it.
  */
 final class Sync {
     static final String MUTE = "lettucechat-muted", BAN = "lettuce-banned";
     private final DiscordApi discord;
-    private final List<String> guilds;
+    /** the public Discord, the only one that gets timeouts */
+    private final String guild;
+    /** older versions timed people out here too, so those get lifted once. Blank = there isn't one */
+    private final String privateGuild;
     /** server id -> (LuckPerms group -> role id), asked each time so /setupserver takes effect at once */
     private final java.util.function.Supplier<Map<String, Map<String, String>>> roles;
     private final Path stateFile;
     private final Logger log;
 
-    Sync(DiscordApi discord, List<String> guilds, java.util.function.Supplier<Map<String, Map<String, String>>> roles,
+    Sync(DiscordApi discord, String guild, String privateGuild, java.util.function.Supplier<Map<String, Map<String, String>>> roles,
          Path stateFile, Logger log) {
         this.discord = discord;
-        this.guilds = guilds;
+        this.guild = guild;
+        this.privateGuild = privateGuild;
         this.roles = roles;
         this.stateFile = stateFile;
         this.log = log;
@@ -77,6 +81,16 @@ final class Sync {
             if (user.getNodes().stream().anyMatch(n -> n.getKey().equals("lettucechat.duty") && n.getValue())) set.add("admin");
         });
 
+        if (!privateGuild.isEmpty() && !state.containsKey("private-timeouts-lifted")) {
+            var clear = new com.google.gson.JsonObject();
+            clear.add("communication_disabled_until", com.google.gson.JsonNull.INSTANCE);
+            for (String key : state.stringPropertyNames()) {
+                if (!key.startsWith("timeout.")) continue;
+                attempt(() -> discord.call("PATCH", "/guilds/" + privateGuild + "/members/" + key.substring(8), clear));
+            }
+            state.setProperty("private-timeouts-lifted", "true");
+        }
+
         Instant limit = Instant.now().plus(Duration.ofDays(27));
         for (String discordId : new java.util.HashSet<>(links.values())) {
             Instant end = muted.get(discordId);
@@ -89,9 +103,7 @@ final class Sync {
             var body = new com.google.gson.JsonObject();
             body.add("communication_disabled_until", want == null ? com.google.gson.JsonNull.INSTANCE
                     : new com.google.gson.JsonPrimitive(want.equals("long") ? limit.toString() : want));
-            for (String guild : guilds) {
-                attempt(() -> discord.call("PATCH", "/guilds/" + guild + "/members/" + discordId, body));
-            }
+            attempt(() -> discord.call("PATCH", "/guilds/" + guild + "/members/" + discordId, body));
             if (stamp == null) state.remove(key);
             else state.setProperty(key, stamp);
         }
