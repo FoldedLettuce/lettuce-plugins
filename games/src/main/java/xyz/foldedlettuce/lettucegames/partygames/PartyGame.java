@@ -408,9 +408,14 @@ public class PartyGame {
         }
     }
 
-    private void toResultsMap() {
+    /** Top three on the map's little podium, everyone else spread out in front of it. */
+    private void toResultsMap(List<Map.Entry<UUID, Integer>> order) {
         finalSpot = new Location(world, 442.5, 172, 1888.5, 0f, 0f);
-        for (Player p : online()) {
+        double[][] podium = {{443.5, 173}, {444.5, 172.5}, {442.5, 172.5}};
+        int other = 0;
+        for (int i = 0; i < order.size(); i++) {
+            Player p = Bukkit.getPlayer(order.get(i).getKey());
+            if (p == null) continue;
             p.leaveVehicle();
             p.setGameMode(GameMode.ADVENTURE);
             p.getInventory().clear();
@@ -418,7 +423,12 @@ public class PartyGame {
             p.setAllowFlight(false);
             p.setFallDistance(0f);
             p.setVelocity(new org.bukkit.util.Vector());
-            p.teleport(finalSpot);
+            if (i < 3) {
+                p.teleport(new Location(world, podium[i][0], podium[i][1], 1894.5, 180f, 0f));
+            } else {
+                p.teleport(finalSpot.clone().add((other % 5 - 2) * 1.5, 0, -(other / 5) * 1.5));
+                other++;
+            }
         }
     }
 
@@ -527,7 +537,7 @@ public class PartyGame {
         }
         say("");
         say(BAR);
-        if (ArenaMaps.exists(plugin, RESULTS_MAP) && paster.ready(RESULTS_MAP, 0)) toResultsMap();
+        if (ArenaMaps.exists(plugin, RESULTS_MAP) && paster.ready(RESULTS_MAP, 0)) toResultsMap(order);
         else buildPodium(order);
         sidebar();
         bars();

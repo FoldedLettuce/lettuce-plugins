@@ -439,6 +439,12 @@ public class PartyGamesManager implements Listener {
     }
 
     @EventHandler
+    public void onRegen(org.bukkit.event.entity.EntityRegainHealthEvent e) {
+        // hits stick until the game says otherwise
+        if (e.getEntity() instanceof Player p && isGameWorld(p.getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
     public void onFood(FoodLevelChangeEvent e) {
         if (isGameWorld(e.getEntity().getWorld())) e.setCancelled(true);
     }

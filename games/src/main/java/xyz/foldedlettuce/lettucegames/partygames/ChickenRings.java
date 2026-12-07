@@ -60,7 +60,8 @@ class ChickenRings extends MiniGame {
 
     @Override
     protected Location spawn(int i, int n) {
-        return spot(2486.5 + (i % 5) * 4, 72, START_Z - (i / 5) * 2.5, 180f, 0f);
+        int row = i / 8, across = Math.min(8, n - row * 8);
+        return spot(2503.5 + (i % 8 - (across - 1) / 2.0) * 3, 72, START_Z - row * 2.5, 180f, 0f);
     }
 
     @Override
@@ -70,6 +71,8 @@ class ChickenRings extends MiniGame {
 
     @Override
     protected void ready(Player p, int i) {
+        // no floor at the start, so put them back on their spot before the chicken takes over
+        p.teleport(spawn(i, players.size()));
         chickens.put(p.getUniqueId(), mount(p, Chicken.class));
         next.put(p.getUniqueId(), 0);
         level.put(p.getUniqueId(), 0);
