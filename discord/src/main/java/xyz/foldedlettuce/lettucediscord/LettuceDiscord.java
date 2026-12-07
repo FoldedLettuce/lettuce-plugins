@@ -72,7 +72,7 @@ public final class LettuceDiscord {
             # true = players must link a Discord account (they get a code when they try to join)
             require-link=true
             discord-invite=https://discord.gg/d64rvFjv9b
-            # private staff channels: everything (chat, commands, joins), and just the important stuff
+            # private staff channels: everything (chat, commands, joins), and just moderation and abusable commands
             log-channel-id=
             staff-channel-id=
             # LuckPerms group to private Discord role ID, like unit-sup:123,section-sup:456
@@ -141,12 +141,12 @@ public final class LettuceDiscord {
         load();
         loadPlayers();
         proxy.getScheduler().buildTask(this, () -> {
-            if (important == null) return;
+            if (everything == null) return;
             StringBuilder list = new StringBuilder();
             proxy.getPluginManager().getPlugins().forEach(pl -> pl.getDescription().getName()
                     .filter(n -> n.startsWith("Lettuce"))
                     .ifPresent(n -> list.append(' ').append(n).append(' ').append(pl.getDescription().getVersion().orElse("?"))));
-            important.add("Proxy started with" + list);
+            everything.add("Proxy started with" + list);
         }).delay(3, TimeUnit.SECONDS).schedule();
         proxy.getScheduler().buildTask(this, () -> {
             if (everything != null) everything.flush();
@@ -179,8 +179,8 @@ public final class LettuceDiscord {
             s.ping().orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                 String id = s.getServerInfo().getName().toLowerCase();
                 Boolean was = online.put(id, error == null);
-                if (was != null && was != (error == null) && important != null) {
-                    important.add(name(id) + (error == null ? " is online" : " is offline"));
+                if (was != null && was != (error == null) && everything != null) {
+                    everything.add(name(id) + (error == null ? " is online" : " is offline"));
                 }
                 if (error == null) {
                     counts.put(id, s.getPlayersConnected().size());
@@ -294,15 +294,20 @@ public final class LettuceDiscord {
         }
     }
 
+    /** Moderation, plus commands that can be abused. Everything else is only in the full log. */
+    private static final Set<String> WATCHED = Set.of("mute", "unmute", "ban", "unban", "banip", "tempbanip", "unbanip",
+            "kick", "kickall", "lwl", "op", "deop", "lp", "lpv", "sudo", "give", "item", "i", "gamemode", "gm", "gms",
+            "gmc", "gma", "gmsp", "invsee", "eco", "clearinventory", "ci", "kill", "tphere", "tpall");
+
     @Subscribe
     public void onCommandRun(CommandExecuteEvent event) {
         String command = event.getCommand();
         String who = event.getCommandSource() instanceof Player p ? p.getUsername() : "Console";
         String first = command.split(" ", 2)[0].toLowerCase();
         if (everything != null) everything.add(who + " ran /" + command);
-        // LettuceSleep types "aup update" into backends itself, so this is people only
-        if (important != null && Set.of("mute", "unmute", "ban", "unban", "lwl", "chatfilter", "restart", "lsleep", "duty", "aup")
-                .contains(first)) {
+        // "essentials:give" is still /give
+        String base = first.substring(first.indexOf(':') + 1);
+        if (important != null && (WATCHED.contains(base) || command.toLowerCase().startsWith("duty override"))) {
             important.add(who + " ran /" + command);
         }
     }
@@ -392,10 +397,6 @@ public final class LettuceDiscord {
                     if (ban) proxy.getPlayer(args[0]).ifPresent(p -> p.disconnect(Component.text(
                             "You've been banned." + (reason.isEmpty() ? "" : " Reason: " + reason))));
                     src.sendMessage(Component.text((ban ? "Banned " : "Unbanned ") + args[0]));
-                    if (important != null) {
-                        important.add((ban ? "Banned " : "Unbanned ") + args[0] + (lasts == null ? "" : " for " + args[1])
-                                + (reason.isEmpty() ? "" : ": " + reason));
-                    }
                 } catch (RuntimeException e) {
                     src.sendMessage(Component.text("Failed: " + e.getMessage()));
                 }
@@ -420,11 +421,11 @@ public final class LettuceDiscord {
 
     @Subscribe
     public void onShutdown(ProxyShutdownEvent event) {
-        if (important != null) {
-            important.add("Proxy shutting down");
-            important.flush();
+        if (important != null) important.flush();
+        if (everything != null) {
+            everything.add("Proxy shutting down");
+            everything.flush();
         }
-        if (everything != null) everything.flush();
         Bridge b = bridge;
         if (b != null) {
             try {
@@ -496,7 +497,7 @@ public final class LettuceDiscord {
                 var pending = codes.redeem(code, System.currentTimeMillis());
                 if (pending == null) return "That code is wrong or has run out. Try joining again for a new one.";
                 whitelist.link(pending.id(), pending.name(), discordId);
-                LogChannel to = important;
+                LogChannel to = everything;
                 if (to != null) to.add(pending.name() + " linked their Discord account (id " + discordId + ")");
                 return "\u2705 Linked **" + pending.name().replace("_", "\\_") + "**. Join again. "
                         + "If it says you're not whitelisted, open a **Get Whitelisted** ticket.";
