@@ -2,21 +2,29 @@ package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-/** A big round wool floor over lava. Stepped-on wool turns yellow, orange, red, then it's gone. Last one up wins. */
+/**
+ * A wool floor in a volcano. Wool underfoot, and a growing amount picked at random, turns yellow, orange, red and
+ * falls away. No time limit, last one out of the lava wins.
+ */
 class Volcano extends MiniGame {
-    private static final double R = 20.4;
-    private static final Material[] STAGES = {Material.YELLOW_WOOL, Material.ORANGE_WOOL, Material.RED_WOOL};
-    private static final int STAGE_TICKS = 20;
-    /** block key to {x, z, tick it started melting} */
-    private final Map<Long, int[]> melting = new HashMap<>();
+    private static final int FLOOR = 24;
+    /** ticks after it starts at which a block turns orange, red, then goes */
+    private static final int ORANGE = 25, RED = 50, GONE = 80;
+    /** untouched floor blocks, shuffled */
+    private final List<Block> fresh = new ArrayList<>();
+    private final Map<Block, Integer> melting = new HashMap<>();
+    private int left, startedThisSecond;
 
     Volcano(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -24,61 +32,68 @@ class Volcano extends MiniGame {
 
     @Override public Kind kind() { return Kind.VOLCANO; }
 
+    @Override protected int seconds() { return 0; }
+
     @Override
     protected void build() {
-        disc(-1, R, 0, Material.LIGHT_GRAY_WOOL);
-        fill(-36, -9, -36, 36, -9, 36, Material.BASALT);
-        fill(-36, -8, -36, 36, -8, 36, Material.LAVA);
-        circleWall(R + 8, -7, 5, Material.BLACKSTONE);
-        circleWall(R + 9, -7, 9, Material.BASALT);
+        for (int x = -316; x <= -276; x++)
+            for (int z = -1908; z <= -1868; z++)
+                if (block(x, FLOOR, z).getType() == Material.LIGHT_GRAY_WOOL) fresh.add(block(x, FLOOR, z));
+        Collections.shuffle(fresh, rnd);
+        left = fresh.size();
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        return ring(i, n, 13, 0);
+        return spot(-294.5, 26.8, -1887.5, 90f, 20f);
+    }
+
+    @Override
+    protected Location viewpoint() {
+        return spot(-295.5, 40, -1887.5, 90f, 60f);
+    }
+
+    @Override
+    protected List<String> sidebarLines(UUID id) {
+        return List.of("§fBlocks Left: §a" + left, "§fPlayers Left: §a" + live().size(),
+                "§fElapsed Time: §a" + String.format("%02d:%02d", ticks / 20 / 60, ticks / 20 % 60));
     }
 
     private void melt(Block b) {
-        melting.putIfAbsent(key(b.getX(), 0, b.getZ()), new int[]{b.getX(), b.getZ(), ticks});
+        if (b.getType() != Material.LIGHT_GRAY_WOOL) return;
+        b.setType(Material.YELLOW_WOOL, false);
+        melting.put(b, ticks);
+        startedThisSecond++;
     }
 
     @Override
     protected void tick() {
         for (Player p : live()) {
             Location l = p.getLocation();
-            if (l.getY() < oy - 5) {
+            if (l.getY() < FLOOR - 2.5) {
                 p.setFireTicks(0);
-                eliminate(p, "fell into the volcano");
+                String who = game.name(p.getUniqueId());
+                eliminateWith(p, who + "§e has charred to a well-done \"" + who + "§e\" steak!");
                 continue;
             }
-            // everything under the player's feet starts to go
-            for (double dx = -0.3; dx <= 0.3; dx += 0.6) {
-                for (double dz = -0.3; dz <= 0.3; dz += 0.6) {
-                    Block b = w.getBlockAt((int) Math.floor(l.getX() + dx), oy - 1, (int) Math.floor(l.getZ() + dz));
-                    if (b.getType() == Material.LIGHT_GRAY_WOOL) melt(b);
-                }
-            }
+            for (double dx = -0.3; dx <= 0.3; dx += 0.6)
+                for (double dz = -0.3; dz <= 0.3; dz += 0.6)
+                    melt(w.getBlockAt((int) Math.floor(l.getX() + dx), FLOOR, (int) Math.floor(l.getZ() + dz)));
         }
-        // the heat rises: random blocks start melting by themselves, more over time
-        if (ticks % 10 == 0) {
-            for (int i = 0; i < 2 + ticks / 80; i++) {
-                int x = rnd.nextInt(41) - 20, z = rnd.nextInt(41) - 20;
-                Block b = block(x, -1, z);
-                if (b.getType() == Material.LIGHT_GRAY_WOOL) melt(b);
-            }
-        }
-        Iterator<int[]> it = melting.values().iterator();
+        // about 33 blocks a second start going (stepped ones included), 47 after 18 seconds
+        int perSecond = ticks <= 18 * 20 ? 33 : 47;
+        int due = perSecond * ((ticks - 1) % 20 + 1) / 20;
+        while (startedThisSecond < due && !fresh.isEmpty()) melt(fresh.remove(fresh.size() - 1));
+        if (ticks % 20 == 0) startedThisSecond = 0;
+        Iterator<Map.Entry<Block, Integer>> it = melting.entrySet().iterator();
         while (it.hasNext()) {
-            int[] m = it.next();
-            int age = ticks - m[2];
-            if (age % STAGE_TICKS != 0) continue;
-            int stage = age / STAGE_TICKS;
-            Block b = w.getBlockAt(m[0], oy - 1, m[1]);
-            if (stage < STAGES.length) {
-                b.setType(STAGES[stage], false);
-            } else {
-                b.setType(Material.AIR, false);
-                particle(Particle.LAVA, b.getLocation().add(0.5, 0.5, 0.5), 2, 0.2);
+            Map.Entry<Block, Integer> m = it.next();
+            int age = ticks - m.getValue();
+            if (age == ORANGE) m.getKey().setType(Material.ORANGE_WOOL, false);
+            else if (age == RED) m.getKey().setType(Material.RED_WOOL, false);
+            else if (age >= GONE) {
+                m.getKey().setType(Material.AIR, false);
+                left--;
                 it.remove();
             }
         }

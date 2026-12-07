@@ -1,13 +1,11 @@
 package xyz.foldedlettuce.lettucegames.partygames;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.Player;
-import org.bukkit.event.player.PlayerFishEvent;
-import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,33 +14,31 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Hungry hippos with fishing rods. Everyone stands on a raised dock over one big pool with a goal in their color at
- * the foot of it. Reel a pig and it flies into your goal and is gone. Super Bacon puts pistons over everyone else's
- * goal for a few seconds. Ties go to pigs hooked.
+ * Hook pigs and drag them into your own trap at the edge of the pool. A Super Bacon pig raises the rim of every other
+ * trap on pistons for a few seconds. Eight traps per pool, more players get a second pool.
  */
 class PigFishing extends MiniGame {
-    private static final int PISTONS = 100, FLIGHT = 18, DOCK = 5;
+    private record Trap(String name, String color, int x, int z, double standX, double standZ) {}
 
-    private static final class Swimmer {
-        final Pig pig;
-        final boolean bacon;
-        UUID puller;
-        Location from;
-        int t;
+    private static final Trap[] TRAPS = {
+            new Trap("YELLOW", "§e", 437, -1866, 435.5, -1864),
+            new Trap("PINK", "§d", 437, -1877, 434.2, -1876.5),
+            new Trap("PURPLE", "§5", 442, -1882, 442.2, -1883.9),
+            new Trap("ORANGE", "§6", 453, -1882, 455, -1883.5),
+            new Trap("RED", "§c", 458, -1877, 465.3, -1873.4),
+            new Trap("WHITE", "§f", 458, -1866, 463.5, -1864),
+            new Trap("LIME", "§a", 453, -1861, 455.7, -1856.9),
+            new Trap("BLUE", "§9", 442, -1861, 443, -1856.3)};
+    private static final int PISTON_Y = 21, PIGS = 64, PISTON_TICKS = 100;
 
-        Swimmer(Pig pig, boolean bacon) {
-            this.pig = pig;
-            this.bacon = bacon;
-        }
-    }
-
-    private final Map<UUID, Swimmer> swimming = new HashMap<>();
-    private final List<Swimmer> flying = new ArrayList<>();
-    /** goal and dock centres (relative x, z) per player */
-    private final Map<UUID, int[]> goals = new HashMap<>();
-    private final Map<UUID, int[]> docks = new HashMap<>();
-    private final Map<UUID, Integer> blockedUntil = new HashMap<>();
-    private double pool;
+    private final Map<UUID, Integer> trapOf = new HashMap<>();
+    /** pig to whether it's a Super Bacon */
+    private final Map<Pig, Boolean> pigs = new HashMap<>();
+    /** raised piston to {trap, tick it drops} */
+    private final Map<Block, int[]> raised = new HashMap<>();
+    private final List<Block> pistons = new ArrayList<>();
+    private final Map<Block, Integer> pistonTrap = new HashMap<>();
+    private final Map<Integer, Integer> dropped = new HashMap<>();
 
     PigFishing(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -52,199 +48,134 @@ class PigFishing extends MiniGame {
 
     @Override
     protected void build() {
-        int n = players.size();
-        pool = Math.max(11, n * 1.3);
-        double outer = pool + 14;
-        disc(-4, outer, 0, Material.SPRUCE_PLANKS);
-        disc(-3, pool, 0, Material.SAND);
-        disc(-2, pool, 0, Material.WATER);
-        disc(-1, pool, 0, Material.WATER);
-        for (int y = -3; y <= -1; y++) disc(y, pool + 2, pool + 0.01, Material.OAK_PLANKS);
-        circleWall(pool + 1, 0, 0, Material.STRIPPED_OAK_LOG);
-        circleWall(outer, -3, 4, Material.OAK_PLANKS);
-        circleWall(outer, 5, 5, Material.SPRUCE_FENCE);
-        for (int i = 0; i < 16; i++) {
-            double a = rnd.nextDouble() * Math.PI * 2, r = rnd.nextDouble() * (pool - 6);
-            set((int) Math.round(Math.cos(a) * r), 0, (int) Math.round(Math.sin(a) * r), Material.LILY_PAD);
+        for (int c = 0; c < copies(players.size()); c++) {
+            for (int t = 0; t < TRAPS.length; t++) {
+                for (int x = TRAPS[t].x; x < TRAPS[t].x + 4; x++) {
+                    for (int z = TRAPS[t].z; z < TRAPS[t].z + 4; z++) {
+                        Block b = block(x, PISTON_Y, z + c * ArenaMaps.COPY_GAP);
+                        if (b.getType() != Material.STICKY_PISTON) continue;
+                        pistons.add(b);
+                        pistonTrap.put(b, c * 8 + t);
+                    }
+                }
+            }
         }
-        for (int i = 0; i < n; i++) {
-            UUID id = players.get(i);
-            double a = 2 * Math.PI * i / n, cos = Math.cos(a), sin = Math.sin(a);
-            int gx = (int) Math.round(cos * (pool - 2)), gz = (int) Math.round(sin * (pool - 2));
-            int dx = (int) Math.round(cos * (pool + 4)), dz = (int) Math.round(sin * (pool + 4));
-            goals.put(id, new int[]{gx, gz});
-            docks.put(id, new int[]{dx, dz});
-            // the goal: a hole in the water walled in your color
-            fill(gx - 2, -3, gz - 2, gx + 2, 0, gz + 2, wool(id));
-            fill(gx - 1, -2, gz - 1, gx + 1, 0, gz + 1, Material.AIR);
-            fill(gx - 1, -3, gz - 1, gx + 1, -3, gz + 1, Material.BLACK_CONCRETE);
-            // the raised dock on log posts
-            fill(dx - 2, DOCK - 1, dz - 2, dx + 2, DOCK - 1, dz + 2, Material.OAK_PLANKS);
-            for (int px : new int[]{-2, 2}) for (int pz : new int[]{-2, 2}) fill(dx + px, -3, dz + pz, dx + px, DOCK - 2, dz + pz, Material.SPRUCE_LOG);
-            statue((int) Math.round(cos * (pool + 10)), (int) Math.round(sin * (pool + 10)), id);
-        }
-    }
-
-    /** A giant pig in your color watching from behind your dock. */
-    private void statue(int x, int z, UUID id) {
-        Material m = concrete(id);
-        fill(x - 1, -3, z - 1, x + 1, 6, z + 1, Material.SPRUCE_LOG);
-        fill(x - 2, 7, z - 2, x + 2, 11, z + 2, m);
-        double len = Math.max(1, Math.hypot(x, z));
-        int fx = (int) Math.round(-x / len), fz = (int) Math.round(-z / len);
-        // two eyes and a snout on the side facing the pool
-        int sx = fz != 0 ? 1 : 0, sz = fx != 0 ? 1 : 0;
-        for (int s : new int[]{-1, 1}) set(x + fx * 2 + sx * s, 10, z + fz * 2 + sz * s, Material.BLACK_CONCRETE);
-        fill(x + fx * 3 - sx, 8, z + fz * 3 - sz, x + fx * 3 + sx, 9, z + fz * 3 + sz, Material.PINK_CONCRETE);
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        int[] d = docks.get(players.get(i));
-        Location l = at(d[0], DOCK, d[1]);
-        face(l, ox + 0.5, oz + 0.5);
+        trapOf.put(players.get(i), i);
+        Trap t = TRAPS[i % 8];
+        Location l = spot(t.standX, 27, t.standZ + i / 8 * ArenaMaps.COPY_GAP, 0f, 0f);
+        face(l, 449.5, -1869.5 + i / 8 * ArenaMaps.COPY_GAP);
         l.setPitch(30f);
         return l;
     }
 
     @Override
     protected Location viewpoint() {
-        return new Location(w, ox + 0.5, oy + 22, oz - pool - 6.5, 0f, 50f);
+        return spot(449.5, 42, -1869.5, 0f, 70f);
+    }
+
+    @Override
+    protected void ready(Player p, int i) {
+        Trap t = TRAPS[i % 8];
+        p.sendMessage("§eYou are " + t.color + t.name + "§e!");
     }
 
     @Override
     protected void begin(Player p) {
-        p.getInventory().setItem(0, item(Material.FISHING_ROD, "§fPig Rod", "§7Cast at a pig, right-click again to reel it in"));
+        p.getInventory().setItem(0, new org.bukkit.inventory.ItemStack(Material.FISHING_ROD));
     }
 
-    @Override
-    protected String yourLine(UUID id) {
-        return "§fPigs: §a" + fmt(score.getOrDefault(id, 0.0));
-    }
-
-    /** Everyone stays up on their own dock. */
-    @Override
-    protected Location onMove(Player p, Location from, Location to) {
-        int[] d = docks.get(p.getUniqueId());
-        if (d == null) return null;
-        double x = Math.max(ox + d[0] - 1.7, Math.min(ox + d[0] + 2.7, to.getX()));
-        double z = Math.max(oz + d[1] - 1.7, Math.min(oz + d[1] + 2.7, to.getZ()));
-        if (x == to.getX() && z == to.getZ()) return null;
-        Location held = to.clone();
-        held.setX(x);
-        held.setZ(z);
-        return held;
-    }
-
-    private Location drop() {
-        return at(rnd.nextInt(7) - 3, 4, rnd.nextInt(7) - 3);
+    private Location drop(int pool) {
+        return spot(450, 38, -1869 + pool * ArenaMaps.COPY_GAP, 0f, 0f);
     }
 
     @Override
     protected void tick() {
-        if (ticks % 10 == 1 && swimming.size() < 8 + players.size() * 2) {
-            boolean bacon = rnd.nextInt(10) == 0;
-            Pig pig = spawn(drop(), Pig.class, m -> {
-                m.setRemoveWhenFarAway(false);
-                if (bacon || rnd.nextInt(3) == 0) m.setBaby();
-                else m.setAdult();
-                if (bacon) {
-                    m.setCustomName("§a§lSuper Bacon");
-                    m.setCustomNameVisible(true);
-                }
-            });
-            swimming.put(pig.getUniqueId(), new Swimmer(pig, bacon));
+        if (ticks % 20 == 1) {
+            for (int pool = 0; pool < copies(players.size()); pool++) {
+                if (dropped.getOrDefault(pool, 0) >= PIGS) continue;
+                dropped.merge(pool, 1, Integer::sum);
+                boolean bacon = rnd.nextInt(10) == 0;
+                Pig pig = spawn(drop(pool), Pig.class, m -> {
+                    m.setRemoveWhenFarAway(false);
+                    m.setInvulnerable(true);
+                    if (bacon) {
+                        m.setCustomName("§cSuper Bacon");
+                        m.setCustomNameVisible(true);
+                    }
+                });
+                pigs.put(pig, bacon);
+            }
         }
-        swimming.values().removeIf(s -> !s.pig.isValid());
-        for (Swimmer s : swimming.values()) {
-            Location l = s.pig.getLocation();
-            if (s.bacon && ticks % 4 == 0) particle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.6, 0), 4, 0.35);
-            // strays out of the water or down a goal go back in the middle
-            if (ticks % 20 == 0 && (Math.hypot(l.getX() - ox - 0.5, l.getZ() - oz - 0.5) > pool + 0.5 || inGoal(l))) s.pig.teleport(drop());
+        for (Pig pig : new ArrayList<>(pigs.keySet())) {
+            if (!pig.isValid()) {
+                pigs.remove(pig);
+                continue;
+            }
+            Location l = pig.getLocation();
+            int pool = (int) Math.round((l.getZ() + 1869) / ArenaMaps.COPY_GAP);
+            int t = trapAt(l, pool);
+            if (t >= 0) {
+                caught(pig, pool * 8 + t);
+            } else if (l.getY() < 15) {
+                pig.teleport(drop(pool));
+            }
         }
-        for (Swimmer s : new ArrayList<>(flying)) fly(s);
-        for (Map.Entry<UUID, Integer> e : new ArrayList<>(blockedUntil.entrySet())) {
-            if (ticks < e.getValue()) continue;
-            lid(e.getKey(), Material.AIR);
-            blockedUntil.remove(e.getKey());
+        for (Map.Entry<Block, int[]> e : new ArrayList<>(raised.entrySet())) {
+            if (ticks < e.getValue()[1]) continue;
+            lower(e.getKey());
+            raised.remove(e.getKey());
         }
         for (Player p : live()) {
-            if (p.getLocation().getY() < oy + DOCK - 2) p.teleport(spawn(players.indexOf(p.getUniqueId()), players.size()));
+            if (p.getLocation().getY() < 24) p.teleport(spawn(trapOf.getOrDefault(p.getUniqueId(), 0), players.size()));
         }
     }
 
-    private boolean inGoal(Location l) {
-        for (int[] g : goals.values()) if (Math.abs(l.getBlockX() - ox - g[0]) <= 1 && Math.abs(l.getBlockZ() - oz - g[1]) <= 1) return true;
-        return false;
+    /** Which trap's hole this is down, or -1. */
+    private int trapAt(Location l, int pool) {
+        if (l.getY() >= 21.6) return -1;
+        for (int t = 0; t < TRAPS.length; t++) {
+            double z = l.getZ() - pool * ArenaMaps.COPY_GAP;
+            if (l.getX() >= TRAPS[t].x && l.getX() < TRAPS[t].x + 4 && z >= TRAPS[t].z && z < TRAPS[t].z + 4) return t;
+        }
+        return -1;
     }
 
-    /** One tick of a reeled pig arcing across to its catcher's goal. */
-    private void fly(Swimmer s) {
-        int[] g = goals.get(s.puller);
-        if (g == null || !s.pig.isValid() || !players.contains(s.puller)) {
-            flying.remove(s);
-            s.pig.remove();
-            return;
+    private void caught(Pig pig, int trap) {
+        boolean bacon = pigs.remove(pig);
+        pig.remove();
+        UUID owner = null;
+        for (Map.Entry<UUID, Integer> e : trapOf.entrySet()) if (e.getValue() == trap) owner = e.getKey();
+        if (owner == null || !playing(owner)) return;
+        add(owner, 1);
+        Player p = org.bukkit.Bukkit.getPlayer(owner);
+        if (p != null) sound(p, "entity.experience_orb.pickup", 1f, 1f);
+        if (!bacon) return;
+        game.say("§e" + game.name(owner) + " §ehas captured a Super Bacon and activated piston blocks!");
+        for (Block b : pistons) {
+            int t = pistonTrap.get(b);
+            if (t == trap || t / 8 != trap / 8) continue;
+            if (!raised.containsKey(b)) raise(b);
+            raised.put(b, new int[]{t, ticks + PISTON_TICKS});
         }
-        s.t++;
-        double f = (double) s.t / FLIGHT;
-        Location end = at(g[0], 0.5, g[1]);
-        Location l = s.from.clone().add(end.toVector().subtract(s.from.toVector()).multiply(f));
-        l.add(0, Math.sin(Math.PI * f) * 4, 0);
-        s.pig.teleport(l);
-        if (s.t < FLIGHT) return;
-        flying.remove(s);
-        Player p = Bukkit.getPlayer(s.puller);
-        if (blockedUntil.containsKey(s.puller)) {
-            // bounced off the pistons, back into the pool
-            s.pig.teleport(drop());
-            s.pig.setAI(true);
-            s.pig.setGravity(true);
-            swimming.put(s.pig.getUniqueId(), s);
-            if (p != null) {
-                p.sendActionBar("§cPistons! §7That pig bounced out.");
-                sound(p, "block.piston.contract", 1f, 1f);
-            }
-            return;
-        }
-        s.pig.remove();
-        add(s.puller, 1);
-        particle(Particle.HEART, end.clone().add(0, 1, 0), 6, 0.4);
-        if (p != null) {
-            sound(p, "entity.pig.ambient", 1f, s.bacon ? 0.6f : 1.2f);
-            p.sendActionBar("§a+1 §7pig");
-        }
-        if (!s.bacon) return;
-        game.broadcast(game.name(s.puller) + " §6has captured a Super Bacon and activated piston blocks!");
-        for (UUID other : players) {
-            if (other.equals(s.puller)) continue;
-            lid(other, Material.PISTON);
-            blockedUntil.put(other, ticks + PISTONS);
-        }
-        for (Player all : all()) sound(all, "block.piston.extend", 0.8f, 1f);
+        for (Player all : all()) sound(all, "block.piston.extend", 1f, 1f);
     }
 
-    private void lid(UUID id, Material m) {
-        int[] g = goals.get(id);
-        if (g != null) fill(g[0] - 1, 0, g[1] - 1, g[0] + 1, 0, g[1] + 1, m);
+    private void raise(Block piston) {
+        Block rim = piston.getRelative(0, 1, 0);
+        rim.getRelative(0, 1, 0).setBlockData(rim.getBlockData(), false);
+        BlockData head = org.bukkit.Bukkit.createBlockData("minecraft:piston_head[type=sticky,facing=up]");
+        rim.setBlockData(head, false);
+        piston.setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:sticky_piston[extended=true,facing=up]"), false);
     }
 
-    @Override
-    protected void onFish(PlayerFishEvent e) {
-        if (!(e.getCaught() instanceof Pig pig) || e.getState() != PlayerFishEvent.State.CAUGHT_ENTITY) return;
-        e.setCancelled(true);
-        e.getHook().remove();
-        Swimmer s = swimming.remove(pig.getUniqueId());
-        if (s == null) return;
-        Player p = e.getPlayer();
-        addTie(p.getUniqueId(), 1);
-        s.puller = p.getUniqueId();
-        s.from = pig.getLocation();
-        s.t = 0;
-        pig.setAI(false);
-        pig.setGravity(false);
-        pig.setVelocity(new Vector());
-        flying.add(s);
-        sound(p, "entity.fishing_bobber.retrieve", 1f, 1f);
+    private void lower(Block piston) {
+        Block rim = piston.getRelative(0, 1, 0), top = rim.getRelative(0, 1, 0);
+        rim.setBlockData(top.getBlockData(), false);
+        top.setType(Material.AIR, false);
+        piston.setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:sticky_piston[extended=false,facing=up]"), false);
     }
 }

@@ -34,7 +34,11 @@ public class PartyGame {
     static final String TAG = "§d§lPARTY §8» §7";
     /** blocks between arenas: further than anyone can see (32 chunks) plus the longest arena */
     private static final int SPACING = 1600;
-    private static final int INTRO = 100, RESULTS = 100, FINAL = 200;
+    private static final int INTRO = 200, RESULTS = 100, FINAL = 280;
+    /** z of the arenas built in code, well away from the saved maps */
+    private static final int BUILT_Z = 20000;
+    private static final String BAR = "§a§l" + "▬".repeat(64);
+    private static final String RESULTS_MAP = "results";
     private static final DyeColor[] COLORS = {DyeColor.RED, DyeColor.BLUE, DyeColor.LIME, DyeColor.YELLOW, DyeColor.ORANGE,
             DyeColor.PURPLE, DyeColor.CYAN, DyeColor.MAGENTA, DyeColor.PINK, DyeColor.LIGHT_BLUE, DyeColor.GREEN,
             DyeColor.BROWN, DyeColor.BLACK, DyeColor.GRAY, DyeColor.LIGHT_GRAY};
@@ -61,6 +65,9 @@ public class PartyGame {
     private BukkitTask task;
     private final long startedAt = System.currentTimeMillis();
     private final int starters;
+    private ArenaMaps.Paster paster;
+    /** maps already played on, which need placing again before another round */
+    private final java.util.Set<Kind> used = java.util.EnumSet.noneOf(Kind.class);
 
     PartyGame(LettuceGames plugin, PartyGamesManager manager, List<Player> joining, List<Kind> lineup, boolean test) {
         this.plugin = plugin;
@@ -121,8 +128,36 @@ public class PartyGame {
         for (Player p : online()) p.sendMessage(TAG + msg);
     }
 
-    private void title(String a, String b, int stay) {
-        for (Player p : online()) p.sendTitle(a, b, 5, stay, 10);
+    /** A game message with no prefix. */
+    void say(String msg) {
+        for (Player p : online()) p.sendMessage(msg);
+    }
+
+    /** Cuts the clock down to this many seconds. */
+    void shorten(int seconds) {
+        if (timeLeft > seconds) {
+            timeLeft = seconds;
+            roundTime = seconds;
+        }
+    }
+
+    /** Pads a line so it sits in the middle of chat. */
+    private static String centered(String s) {
+        int width = 0;
+        boolean bold = false, code = false;
+        for (char c : s.toCharArray()) {
+            if (c == '§') {
+                code = true;
+            } else if (code) {
+                code = false;
+                bold = c == 'l' || bold && "klmno".indexOf(c) >= 0;
+            } else {
+                int w = "i!.,:;|'".indexOf(c) >= 0 ? 2 : c == 'l' ? 3 : "It[] ".indexOf(c) >= 0 ? 4
+                        : "fk\"()<>{}".indexOf(c) >= 0 ? 5 : 6;
+                width += bold && c != ' ' ? w + 1 : w;
+            }
+        }
+        return " ".repeat(Math.max(0, (320 - width) / 2 / 4)) + s;
     }
 
     private void sound(String key, float pitch) {
@@ -154,7 +189,7 @@ public class PartyGame {
         BossBar bar = bars.remove(uid);
         if (bar != null) bar.removeAll();
         p.leaveVehicle();
-        if (phase == Phase.LOADING || phase == Phase.OVER) return;
+        if (phase == Phase.OVER) return;
         if (stars.isEmpty()) {
             stop();
             manager.close(this);
@@ -168,22 +203,22 @@ public class PartyGame {
     // ------------------------------------------------------------------ flow
 
     void begin() {
-        Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
-        board = b;
-        Team t = b.registerNewTeam("pg");
-        t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-        for (UUID uid : stars.keySet()) t.addEntry(names.get(uid));
         broadcast("§d§lParty Games! §7" + lineup.size() + " games, stars for the top 3 of each.");
         broadcast("§73 stars for 1st, 2 for 2nd, 1 for 3rd. Most stars at the end wins. §c/leave §7to quit.");
+        paster = new ArenaMaps.Paster(plugin, world);
+        for (Kind k : lineup) {
+            if (!k.usesMap()) continue;
+            for (int c = 0; c < k.copies(stars.size()); c++) paster.add(k.id(), c);
+        }
+        if (ArenaMaps.exists(plugin, RESULTS_MAP)) paster.add(RESULTS_MAP, 0);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::run, 1L, 1L);
         nextRound();
     }
 
-    private Scoreboard board;
-
     void stop() {
         if (task != null) task.cancel();
         task = null;
+        if (current != null) online().forEach(current::release);
         bars.values().forEach(BossBar::removeAll);
         bars.clear();
     }
@@ -195,41 +230,70 @@ public class PartyGame {
     private void bars() {
         for (Player p : online()) {
             UUID id = p.getUniqueId();
+            String title = null;
+            double progress = 1;
+            if (current != null && phase == Phase.INTRO) {
+                int left = Math.max(1, (INTRO - phaseTicks + 19) / 20);
+                title = "§e§l" + current.kind().display + " starts in §c§l" + left + " §e§lsecond" + (left == 1 ? "!" : "s!");
+                progress = Math.max(0, Math.min(1, (INTRO - phaseTicks) / (double) INTRO));
+            } else if (current != null && phase == Phase.PLAY && current.seconds() > 0) {
+                title = "§6§l" + current.barLabel() + ": §c§l" + Math.max(0, timeLeft);
+                progress = Math.max(0, Math.min(1, timeLeft / (double) roundTime));
+            }
             BossBar bar = bars.computeIfAbsent(id, k -> Bukkit.createBossBar("", BarColor.PINK, BarStyle.SOLID));
             if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
-            String star = "§6§l" + stars.getOrDefault(id, 0) + "★";
-            if (current == null || phase == Phase.FINAL) {
-                bar.setTitle("§d§lPARTY GAMES §8| " + star);
-                bar.setProgress(1);
-                continue;
-            }
-            StringBuilder s = new StringBuilder("§d§l" + current.kind().display);
-            double progress = 1;
-            BarColor color = BarColor.PINK;
-            if (phase == Phase.PLAY) {
-                int left = Math.max(0, timeLeft);
-                s.append(" §8| §f§lTIME ").append(left <= 10 ? "§c§l" : "§e§l").append(Msg.time(left));
-                String you = current.yourLine(id);
-                if (you != null) s.append(" §8| §l").append(you);
-                else if (current.style() == MiniGame.Style.SURVIVE) s.append(" §8| §f§lALIVE §a§l").append(current.live().size());
-                progress = Math.max(0, Math.min(1, left / (double) roundTime));
-                color = left <= 10 ? BarColor.RED : left <= 30 ? BarColor.YELLOW : BarColor.GREEN;
-            }
-            bar.setTitle(s.append(" §8| ").append(star).toString());
+            bar.setVisible(title != null);
+            if (title == null) continue;
+            bar.setTitle(title);
             bar.setProgress(progress);
-            bar.setColor(color);
         }
     }
 
     private void nextRound() {
-        if (current != null) current.cleanup();
+        if (current != null) {
+            online().forEach(current::release);
+            current.cleanup();
+            if (current.kind().usesMap()) used.add(current.kind());
+            current = null;
+        }
         round++;
         if (round >= lineup.size()) {
             showFinal();
             return;
         }
         Kind k = lineup.get(round);
-        current = k.factory.make(this, (round + 1) * SPACING, 100, 0);
+        say("§eThe next game will begin in §c10s§e! Prepare yourselves!");
+        phase = Phase.LOADING;
+        phaseTicks = 0;
+        if (k.usesMap()) {
+            for (int c = k.copies(stars.size()) - 1; c >= 0; c--) {
+                if (used.contains(k)) paster.redo(k.id(), c);
+                else paster.add(k.id(), c);
+                paster.hurry(k.id(), c);
+            }
+        } else {
+            intro();
+        }
+    }
+
+    /** Waits for the round's map to finish being placed. */
+    private void loading() {
+        if (round < 0 || round >= lineup.size()) return;
+        Kind k = lineup.get(round);
+        for (int c = 0; c < k.copies(stars.size()); c++) {
+            if (paster.failed(k.id(), c)) {
+                broadcast("§cCouldn't load the " + k.display + " map, skipping it.");
+                nextRound();
+                return;
+            }
+            if (!paster.ready(k.id(), c)) return;
+        }
+        intro();
+    }
+
+    private void intro() {
+        Kind k = lineup.get(round);
+        current = k.usesMap() ? k.factory.make(this, 0, 0, 0) : k.factory.make(this, (round + 1) * SPACING, 100, BUILT_Z);
         List<UUID> roster = new ArrayList<>();
         for (Player p : online()) roster.add(p.getUniqueId());
         try {
@@ -251,15 +315,17 @@ public class PartyGame {
             p.leaveVehicle();
             plugin.resetPlayer(p, current.mode());
             p.setInvisible(false);
-            Location spawn = current.spawn(i, n);
-            p.teleport(spawn);
-            p.setScoreboard(board);
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, 2, 0, false, false, false));
+            p.teleport(current.spawn(i, n));
         }
-        broadcast(" ");
-        broadcast("§d§lGame " + (round + 1) + "/" + lineup.size() + ": §f§l" + k.display);
-        for (String line : k.howTo) broadcast("§7" + line);
-        title("§d§l" + k.display, "§7Game " + (round + 1) + " of " + lineup.size(), 50);
-        sound("block.note_block.chime", 1.2f);
+        say(BAR);
+        say(centered("§f§l" + k.display));
+        say("");
+        for (String line : k.howTo) say(centered("§e§l" + line));
+        say("");
+        say(BAR);
+        sidebar();
+        bars();
     }
 
     private void startPlay() {
@@ -269,49 +335,91 @@ public class PartyGame {
         roundTime = Math.max(1, timeLeft);
         for (UUID uid : current.players) {
             Player p = Bukkit.getPlayer(uid);
-            if (p == null) continue;
-            current.begin(p);
-            p.sendTitle("§a§lGO!", "§7" + current.kind().howTo[0], 0, 25, 5);
+            if (p != null) current.begin(p);
         }
-        sound("entity.firework_rocket.blast", 1f);
+        bars();
     }
+
+    private final List<UUID> roundWinners = new ArrayList<>();
 
     private void endRound() {
         current.end();
         phase = Phase.RESULTS;
         phaseTicks = 0;
+        roundWinners.clear();
         List<List<UUID>> rank = current.ranking();
+        String[] places = {"  §e1st    §7(§e✮§e✮§e✮§7) - ", "  §62nd    §7(  §e✮§e✮§7) - ", "  §c3rd    §7(    §e✮§7) - "};
+        List<List<String>> lines = new ArrayList<>(List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
         int pos = 1;
-        broadcast(" ");
-        broadcast("§d§l" + current.kind().display + " results");
         for (List<UUID> group : rank) {
             int earn = Math.max(0, 4 - pos);
             for (UUID uid : group) {
                 if (!stars.containsKey(uid)) continue;
                 stars.merge(uid, earn, Integer::sum);
-                if (pos == 1) roundWins.merge(uid, 1, Integer::sum);
-                if (pos <= 3) {
-                    String pts = current.style() == MiniGame.Style.SCORE ? " §8(" + MiniGame.fmt(current.score.getOrDefault(uid, 0.0)) + ")" : "";
-                    broadcast("§e" + MiniGame.ordinal(pos) + " " + name(uid) + pts + " §6+" + earn + "★");
+                if (pos == 1) {
+                    roundWins.merge(uid, 1, Integer::sum);
+                    roundWinners.add(uid);
                 }
-                Player p = Bukkit.getPlayer(uid);
-                if (p != null) {
-                    p.sendTitle(pos <= 3 ? "§6§l+" + earn + "★" : "§7" + MiniGame.ordinal(pos),
-                            "§7" + MiniGame.ordinal(pos) + " in " + current.kind().display, 5, 50, 10);
-                }
+                if (pos <= 3) lines.get(pos - 1).add(name(uid));
             }
             pos += group.size();
         }
-        if (rank.isEmpty()) broadcast("§7Nobody placed.");
         for (Player p : online()) {
+            current.release(p);
             p.leaveVehicle();
-            if (p.getGameMode() != GameMode.SPECTATOR) p.setGameMode(GameMode.ADVENTURE);
+            p.setGameMode(GameMode.ADVENTURE);
             p.getInventory().clear();
             p.setFireTicks(0);
             p.setAllowFlight(true);
             p.setFlying(true);
         }
-        sound("entity.player.levelup", 1f);
+        for (Player p : online()) {
+            p.sendMessage(BAR);
+            p.sendMessage(centered("§f§l" + current.kind().display));
+            p.sendMessage("");
+            for (int i = 0; i < 3; i++) {
+                if (!lines.get(i).isEmpty()) p.sendMessage(places[i] + String.join("§7, ", lines.get(i)));
+            }
+            p.sendMessage("");
+            p.sendMessage("  §fYou have " + stars.getOrDefault(p.getUniqueId(), 0) + "§8 x §e✮§f.");
+            p.sendMessage("");
+            p.sendMessage(BAR);
+        }
+    }
+
+    /** Fireworks, and cats for whoever won the round. */
+    private void celebrate() {
+        for (UUID uid : roundWinners) {
+            Player p = Bukkit.getPlayer(uid);
+            if (p == null || !p.getWorld().equals(world)) continue;
+            Location l = p.getLocation();
+            world.spawn(l, org.bukkit.entity.Firework.class, f -> {
+                org.bukkit.inventory.meta.FireworkMeta m = f.getFireworkMeta();
+                m.addEffect(org.bukkit.FireworkEffect.builder().withColor(color(uid).getColor()).build());
+                m.setPower(1);
+                f.setFireworkMeta(m);
+            });
+            world.spawn(l, org.bukkit.entity.Cat.class, c -> {
+                c.setInvulnerable(true);
+                c.setRemoveWhenFarAway(false);
+                c.setPersistent(false);
+            });
+            world.playSound(l, "minecraft:entity.cat.ambient", 4f, 1.587f);
+        }
+    }
+
+    private void toResultsMap() {
+        finalSpot = new Location(world, 442.5, 172, 1888.5, 0f, 0f);
+        for (Player p : online()) {
+            p.leaveVehicle();
+            p.setGameMode(GameMode.ADVENTURE);
+            p.getInventory().clear();
+            p.setFlying(false);
+            p.setAllowFlight(false);
+            p.setFallDistance(0f);
+            p.setVelocity(new org.bukkit.util.Vector());
+            p.teleport(finalSpot);
+        }
     }
 
     /** Where players stand once it's all over. */
@@ -324,8 +432,8 @@ public class PartyGame {
             for (int z = -12; z <= 12; z++) {
                 double d = Math.sqrt(x * x + z * z);
                 if (d > 12.5) continue;
-                world.getBlockAt(ox + x, oy - 1, z).setType(d > 10.5 ? Material.PURPUR_BLOCK : Material.SMOOTH_QUARTZ, false);
-                if (d > 11.4) for (int y = 0; y < 3; y++) world.getBlockAt(ox + x, oy + y, z).setType(y == 0 ? Material.PURPLE_STAINED_GLASS : Material.BARRIER, false);
+                world.getBlockAt(ox + x, oy - 1, BUILT_Z + z).setType(d > 10.5 ? Material.PURPUR_BLOCK : Material.SMOOTH_QUARTZ, false);
+                if (d > 11.4) for (int y = 0; y < 3; y++) world.getBlockAt(ox + x, oy + y, BUILT_Z + z).setType(y == 0 ? Material.PURPLE_STAINED_GLASS : Material.BARRIER, false);
             }
         }
         int[] xs = {0, 3, -3};
@@ -334,8 +442,8 @@ public class PartyGame {
         for (int i = 0; i < 3; i++)
             for (int x = -1; x <= 1; x++)
                 for (int z = 3; z <= 5; z++)
-                    for (int y = 0; y < heights[i]; y++) world.getBlockAt(ox + xs[i] + x, oy + y, z).setType(blocks[i], false);
-        finalSpot = new Location(world, ox + 0.5, oy, -5.5, 0f, 0f);
+                    for (int y = 0; y < heights[i]; y++) world.getBlockAt(ox + xs[i] + x, oy + y, BUILT_Z + z).setType(blocks[i], false);
+        finalSpot = new Location(world, ox + 0.5, oy, BUILT_Z - 5.5, 0f, 0f);
         int other = 0;
         for (int i = 0; i < order.size(); i++) {
             Player p = Bukkit.getPlayer(order.get(i).getKey());
@@ -347,7 +455,7 @@ public class PartyGame {
             p.setAllowFlight(false);
             p.setFallDistance(0f);
             p.setVelocity(new org.bukkit.util.Vector());
-            if (i < 3) p.teleport(new Location(world, ox + xs[i] + 0.5, oy + heights[i], 4.5, 180f, 0f));
+            if (i < 3) p.teleport(new Location(world, ox + xs[i] + 0.5, oy + heights[i], BUILT_Z + 4.5, 180f, 0f));
             else p.teleport(finalSpot.clone().add((other++ % 9) - 4, 0, 0));
         }
     }
@@ -359,7 +467,7 @@ public class PartyGame {
         for (UUID id : stars.keySet()) {
             Player p = Bukkit.getPlayer(id);
             TextDisplay d = labels.get(id);
-            if (p == null || !p.getWorld().equals(world) || p.getGameMode() == GameMode.SPECTATOR) {
+            if (p == null || !p.getWorld().equals(world) || p.isInvisible()) {
                 if (d != null) d.remove();
                 labels.remove(id);
                 continue;
@@ -387,11 +495,16 @@ public class PartyGame {
         if (phase == Phase.FINAL || phase == Phase.OVER) return;
         phase = Phase.FINAL;
         phaseTicks = 0;
-        if (current != null) current.cleanup();
+        if (current != null) {
+            online().forEach(current::release);
+            current.cleanup();
+        }
+        for (Player p : online()) {
+            p.setInvisible(false);
+            p.removePotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
+        }
         List<Map.Entry<UUID, Integer>> order = new ArrayList<>(stars.entrySet());
         order.sort((a, b) -> b.getValue() - a.getValue());
-        broadcast(" ");
-        broadcast("§d§lFinal standings");
         int place = 0, prev = Integer.MIN_VALUE;
         Map<UUID, Integer> places = new HashMap<>();
         for (int i = 0; i < order.size(); i++) {
@@ -399,16 +512,25 @@ public class PartyGame {
             if (e.getValue() != prev) place = i + 1;
             prev = e.getValue();
             places.put(e.getKey(), place);
-            broadcast("§e" + MiniGame.ordinal(place) + " " + name(e.getKey()) + " §6" + e.getValue() + "★"
-                    + " §8(" + roundWins.getOrDefault(e.getKey(), 0) + " won)");
         }
-        List<String> winners = new ArrayList<>();
-        for (UUID uid : stars.keySet()) if (places.get(uid) == 1) winners.add(name(uid));
-        String who = String.join("§7, ", winners);
-        title("§6§l" + (winners.size() > 1 ? "TIE!" : "WINNER!"), who, 80);
-        broadcast("§6§lWinner: " + who);
-        sound("ui.toast.challenge_complete", 1f);
-        buildPodium(order);
+        say(BAR);
+        say(centered("§f§lParty Games"));
+        say("");
+        // tied players share a line, and the next line is the next score down
+        String[] labels2 = {"§e§l1st Place", "§6§l2nd Place", "§c§l3rd Place"};
+        int shown = 0;
+        for (int i = 0; i < order.size() && shown < 3; shown++) {
+            int total = order.get(i).getValue();
+            List<String> who = new ArrayList<>();
+            for (; i < order.size() && order.get(i).getValue() == total; i++) who.add(name(order.get(i).getKey()));
+            say(centered(labels2[shown] + " §7- " + String.join("§e, ", who) + "§7 - " + total + "§8 x §e✮"));
+        }
+        say("");
+        say(BAR);
+        if (ArenaMaps.exists(plugin, RESULTS_MAP) && paster.ready(RESULTS_MAP, 0)) toResultsMap();
+        else buildPodium(order);
+        sidebar();
+        bars();
         boolean counts = !test;
         for (UUID uid : stars.keySet()) {
             if (counts) record(uid, names.get(uid), places.get(uid) == 1, places.get(uid));
@@ -430,8 +552,10 @@ public class PartyGame {
 
     private void run() {
         phaseTicks++;
+        paster.tick();
         headLabels();
         switch (phase) {
+            case LOADING -> loading();
             case INTRO -> {
                 if (phaseTicks == 5 && current != null) {
                     for (int i = 0; i < current.players.size(); i++) {
@@ -439,10 +563,12 @@ public class PartyGame {
                         if (p != null) current.ready(p, i);
                     }
                 }
-                int left = (INTRO - phaseTicks + 19) / 20;
-                if (phaseTicks >= INTRO - 60 && (INTRO - phaseTicks) % 20 == 0 && left > 0) {
-                    title("§e§l" + left, "§7" + current.kind().display, 15);
-                    sound("block.note_block.pling", 1f);
+                if (phaseTicks % 20 == 0) {
+                    int left = (INTRO - phaseTicks) / 20;
+                    if (left >= 1 && left <= 5) {
+                        for (Player p : online()) p.playSound(p.getLocation(), "minecraft:block.lever.click", 2f, 1f);
+                    }
+                    bars();
                 }
                 if (phaseTicks >= INTRO) startPlay();
             }
@@ -455,16 +581,19 @@ public class PartyGame {
                     current.end();
                 }
                 if (phaseTicks % 20 == 0) {
-                    timeLeft--;
-                    if (timeLeft > 0 && timeLeft <= 5) sound("block.note_block.hat", 1.4f);
+                    if (current.seconds() > 0) timeLeft--;
                     bars();
                 }
-                if (current.over || timeLeft <= 0) endRound();
+                if (current.over || current.seconds() > 0 && timeLeft <= 0) endRound();
             }
             case RESULTS -> {
+                if (phaseTicks % 20 == 1) celebrate();
                 if (phaseTicks >= RESULTS) nextRound();
             }
             case FINAL -> {
+                if (finalSpot != null) {
+                    for (Player p : online()) if (p.getLocation().getY() < finalSpot.getY() - 20) p.teleport(finalSpot);
+                }
                 if (phaseTicks >= FINAL) {
                     phase = Phase.OVER;
                     stop();
@@ -483,36 +612,48 @@ public class PartyGame {
     // ------------------------------------------------------------------ sidebar
 
     private void sidebar() {
+        String date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MM/dd/yy"));
+        boolean ended = phase == Phase.FINAL || current == null && round >= lineup.size();
         for (Player p : online()) {
+            UUID me = p.getUniqueId();
             Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
             Team t = b.registerNewTeam("pg");
             t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             for (UUID uid : stars.keySet()) t.addEntry(names.get(uid));
-            Objective o = b.registerNewObjective("pg", org.bukkit.scoreboard.Criteria.DUMMY, "§d§lPARTY GAMES");
+            Objective o = b.registerNewObjective("pg", org.bukkit.scoreboard.Criteria.DUMMY, "§e§lPARTY GAMES");
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             try {
                 o.numberFormat(io.papermc.paper.scoreboard.numbers.NumberFormat.blank());
             } catch (Throwable ignored) {
             }
             List<String> lines = new ArrayList<>();
-            lines.add("§7Game " + Math.min(round + 1, lineup.size()) + "/" + lineup.size());
-            if (current != null && phase != Phase.FINAL) {
-                lines.add("§f" + current.kind().display);
-                if (phase == Phase.PLAY) {
-                    lines.add("  ");
-                    lines.add("§f§lTIME: §e§l" + Msg.time(Math.max(0, timeLeft)));
+            lines.add("§7" + date + "  §8" + id);
+            lines.add("");
+            String game = ended || round < 0 || round >= lineup.size() ? "§7None" : "§a" + lineup.get(round).display;
+            lines.add("§fGame:");
+            lines.add(game);
+            lines.add("");
+            List<String> own = current != null && phase == Phase.PLAY ? current.sidebarLines(me) : null;
+            if (own != null) {
+                lines.addAll(own);
+            } else {
+                boolean points = current != null && phase == Phase.PLAY && current.style() != MiniGame.Style.SURVIVE;
+                List<UUID> order = new ArrayList<>(stars.keySet());
+                java.util.function.ToDoubleFunction<UUID> value = uid -> points
+                        ? current.score.getOrDefault(uid, 0.0) : stars.getOrDefault(uid, 0);
+                order.sort((x, y) -> Double.compare(value.applyAsDouble(y), value.applyAsDouble(x)));
+                for (int i = 0; i < order.size(); i++) {
+                    UUID uid = order.get(i);
+                    if (i >= 3 && !uid.equals(me)) continue;
+                    if (i >= 3) lines.add("§f...");
+                    lines.add(name(uid) + "§f: §a" + MiniGame.fmt(value.applyAsDouble(uid)) + (points ? "" : "§e✮"));
                 }
-                String you = current.yourLine(p.getUniqueId());
-                if (you != null && phase == Phase.PLAY) lines.add("§l" + you);
             }
-            lines.add(" ");
-            List<Map.Entry<UUID, Integer>> order = new ArrayList<>(stars.entrySet());
-            order.sort((a, c) -> c.getValue() - a.getValue());
-            for (int i = 0; i < Math.min(9, order.size()); i++) {
-                Map.Entry<UUID, Integer> e = order.get(i);
-                String me = e.getKey().equals(p.getUniqueId()) ? "§l" : "";
-                lines.add(chat(e.getKey()) + me + names.get(e.getKey()) + " §6" + e.getValue() + "★");
-            }
+            lines.add("");
+            lines.add("§fGames: §a" + Math.min(round + 1, lineup.size()) + "/" + lineup.size());
+            lines.add("§fStars: §a" + stars.getOrDefault(me, 0) + "§e✮");
+            lines.add("");
+            lines.add("§eplay.foldedlettuce.xyz");
             int score = lines.size();
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (String line : lines) {

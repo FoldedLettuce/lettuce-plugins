@@ -109,8 +109,34 @@ public abstract class MiniGame {
     /** Spot for knocked-out players to watch from. */
     protected Location viewpoint() { return new Location(w, ox + 0.5, oy + 14, oz - 18.5, 0f, 35f); }
 
-    /** Seconds this round lasts at most. */
+    /** Seconds this round lasts at most, 0 for no limit. */
     protected int seconds() { return kind().seconds; }
+
+    /** What the boss bar calls the clock. */
+    protected String barLabel() { return "Time Left"; }
+
+    /** Sidebar lines shown instead of the leaderboard, or null. */
+    protected List<String> sidebarLines(UUID id) { return null; }
+
+    /** Undo anything done to a player (attributes) before they leave the round. */
+    protected void release(Player p) {}
+
+    /** How many copies of the saved map this many players need. */
+    int copies(int n) { return kind().copies(n); }
+
+    /** A spot in a saved map, using the map's own coordinates. */
+    protected Location spot(double x, double y, double z, float yaw, float pitch) {
+        return new Location(w, x, y, z, yaw, pitch);
+    }
+
+    /** Floating text that faces the reader. */
+    protected org.bukkit.entity.TextDisplay hologram(Location l, String text) {
+        return w.spawn(l, org.bukkit.entity.TextDisplay.class, t -> {
+            t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+            t.setPersistent(false);
+            t.setText(text);
+        });
+    }
 
     // ------------------------------------------------------------------ lifecycle (called by PartyGame)
 
@@ -134,6 +160,8 @@ public abstract class MiniGame {
 
     /** A player left the game mid-round. */
     void drop(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) release(p);
         players.remove(id);
         finished.remove(id);
         out.remove(id);
@@ -178,31 +206,46 @@ public abstract class MiniGame {
         tie.merge(id, amt, Double::sum);
     }
 
-    /** Knocked out: spectate from above. */
-    protected void eliminate(Player p, String why) {
-        if (!playing(p)) return;
-        out.add(p.getUniqueId());
+    /** Out of the round but still watching: invisible and flying. */
+    private void watch(Player p) {
         p.leaveVehicle();
+        release(p);
         p.getInventory().clear();
         p.setFireTicks(0);
-        p.setGameMode(GameMode.SPECTATOR);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.setInvisible(true);
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION,
+                org.bukkit.potion.PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        p.setAllowFlight(true);
+        p.setFlying(true);
+        p.setFallDistance(0f);
+    }
+
+    /** Knocked out: watch from above. */
+    protected void eliminate(Player p, String why) {
+        eliminateWith(p, game.name(p.getUniqueId()) + " §e" + why + "§e.");
+    }
+
+    protected void eliminateWith(Player p, String message) {
+        if (!playing(p)) return;
+        out.add(p.getUniqueId());
+        watch(p);
         p.teleport(viewpoint());
-        p.sendTitle("§c§lOUT", "§7" + why, 0, 30, 10);
         sound(p, "entity.player.hurt", 1f, 0.8f);
-        game.broadcast(game.name(p.getUniqueId()) + " §7" + why + "§7.");
+        game.say(message);
     }
 
     /** Made it to the end of a race. */
     protected void finish(Player p) {
+        finishWith(p, game.name(p.getUniqueId()) + " §ehas finished!");
+    }
+
+    protected void finishWith(Player p, String message) {
         if (!playing(p)) return;
         finished.add(p.getUniqueId());
-        int place = finished.size();
-        p.leaveVehicle();
-        p.getInventory().clear();
-        p.setGameMode(GameMode.SPECTATOR);
-        p.sendTitle("§a§l" + ordinal(place), "§7" + xyz.foldedlettuce.lettucegames.Msg.time(ticks / 20) + " §8• §7" + kind().display, 0, 40, 10);
+        watch(p);
         sound(p, "ui.toast.challenge_complete", 1f, 1.2f);
-        game.broadcast(game.name(p.getUniqueId()) + " §7finished " + ordinal(place) + " §8(" + xyz.foldedlettuce.lettucegames.Msg.time(ticks / 20) + ")");
+        game.say(message);
     }
 
     /** Ends the round now. */
