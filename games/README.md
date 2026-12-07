@@ -226,13 +226,17 @@ repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars 
 wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
-There's nothing to set up. Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards) and every minigame
-builds its own arena in it, 1600 blocks apart so no other arena is ever in view, when its round starts.
+Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Most minigames build their own arena in it.
+Jigsaw Rush, Dive, Volcano, Chicken Rings, Pig Fishing, Cannon Painting, Trampolinio and RPG-16 instead paste a saved
+map from `plugins/LettuceGames/partymaps/` (`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard
+area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
+`/lg partygames maps` shows what's installed. The format is described in `ArenaMaps`.
 
-A boss bar across the top shows the time left, your score and your stars. Each player has their points (during
-point games) or stars floating over their head. After the last game everyone lands on a winners' podium.
+Rounds get a 10 second intro, a boss bar clock (Volcano has none) and a chat results block, with fireworks and cats
+for the winner. Each player has their points or stars floating over their head. The game ends in the results area,
+or on a built podium without that map.
 
-Controls worth knowing: Chicken Rings flies with A/D, W or jump to climb and S to dive. Super Sheep boosts while W is
+Controls worth knowing: Chicken Rings flies with A/D, jump to climb and sneak to dive. Super Sheep boosts while W is
 held (XP bar). Lawn Moower is punching double tall grass from a cow. Workshop is breaking shelf blocks, smelting at the
 furnace (instant), crafting at the workbench and right-clicking your Foreman with the item.
 
@@ -241,9 +245,9 @@ Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, La
 Pig Jousting, RPG-16, Shooting Range, Spider Maze, Super Sheep, The Floor Is Lava, Trampolinio, Volcano, Workshop.
 Pig Jousting and RPG-16 need 2 players and are left out of solo games.
 
-Knocked-out players spectate from above the arena. Leaving early records the game as last place.
+Knocked-out and finished players turn invisible and can fly around. Leaving early records the game as last place.
 
-Admin testing (`lettucegames.admin`): `/lg partygames list`, `/lg partygames play <minigame...|all>` (starts right
+Admin testing (`lettucegames.admin`): `/lg partygames list`, `/lg partygames maps`, `/lg partygames play <minigame...|all>` (starts right
 away with everyone in the waiting area, playing only those, works alone), `/lg partygames skip` (ends the current
 minigame) and `/lg partygames end`.
 

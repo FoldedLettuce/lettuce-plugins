@@ -59,8 +59,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Party Games: Hypixel's 26 minigames, played as a run of rounds. Every arena is built in code inside a fresh
- * void world, so there's nothing to set up. Lives in its own package with a few hooks into the rest of the plugin.
+ * Party Games: Hypixel's 26 minigames, played as a run of rounds in a fresh void world. Most arenas are built in
+ * code, some are pasted from saved maps ({@link ArenaMaps}). Lives in its own package with a few hooks into the rest of the plugin.
  */
 public class PartyGamesManager implements Listener {
     private static final String CMD = "/lg partygames ";
@@ -187,7 +187,9 @@ public class PartyGamesManager implements Listener {
     /** A random run of minigames, no repeats until every one has had a turn. */
     private List<Kind> lineup(int count, int players) {
         List<Kind> pool = new ArrayList<>();
-        for (Kind k : Kind.values()) if (players >= k.minPlayers || players == 1) pool.add(k);
+        for (Kind k : Kind.values()) {
+            if ((players >= k.minPlayers || players == 1) && hasMap(k)) pool.add(k);
+        }
         List<Kind> out = new ArrayList<>();
         List<Kind> bag = new ArrayList<>();
         while (out.size() < count) {
@@ -198,6 +200,11 @@ public class PartyGamesManager implements Listener {
             out.add(bag.remove(0));
         }
         return out;
+    }
+
+    /** Whether a minigame can be played: built in code, or its saved map is installed. */
+    private boolean hasMap(Kind k) {
+        return !k.usesMap() || ArenaMaps.exists(plugin, k.id());
     }
 
     void close(PartyGame game) {
@@ -411,7 +418,7 @@ public class PartyGamesManager implements Listener {
         // only hold them on while the round runs, ending a round ejects everyone
         if (g != null && g.current != null && !g.current.over
                 && (g.phase == PartyGame.Phase.PLAY || g.phase == PartyGame.Phase.INTRO)
-                && g.current.playing(p) && p.getGameMode() != GameMode.SPECTATOR) e.setCancelled(true);
+                && g.current.playing(p)) e.setCancelled(true);
     }
 
     @EventHandler
@@ -473,7 +480,7 @@ public class PartyGamesManager implements Listener {
     @EventHandler
     public void onTarget(EntityTargetEvent e) {
         Entity t = e.getTarget();
-        if (t instanceof Player p && isGameWorld(p.getWorld()) && p.getGameMode() == GameMode.SPECTATOR) e.setCancelled(true);
+        if (t instanceof Player p && isGameWorld(p.getWorld()) && p.isInvisible()) e.setCancelled(true);
     }
 
     @EventHandler
@@ -512,7 +519,8 @@ public class PartyGamesManager implements Listener {
     private static void help(CommandSender s) {
         String c = "§f" + CMD;
         s.sendMessage("§d§lParty Games");
-        s.sendMessage("§7Nothing to set up: every arena is built when the game starts.");
+        s.sendMessage("§7Some minigames need a saved map in plugins/LettuceGames/partymaps/, the rest build themselves.");
+        s.sendMessage(c + "maps §7- which saved maps are installed");
         s.sendMessage(c + "list §7- every minigame");
         s.sendMessage(c + "play <minigame...|all> §7- start a game right now with just those minigames, with everyone in the waiting area (testing)");
         s.sendMessage(c + "skip §7- end the minigame you're in now and move on");
@@ -523,7 +531,7 @@ public class PartyGamesManager implements Listener {
     public List<String> complete(String[] args) {
         List<String> out = new ArrayList<>();
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
-        if (args.length == 2) out.addAll(List.of("list", "play", "skip", "end", "help"));
+        if (args.length == 2) out.addAll(List.of("list", "maps", "play", "skip", "end", "help"));
         else if (sub.equals("play")) {
             if (args.length == 3) out.add("all");
             for (Kind k : Kind.values()) out.add(k.id());
@@ -542,6 +550,13 @@ public class PartyGamesManager implements Listener {
                     s.sendMessage("§f" + k.display + " §8(" + k.id() + ") §7" + k.howTo[0]
                             + (k.minPlayers > 1 ? " §8[" + k.minPlayers + "+ players]" : ""));
                 }
+            }
+            case "maps" -> {
+                s.sendMessage("§d§lParty Games maps §7(plugins/LettuceGames/partymaps/)");
+                for (Kind k : Kind.values()) {
+                    if (k.usesMap()) s.sendMessage((hasMap(k) ? "§a✔ " : "§c✘ ") + "§f" + k.id() + ".lgmap §7" + k.display);
+                }
+                s.sendMessage((ArenaMaps.exists(plugin, "results") ? "§a✔ " : "§c✘ ") + "§fresults.lgmap §7End leaderboard area");
             }
             case "end" -> {
                 s.sendMessage("§aEnding " + games.size() + " Party Games game(s).");
@@ -576,6 +591,12 @@ public class PartyGamesManager implements Listener {
                         return;
                     }
                     only.add(k);
+                }
+                // "all" just leaves out what isn't installed, asking for one by name says why
+                for (Kind k : new ArrayList<>(only)) {
+                    if (hasMap(k)) continue;
+                    only.remove(k);
+                    s.sendMessage("§c" + k.display + " needs its map. §7" + CMD + "maps");
                 }
                 if (only.isEmpty()) {
                     s.sendMessage("§c" + CMD + "play <minigame...|all>");

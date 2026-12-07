@@ -2,7 +2,6 @@ package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
@@ -10,9 +9,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Jump off the board into the pool. The water you land in turns your color. Landing on color doesn't count. */
+/** Dive from the high platforms. Where you land turns your wool for a point, landing on wool is a miss. */
 class Dive extends MiniGame {
-    private static final int POOL = 4, DROP = 24;
+    private static final double[][] SPOTS = {{955.5, 77, -3620}, {948.6, 77, -3622.3}, {940.5, 77, -3619.2},
+            {935.7, 77, -3612.3}, {938.9, 77, -3603.9}, {947.5, 77, -3601.9}, {955.5, 78, -3604.5}};
+    private static final int SURFACE = 14;
     private final Map<UUID, Integer> spot = new HashMap<>();
     private int water;
 
@@ -24,39 +25,25 @@ class Dive extends MiniGame {
 
     @Override
     protected void build() {
-        int floor = -DROP - 2;
-        fill(-POOL - 1, floor, -POOL - 1, POOL + 1, floor, POOL + 1, Material.SMOOTH_QUARTZ);
-        walls(-POOL - 1, -POOL - 1, POOL + 1, POOL + 1, floor + 1, -DROP + 1, Material.QUARTZ_BRICKS);
-        fill(-POOL, floor + 1, -POOL, POOL, -DROP, POOL, Material.WATER);
-        water = (2 * POOL + 1) * (2 * POOL + 1);
-        // the tower and board
-        int half = Math.min(POOL, Math.max(3, players.size()));
-        // the deck hangs over the pool's back edge, step off the front and you're in
-        fill(-half, -1, -POOL - 4, half, -1, -POOL - 1, Material.SPRUCE_PLANKS);
-        walls(-half - 1, -POOL - 5, half + 1, -POOL, 0, 2, Material.BARRIER);
-        fill(-half, 0, -POOL, half, 2, -POOL, Material.AIR);
-        for (int z = -POOL; z <= -POOL + 2; z++) set(0, -1, z, Material.SPRUCE_SLAB);
-        fill(-half, -2, -POOL - 5, half, -DROP + 1, -POOL - 5, Material.STRIPPED_SPRUCE_LOG);
+        water = 0;
+        for (int x = 940; x <= 954; x++)
+            for (int z = -3619; z <= -3605; z++)
+                if (block(x, SURFACE, z).getType() == Material.WATER) water++;
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        int half = Math.min(POOL, Math.max(3, n));
-        Location l = at(Math.max(-half, Math.min(half, rowX(i, n, 1.5))), 0, -POOL - 3);
-        l.setYaw(0f);
-        l.setPitch(40f);
         spot.put(players.get(i), i);
+        double[] s = SPOTS[i % SPOTS.length];
+        Location l = spot(s[0], s[1], s[2], 0f, 0f);
+        face(l, 947.5, -3611.5);
+        l.setPitch(35f);
         return l;
     }
 
     @Override
     protected Location viewpoint() {
-        return new Location(w, ox + 0.5, oy + 4, oz - POOL - 10.5, 0f, 40f);
-    }
-
-    @Override
-    protected String yourLine(UUID id) {
-        return "§fDives: §a" + fmt(score.getOrDefault(id, 0.0)) + " §8• §7" + water + " left";
+        return spot(947.5, 50, -3611.5, 0f, 80f);
     }
 
     private void back(Player p) {
@@ -65,27 +52,31 @@ class Dive extends MiniGame {
         p.teleport(spawn(spot.getOrDefault(p.getUniqueId(), 0), players.size()));
     }
 
+    private void miss(Player p) {
+        p.sendActionBar("§c+0 - Miss!");
+        sound(p, "entity.villager.hurt", 1f, 1.49f);
+        back(p);
+    }
+
     @Override
     protected void tick() {
         for (Player p : live()) {
             Location l = p.getLocation();
-            if (l.getY() > oy - DROP + 2) continue;
-            Block feet = l.getBlock();
-            if (feet.getType() == Material.WATER) {
-                Block top = w.getBlockAt(feet.getX(), oy - DROP, feet.getZ());
-                if (top.getType() == Material.WATER) {
-                    top.setType(concrete(p.getUniqueId()), false);
-                    water--;
-                    add(p.getUniqueId(), 1);
-                    sound(p, "entity.player.splash", 1f, 1.2f);
-                    particle(Particle.SPLASH, top.getLocation().add(0.5, 1, 0.5), 20, 0.4);
-                    p.sendActionBar("§a§lSplash! §7+1");
+            if (l.getY() > 40) continue;
+            if (l.getBlock().getType() == Material.WATER) {
+                Block top = block(l.getBlockX(), SURFACE, l.getBlockZ());
+                if (top.getType() != Material.WATER) {
+                    miss(p);
+                    continue;
                 }
+                top.setType(wool(p.getUniqueId()), false);
+                water--;
+                add(p.getUniqueId(), 1);
+                p.sendActionBar("§a+1 - Score!");
+                sound(p, "entity.arrow.hit_player", 1f, 1f);
                 back(p);
-            } else if (p.isOnGround()) {
-                sound(p, "entity.player.big_fall", 1f, 1f);
-                p.sendActionBar("§cOuch! §7That spot's taken.");
-                back(p);
+            } else if (p.isOnGround() || l.getY() < 2) {
+                miss(p);
             }
         }
         if (water <= 0) end();

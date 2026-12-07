@@ -17,12 +17,13 @@ public enum Kind {
     BOMBARDMENT("Bombardment", Material.FIRE_CHARGE, MiniGame.Style.SURVIVE, 45, 1, Bombardment::new,
             "The airship fires cannonballs at the deck.", "Don't get knocked into the sea. Sudden death at 0:25."),
     CANNON_PAINTING("Cannon Painting", Material.EGG, MiniGame.Style.SCORE, 30, 1, CannonPainting::new,
-            "Throw eggs at the canvas to paint it.", "Most of the canvas in your color wins."),
-    CHICKEN_RINGS("Chicken Rings", Material.FEATHER, MiniGame.Style.RACE, 60, 1, ChickenRings::new,
-            "Fly with A/D, W or jump to climb, S to dive.",
-            "Each ring speeds you up, a miss resets it."),
-    DIVE("Dive", Material.WATER_BUCKET, MiniGame.Style.SCORE, 45, 1, Dive::new,
-            "Jump into the pool. Where you land turns your color.", "Land on color and it doesn't count."),
+            "Color as much canvas as possible with your eggs!"),
+    CHICKEN_RINGS("Chicken Rings", Material.FEATHER, MiniGame.Style.RACE, 120, 1, ChickenRings::new,
+            "Using your move keys, fly though all the",
+            "rings to achieve victory!",
+            "Tip: Jump to go up, and sneak to go down!"),
+    DIVE("Dive", Material.WATER_BUCKET, MiniGame.Style.SCORE, 60, 1, Dive::new,
+            "Get points by landing in the pool!"),
     FIRE_LEAPERS("Fire Leapers", Material.BLAZE_POWDER, MiniGame.Style.SURVIVE, 60, 1, FireLeapers::new,
             "Lines of smoke race down the beam. Jump them.",
             "Don't fall in the lava. Survive 30 waves to tie for first."),
@@ -33,9 +34,9 @@ public enum Kind {
     HOE_HOE_HOE("Hoe Hoe Hoe", Material.GOLDEN_HOE, MiniGame.Style.SCORE, 45, 1, HoeHoeHoe::new,
             "Right-click ground next to your color to claim it.",
             "Claimed land can't be taken. Most land wins."),
-    JIGSAW_RUSH("Jigsaw Rush", Material.ORANGE_WOOL, MiniGame.Style.RACE, 60, 1, JigsawRush::new,
-            "Copy the picture on the right onto the board on the left.",
-            "Left-click a block to take it back. 2 puzzles."),
+    JIGSAW_RUSH("Jigsaw Rush", Material.ORANGE_WOOL, MiniGame.Style.RACE, 90, 1, JigsawRush::new,
+            "Copy the pattern from the large canvas with the",
+            "blocks provided."),
     JUNGLE_JUMP("Jungle Jump", Material.JUNGLE_LOG, MiniGame.Style.RACE, 60, 1, (g, x, y, z) -> new Parkour(g, x, y, z, false),
             "Parkour across the jungle.", "Fall in the water and it's back to your checkpoint."),
     LAB_ESCAPE("Lab Escape", Material.CAKE, MiniGame.Style.RACE, 60, 1, LabEscape::new,
@@ -46,13 +47,14 @@ public enum Kind {
     MINECART_RACING("Minecart Racing", Material.MINECART, MiniGame.Style.RACE, 45, 1, MinecartRacing::new,
             "Shoot wool of your color to speed up your cart.",
             "First cart to the end of the tunnel wins."),
-    PIG_FISHING("Pig Fishing", Material.FISHING_ROD, MiniGame.Style.SCORE, 45, 1, PigFishing::new,
-            "Hook a pig and reel it into your goal below your dock.",
-            "§dSuper Bacon §7puts pistons over everyone else's goal."),
+    PIG_FISHING("Pig Fishing", Material.FISHING_ROD, MiniGame.Style.SCORE, 75, 1, PigFishing::new,
+            "Use your fishing pole to get pigs in your",
+            "trap!"),
     PIG_JOUSTING("Pig Jousting", Material.CARROT_ON_A_STICK, MiniGame.Style.SURVIVE, 45, 2, PigJousting::new,
             "Ride your pig and knock out everyone else.", "Kills heal you. Deathmatch at 0:25."),
-    RPG_16("RPG-16", Material.PIG_SPAWN_EGG, MiniGame.Style.SCORE, 45, 2, Rpg16::new,
-            "Right-click to fire a pig rocket, steer it by looking.", "Double jump to dodge. 3 hits and you respawn."),
+    RPG_16("RPG-16", Material.PIG_SPAWN_EGG, MiniGame.Style.SCORE, 60, 2, Rpg16::new,
+            "Exterminate your foes and destroy the world!",
+            "Tip: Double tap space for Double-Jump!"),
     SHOOTING_RANGE("Shooting Range", Material.BOW, MiniGame.Style.SCORE, 45, 1, ShootingRange::new,
             "Shoot: zombie 1, skeleton 2, gold zombie 3, gold skeleton 5.",
             "TNT zombies give 2 exploding arrows. Most points wins."),
@@ -64,11 +66,11 @@ public enum Kind {
             "Don't hit walls, the pillar or trails. Hold W to boost."),
     THE_FLOOR_IS_LAVA("The Floor Is Lava", Material.LAVA_BUCKET, MiniGame.Style.RACE, 60, 1, (g, x, y, z) -> new Parkour(g, x, y, z, true),
             "Parkour across the stone over the lava.", "Fall and it's back to your checkpoint."),
-    TRAMPOLINIO("Trampolinio", Material.SLIME_BLOCK, MiniGame.Style.SCORE, 45, 1, Trampolinio::new,
-            "Bounce and grab coins: green 1, yellow 3, red 10.",
-            "Hit the BOOST block to fly high. First to 40."),
-    VOLCANO("Volcano", Material.MAGMA_BLOCK, MiniGame.Style.SURVIVE, 45, 1, Volcano::new,
-            "The wool melts wherever anyone stands.", "Keep moving. Last one out of the lava wins."),
+    TRAMPOLINIO("Trampolinio", Material.SLIME_BLOCK, MiniGame.Style.SCORE, 60, 1, Trampolinio::new,
+            "Catch as many coins as you can!",
+            "First to 40 points wins!"),
+    VOLCANO("Volcano", Material.MAGMA_BLOCK, MiniGame.Style.SURVIVE, 0, 1, Volcano::new,
+            "Don't take a bath in lava!"),
     WORKSHOP("Workshop", Material.CRAFTING_TABLE, MiniGame.Style.RACE, 90, 1, Workshop::new,
             "Break shelf blocks, smelt, craft, then give it to the Foreman.",
             "First to finish 3 orders wins.");
@@ -100,6 +102,19 @@ public enum Kind {
     /** Name for commands, like anvil_spleef. */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Played on a saved map from the partymaps folder instead of an arena built in code. */
+    public boolean usesMap() {
+        return switch (this) {
+            case CANNON_PAINTING, CHICKEN_RINGS, DIVE, JIGSAW_RUSH, PIG_FISHING, RPG_16, TRAMPOLINIO, VOLCANO -> true;
+            default -> false;
+        };
+    }
+
+    /** Copies of the map needed: Jigsaw and Pig Fishing have eight stations each. */
+    int copies(int players) {
+        return this == JIGSAW_RUSH || this == PIG_FISHING ? Math.max(1, (players + 7) / 8) : 1;
     }
 
     public static Kind find(String s) {
