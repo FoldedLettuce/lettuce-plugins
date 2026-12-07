@@ -752,6 +752,7 @@ public class Match {
         // anyone sitting out drops in as a spectator (AFK people stay in the waiting area)
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) && !Party.AFK.contains(p.getUniqueId())
+                    && !Party.PARKOUR.contains(p.getUniqueId())
                     && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)
                     && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)
                     && !plugin.football().busy(p) && !plugin.football().inEditMap(p)

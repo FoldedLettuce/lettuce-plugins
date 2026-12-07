@@ -96,6 +96,9 @@ public class Party {
     /** Put in SIT_OUT by an admin, only an admin can undo it. */
     public static final Set<UUID> FORCED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** Put in SIT_OUT for running a parkour, undone when the run ends. */
+    public static final Set<UUID> PARKOUR = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public static boolean sittingOut(UUID id) {
         return SIT_OUT.contains(id);
     }

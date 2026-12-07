@@ -50,6 +50,8 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
     private static final List<PotionEffectType> BANNED = List.of(PotionEffectType.SPEED, PotionEffectType.JUMP_BOOST,
             PotionEffectType.LEVITATION, PotionEffectType.SLOW_FALLING, PotionEffectType.DOLPHINS_GRACE);
 
+    private static final String RUNNING = "lettuce-parkour";
+
     private Courses courses;
     private Holograms holograms;
     private NamespacedKey itemKey;
@@ -111,6 +113,8 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
             p.getInventory().setItem(FIRST_SLOT + i, item(i));
         }
         runs.put(p.getUniqueId(), r);
+        // LettuceGames sits runners out while this is set
+        p.setMetadata(RUNNING, new org.bukkit.metadata.FixedMetadataValue(this, true));
         p.sendMessage("§a§lParkour challenge started!");
         p.sendMessage("§7Use §e/parkour checkpoint§7, §e/parkour reset§7 or §e/parkour cancel§7, or the items in your hotbar.");
         ding(p, 1f);
@@ -120,6 +124,7 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
     private void stop(Player p, boolean giveFlightBack) {
         Run r = runs.remove(p.getUniqueId());
         if (r == null) return;
+        p.removeMetadata(RUNNING, this);
         for (int i = 0; i < 3; i++) {
             if (action(p.getInventory().getItem(FIRST_SLOT + i)) != null) p.getInventory().setItem(FIRST_SLOT + i, r.saved[i]);
         }
@@ -298,7 +303,10 @@ public final class LettuceParkour extends JavaPlugin implements Listener {
         switch (a) {
             case "checkpoint" -> toCheckpoint(p);
             case "reset" -> restart(p, r.course);
-            default -> cancel(p);
+            // next tick, so this same click can't also use the item that comes back into the slot
+            default -> Bukkit.getScheduler().runTask(this, () -> {
+                if (runs.get(p.getUniqueId()) == r) cancel(p);
+            });
         }
     }
 

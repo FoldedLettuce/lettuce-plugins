@@ -96,6 +96,11 @@ public class AdminMenu implements Listener, CommandExecutor {
         h.inv.setItem(2, Menus.item(Material.RED_CONCRETE, "§c§lEnd All Games", "§7Shift-click to confirm."));
         h.inv.setItem(4, Menus.item(Material.IRON_BARS, "§c§lLock Settings For Everyone", "§7Everyone here but admins.", "§7Permanent until you unlock them.", "§7Shift-click to confirm."));
         h.inv.setItem(5, Menus.item(Material.TRIPWIRE_HOOK, "§a§lUnlock Settings For Everyone"));
+        boolean parties = plugin.parties().enabled();
+        h.inv.setItem(6, Menus.item(parties ? Material.LIME_DYE : Material.GRAY_DYE,
+                parties ? "§a§lParties: On" : "§c§lParties: Off",
+                parties ? "§7Players make their own parties." : "§7Everyone plays together.",
+                "§7Only while no games are running.", "§eClick to switch"));
         h.inv.setItem(7, Menus.item(Material.COMPARATOR, "§6§lGame Settings", "§7You can always change them."));
         h.inv.setItem(8, Menus.item(Material.GRASS_BLOCK, "§b§lToggle Build Mode", "§7Creative in the waiting area."));
         int slot = 18;
@@ -138,6 +143,11 @@ public class AdminMenu implements Listener, CommandExecutor {
         if (target != null) {
             Player t = Bukkit.getPlayer(target);
             if (t != null) playerAction(p, t, e.isShiftClick(), e.isRightClick());
+        } else if (raw == 6) {
+            boolean busy = plugin.matches().stream().anyMatch(m -> !m.ended) || Bukkit.getOnlinePlayers().stream()
+                    .anyMatch(t -> plugin.football().busy(t) || plugin.zombies().busy(t) || plugin.partyGames().busy(t));
+            if (busy) say(p, "§cEnd the running games first.");
+            else plugin.parties().setEnabled(!plugin.parties().enabled());
         } else {
             Party party = plugin.parties().get(p);
             if (party == null) party = plugin.parties().create(p);

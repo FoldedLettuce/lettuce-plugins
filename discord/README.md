@@ -38,7 +38,7 @@ The bot needs View Channel, Send Messages, and Manage Channels on any channel wh
 
 ## Whitelist
 
-Access is the LuckPerms permission `lettuce.server.<name>`. Approving a ticket or `/whitelist` in Discord picks the
+Access is the LuckPerms permission `lettuce.server.<name>`. `/whitelist player: [member:]` also links the Discord user, and whitelist tickets have a "Use a different name" button for typos. The posted ticket panel redraws itself when the bot starts. Approving a ticket or `/whitelist` in Discord picks the
 servers, and links the account (several per Discord user, see `/whois`). In game or console:
 `/lwl <player[,player]> <server[,server]|public|all|none>` (needs `lettucediscord.admin`).
 Survival 1 and 2 are private: hidden from the selector, chat and Discord for people without access.

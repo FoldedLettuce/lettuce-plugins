@@ -105,7 +105,10 @@ final class Tickets {
                         "default_member_permissions", "0"));
                 JsonObject player = obj("type", 3, "name", "player", "description", "Minecraft username", "required", true);
                 JsonObject member = obj("type", 6, "name", "member", "description", "Discord user", "required", true);
-                commands.add(command("whitelist", "Choose which servers a player can join", player));
+                JsonObject whitelisting = command("whitelist", "Choose which servers a player can join", player);
+                whitelisting.getAsJsonArray("options").add(obj("type", 6, "name", "member",
+                        "description", "Discord user to link them to", "required", false));
+                commands.add(whitelisting);
                 commands.add(command("whois", "Minecraft accounts linked to a Discord user", member));
                 JsonObject link = command("link", "Link a Minecraft account to a Discord user", member);
                 link.getAsJsonArray("options").add(player);
@@ -118,6 +121,7 @@ final class Tickets {
                         "default_member_permissions", "0"));
                 discord.call("PUT", "/applications/" + appId + "/guilds/" + guildId + "/commands", commands);
                 log.info("LettuceDiscord: online. Use /ticketpanel in your Discord to post the buttons");
+                guard("updating old ticket panels", this::refreshPanels);
             }));
         } else if (type.equals("INTERACTION_CREATE")) {
             // one server only
@@ -192,8 +196,8 @@ final class Tickets {
                     return;
                 }
                 if (!command.equals("ticketpanel")) {
-                    String value = data.getAsJsonArray("options").get(0).getAsJsonObject().get("value").getAsString();
-                    if (command.equals("whitelist")) choose(d, value.trim(), "");
+                    String value = option(data, command.equals("whitelist") ? "player" : "member");
+                    if (command.equals("whitelist")) choose(d, value.trim(), option(data, "member"));
                     else {
                         List<String> found = whitelist.accounts(value);
                         reply(d, found.isEmpty() ? "No linked accounts."
@@ -235,6 +239,9 @@ final class Tickets {
             String[] parts = id.split(":", 3);
             if (!user.equals(ownerId)) reply(d, "Only the owner can approve this.");
             else choose(d, parts[1], parts.length > 2 ? parts[2] : "");
+        } else if (id.startsWith("wlother:")) {
+            if (!user.equals(ownerId)) reply(d, "Only the owner can approve this.");
+            else respond(d, 9, nameForm(id.substring(8)));
         } else if (id.startsWith("pm:")) {
             if (!user.equals(ownerId)) reply(d, "Only the owner can manage players.");
             else choose(d, value(d), "");
@@ -269,6 +276,13 @@ final class Tickets {
                 finish(d, "Couldn't link, let the owner know.");
                 throw e;
             }
+            return;
+        }
+        if (data.get("custom_id").getAsString().startsWith("form:wlname:")) {
+            String name = data.getAsJsonArray("components").get(0).getAsJsonObject().getAsJsonArray("components")
+                    .get(0).getAsJsonObject().get("value").getAsString().trim();
+            if (!user.equals(ownerId)) reply(d, "Only the owner can approve this.");
+            else choose(d, name, data.get("custom_id").getAsString().substring("form:wlname:".length()));
             return;
         }
         String[] form = data.get("custom_id").getAsString().split(":");
@@ -357,9 +371,10 @@ final class Tickets {
             if (answers.get(1).toLowerCase().startsWith("j") && JAVA_NAME.matcher(mc).matches()) {
                 buttons.add(button("wl:" + mc + ":" + user, "Approve " + mc, 3, null));
             } else {
-                note = "\n(No auto-whitelist button: not a plain Java username, so add this one by hand.)";
+                note = "\n(No auto-whitelist button: not a plain Java username, so use the different name button or /whitelist.)";
             }
         }
+        if (type.id().equals("whitelist")) buttons.add(button("wlother:" + user, "Use a different name", 2, null));
         buttons.add(button("close:" + user, "Close ticket", 4, null));
 
         JsonObject message = obj("content", "<@" + ownerId + "> new ticket from <@" + user + ">" + note);
@@ -487,7 +502,7 @@ final class Tickets {
                     picked.retainAll(Whitelist.SERVERS);
                     whitelist.set(name, picked, discordId);
                     note = picked.isEmpty() ? "Removed from the whitelist." : "\u2705 Saved servers.";
-                    if (discordId != null && !picked.isEmpty() && had.isEmpty()) {
+                    if (discordId != null && !picked.isEmpty() && had.isEmpty() && inTicketOf(d, discordId)) {
                         // tell them in the ticket, without naming any private server
                         JsonObject m = obj("content", "<@" + discordId + "> you're whitelisted! Join at `play.foldedlettuce.xyz`");
                         discord.call("POST", "/channels/" + d.get("channel_id").getAsString() + "/messages", m);
@@ -602,6 +617,49 @@ final class Tickets {
         }
         JsonObject m = obj("custom_id", "form:" + type.id() + (staff ? ":" + page : ""),
                 "title", type.label() + (staff ? " (" + (page + 1) + "/" + STAFF_PAGES.length + ")" : ""));
+        m.add("components", rows);
+        return m;
+    }
+
+    private static String option(JsonObject data, String name) {
+        for (JsonElement o : data.getAsJsonArray("options")) {
+            if (o.getAsJsonObject().get("name").getAsString().equals(name)) return o.getAsJsonObject().get("value").getAsString();
+        }
+        return "";
+    }
+
+    /** /whitelist can be run anywhere, so only announce inside that person's own ticket. */
+    private boolean inTicketOf(JsonObject d, String member) {
+        JsonObject channel = discord.get("/channels/" + d.get("channel_id").getAsString()).getAsJsonObject();
+        return text(channel, "topic").startsWith("ticket:" + member + ":");
+    }
+
+    /** Panels posted by an older version don't have newer buttons, so redraw them. */
+    private void refreshPanels() {
+        String title = panel().getAsJsonArray("embeds").get(0).getAsJsonObject().get("title").getAsString();
+        for (JsonElement e : discord.get("/guilds/" + guildId + "/channels").getAsJsonArray()) {
+            JsonObject c = e.getAsJsonObject();
+            if (c.get("type").getAsInt() != 0 || text(c, "topic").startsWith("ticket:")) continue;
+            String path = "/channels/" + c.get("id").getAsString() + "/messages";
+            // channels the bot can't read are skipped
+            guard("checking #" + text(c, "name") + " for a ticket panel", () -> {
+                for (JsonElement m : discord.get(path + "?limit=50").getAsJsonArray()) {
+                    JsonObject message = m.getAsJsonObject();
+                    if (!text(message.getAsJsonObject("author"), "id").equals(botId)) continue;
+                    JsonArray embeds = message.getAsJsonArray("embeds");
+                    if (embeds == null || embeds.isEmpty()
+                            || !text(embeds.get(0).getAsJsonObject(), "title").equals(title)) continue;
+                    discord.call("PATCH", path + "/" + text(message, "id"), panel());
+                }
+            });
+        }
+    }
+
+    private static JsonObject nameForm(String member) {
+        JsonArray rows = new JsonArray();
+        rows.add(row(List.of(obj("type", 4, "custom_id", "name", "label", "Correct Minecraft username",
+                "style", 1, "required", true, "min_length", 3, "max_length", 17))));
+        JsonObject m = obj("custom_id", "form:wlname:" + member, "title", "Whitelist a different name");
         m.add("components", rows);
         return m;
     }

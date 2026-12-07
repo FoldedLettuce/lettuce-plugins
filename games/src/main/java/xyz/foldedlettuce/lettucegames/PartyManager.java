@@ -27,9 +27,28 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         this.inviteMillis = plugin.getConfig().getInt("party.invite-expire-seconds", 60) * 1000L;
     }
 
-    /** Parties are commented out for now: when off, everyone on the Games server is in one shared group. */
+    /** When off, everyone on the Games server is in one shared group. Switched from the admin menu. */
     public boolean enabled() {
         return plugin.getConfig().getBoolean("parties-enabled", false);
+    }
+
+    /** Switches parties on or off without a restart. Only call with no games running. */
+    public void setEnabled(boolean on) {
+        for (Party party : all()) cancelCountdown(party, null);
+        byPlayer.clear();
+        global = null;
+        plugin.getConfig().set("parties-enabled", on);
+        plugin.saveConfig();
+        Msg.setup(on);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menus.Menu) p.closeInventory();
+            onJoin(p);
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            plugin.lobbyItems(p);
+            Msg.send(p, Msg.SYS, on ? "§aParties are on! §7Use the §dnether star §7or §e/p help§7. New parties are public."
+                    : "§eParties are off. §7Everyone here plays together.");
+        }
     }
 
     private Party global;
@@ -409,6 +428,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             return;
         }
         Party.AFK.remove(id);
+        Party.PARKOUR.remove(id);
         boolean nowOut = !Party.sittingOut(id);
         setSitOut(p, nowOut, nowOut
                 ? "§e" + p.getName() + " is sitting out. §7They'll spectate until they stop sitting out."
@@ -429,10 +449,34 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         setSitOut(p, false, "§a" + p.getName() + " is back, ready up to play!");
     }
 
+    /** Players with a parkour run going, so only starting and ending one changes anything. */
+    private final java.util.Set<UUID> running = new java.util.HashSet<>();
+
+    /** LettuceParkour marks runners: they sit out until the run is over. */
+    public void watchParkour() {
+        running.removeIf(id -> {
+            if (Bukkit.getPlayer(id) != null) return false;
+            if (Party.PARKOUR.remove(id)) Party.SIT_OUT.remove(id);
+            return true;
+        });
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            if (p.hasMetadata("lettuce-parkour")) {
+                if (!running.add(id) || Party.sittingOut(id)) continue;
+                Party.PARKOUR.add(id);
+                setSitOut(p, true, "§e" + p.getName() + " is doing parkour and sitting out.");
+            } else if (running.remove(id)) {
+                if (Party.PARKOUR.remove(id)) setSitOut(p, false, "§a" + p.getName() + " is done with parkour, ready up to play!");
+                else plugin.lobbyItems(p);
+            }
+        }
+    }
+
     /** Admin toggle. @return true if the player is now forced to sit out */
     public boolean toggleForcedSitOut(Player p) {
         UUID id = p.getUniqueId();
         Party.AFK.remove(id);
+        Party.PARKOUR.remove(id);
         boolean force = !Party.FORCED.remove(id);
         if (force) Party.FORCED.add(id);
         setSitOut(p, force, force
@@ -446,11 +490,16 @@ public class PartyManager implements CommandExecutor, TabCompleter {
 
     private void setSitOut(Player p, boolean nowOut, String announcement) {
         Party party = get(p);
-        if (party == null) party = create(p);
         UUID id = p.getUniqueId();
         if (nowOut) Party.SIT_OUT.add(id);
         else Party.SIT_OUT.remove(id);
         p.playSound(p.getLocation(), "minecraft:ui.button.click", 0.6f, nowOut ? 0.8f : 1.6f);
+        if (party == null) {
+            // not in a party: nobody else to tell, and no reason to make one
+            Msg.send(p, Msg.SYS, nowOut ? "§eYou're sitting out." : "§aYou're no longer sitting out.");
+            plugin.lobbyItems(p);
+            return;
+        }
 
         if (nowOut) {
             party.ready.remove(id);
