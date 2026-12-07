@@ -255,3 +255,7 @@ minigame) and `/lg partygames end`.
 
 Stand at a dropper entrance, look the way players should face and run `/lg dropface set`. Respawns within 8 blocks use that view.
 `/lg dropface remove` clears it and `/lg dropface list` shows them all.
+
+## Parties and parkour
+
+Parties are switched on or off with the button in the admin menu (command block, or `/gadmin`) while no games are running. New parties are public (`/p close` makes one invite only). Anyone running a LettuceParkour course sits out until the run ends.

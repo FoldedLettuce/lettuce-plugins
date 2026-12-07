@@ -79,6 +79,7 @@ public class LettuceGames extends JavaPlugin {
         pool = new ItemPool(this);
         pool.build();
         parties = new PartyManager(this);
+        getServer().getScheduler().runTaskTimer(this, parties::watchParkour, 20L, 5L);
         menus = new Menus(this);
         presets = new Presets(this);
         stats = new Stats(this);
@@ -424,6 +425,8 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public void lobbyItems(Player p) {
+        // the parkour items are in the hotbar, it gets redrawn when the run ends
+        if (p.hasMetadata("lettuce-parkour")) return;
         if (matchFor(p.getWorld()) != null || sg.inEditMap(p) || zombies.busy(p) && zombies.isGameWorld(p.getWorld())
                 || zombies.inEditMap(p) || football.inEditMap(p)
                 || football.busy(p) && football.isGameWorld(p.getWorld())
