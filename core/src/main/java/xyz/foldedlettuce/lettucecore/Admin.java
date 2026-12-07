@@ -86,8 +86,11 @@ final class Admin implements Listener {
     private String group;
     private boolean on;
 
-    Admin(LettuceCore plugin) {
+    private final Network network;
+
+    Admin(LettuceCore plugin, Network network) {
         this.plugin = plugin;
+        this.network = network;
     }
 
     /** Thrown to stop a command with a message for the sender. */
@@ -97,7 +100,7 @@ final class Admin implements Listener {
         }
     }
 
-    private static final class Cmd extends Command {
+    private final class Cmd extends Command {
         private final String permission;
         private final BiConsumer<CommandSender, String[]> run;
         private final BiFunction<CommandSender, String[], List<String>> options;
@@ -117,7 +120,7 @@ final class Admin implements Listener {
                 return true;
             }
             try {
-                run.accept(s, args);
+                if (!forwarded(s, getName(), permission, args)) run.accept(s, args);
             } catch (Stop stop) {
                 say(s, stop.getMessage());
             }
@@ -130,6 +133,70 @@ final class Admin implements Listener {
             String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
             return options.apply(s, args).stream().filter(o -> o.toLowerCase(Locale.ROOT).startsWith(typed))
                     .limit(100).toList();
+        }
+    }
+
+    /** Which argument names the player, for the commands that work on someone on another server. */
+    private static int targetArg(String name, String[] a) {
+        return switch (name) {
+            case "gamemode", "gm", "exp", "nick" -> 1;
+            case "speed" -> a.length > 1 && (a[0].equalsIgnoreCase("walk") || a[0].equalsIgnoreCase("fly")) ? 2 : 1;
+            case "gms", "gmc", "gma", "gmsp", "fly", "god", "heal", "feed", "ext", "rest", "give", "whois",
+                    "playtime", "getpos", "kill", "clearinventory", "ci", "vanish", "v" -> 0;
+            default -> -1;
+        };
+    }
+
+    /** If the player named is on another server, sends the command there. Permissions are checked here first. */
+    private boolean forwarded(CommandSender s, String name, String permission, String[] a) {
+        int i = targetArg(name, a);
+        if (i < 0 || a.length <= i) return false;
+        String who = network.elsewhere(s, a[i]);
+        if (who == null) return false;
+        if (!List.of("give", "whois", "kill").contains(name) && !s.hasPermission(permission + ".others")) {
+            throw new Stop("&cYou can't do that to other players.");
+        }
+        if (permission.equals("essentials.gamemode")) {
+            String mode = name.equals("gamemode") || name.equals("gm") ? a[0].toLowerCase(Locale.ROOT) : name;
+            mode = switch (mode) {
+                case "survival", "s", "0", "gms" -> "survival";
+                case "creative", "c", "1", "gmc" -> "creative";
+                case "adventure", "a", "2", "gma" -> "adventure";
+                case "spectator", "sp", "3", "gmsp" -> "spectator";
+                default -> throw new Stop("&cUnknown game mode.");
+            };
+            if (!s.hasPermission(permission + "." + mode)) throw new Stop("&cYou can't use " + mode + " mode.");
+        }
+        if (name.equals("exp") && !a[0].equalsIgnoreCase("show") && !s.hasPermission("essentials.exp." + a[0].toLowerCase(Locale.ROOT))) {
+            throw new Stop("&cYou can't do that.");
+        }
+        Player me = (Player) s;
+        if ((name.equals("clearinventory") || name.equals("ci")) && !noConfirm.contains(me.getUniqueId())) {
+            Long asked = clearAsked.put(me.getUniqueId(), System.currentTimeMillis());
+            if (asked == null || System.currentTimeMillis() - asked > 15_000) {
+                throw new Stop("&eRun it again to clear " + who + "'s inventory.");
+            }
+            clearAsked.remove(me.getUniqueId());
+        }
+        List<String> fields = new ArrayList<>(List.of("run", who, name));
+        fields.addAll(Arrays.asList(a));
+        fields.set(3 + i, who);
+        network.send(me, fields.toArray(String[]::new));
+        return true;
+    }
+
+    /** A command that arrived from another server, already allowed there. */
+    void remote(CommandSender reply, Player target, String name, String[] args) {
+        Cmd cmd = commands.get(name);
+        if (cmd == null || targetArg(name, args) < 0) return;
+        if (name.equals("kill") && target.hasPermission("essentials.kill.exempt")) {
+            say(reply, "&cYou can't kill them.");
+            return;
+        }
+        try {
+            cmd.run.accept(reply, args);
+        } catch (Stop stop) {
+            say(reply, stop.getMessage());
         }
     }
 
@@ -279,12 +346,12 @@ final class Admin implements Listener {
             Player p = self(s), other = find(s, arg(a, 0, "/invsee <player>"));
             if (!p.hasPermission("essentials.invsee.modify")) readOnly.add(other.getInventory());
             p.openInventory(other.getInventory());
-        }, this::firstName);
+        }, this::hereName);
         add("enderchest", "essentials.enderchest", (s, a) -> {
             Player p = self(s), other = target(s, a, 0, "essentials.enderchest.others");
             if (p != other && !p.hasPermission("essentials.enderchest.modify")) readOnly.add(other.getEnderChest());
             p.openInventory(other.getEnderChest());
-        }, this::firstName, "ec");
+        }, this::hereName, "ec");
         add("disposal", "essentials.disposal",
                 (s, a) -> self(s).openInventory(Bukkit.createInventory(null, 54, "Disposal")), (s, a) -> List.of(), "trash");
         add("anvil", "essentials.anvil", (s, a) -> self(s).openAnvil(null, true), (s, a) -> List.of());
@@ -857,9 +924,14 @@ final class Admin implements Listener {
         return true;
     }
 
-    private static List<String> names(CommandSender s) {
-        return Bukkit.getOnlinePlayers().stream().filter(p -> !(s instanceof Player me) || me.canSee(p))
-                .map(Player::getName).toList();
+    private List<String> names(CommandSender s) {
+        return network.names(s);
+    }
+
+    /** For commands that only work on someone on this server. */
+    private List<String> hereName(CommandSender s, String[] a) {
+        return a.length != 1 ? List.of() : Bukkit.getOnlinePlayers().stream()
+                .filter(p -> !(s instanceof Player me) || me.canSee(p)).map(Player::getName).toList();
     }
 
     private List<String> firstName(CommandSender s, String[] a) {

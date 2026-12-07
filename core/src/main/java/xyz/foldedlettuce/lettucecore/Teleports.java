@@ -14,7 +14,6 @@ import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -49,18 +48,21 @@ final class Teleports implements Listener {
     }
 
     /** from asked; here = true means "come to me" (tpahere), otherwise "let me come to you". */
-    private record Request(UUID from, boolean here, long at) {}
+    private record Request(String from, boolean here, long at) {}
 
     private final LettuceCore plugin;
     private final Map<String, Cmd> commands = new LinkedHashMap<>();
-    private final Map<UUID, Map<UUID, Request>> requests = new java.util.HashMap<>();
+    private final Map<UUID, Map<String, Request>> requests = new java.util.HashMap<>();
     private final Map<UUID, Location> back = new java.util.HashMap<>();
     private File file;
     private YamlConfiguration data;
     private String server = "";
 
-    Teleports(LettuceCore plugin) {
+    private final Network network;
+
+    Teleports(LettuceCore plugin, Network network) {
         this.plugin = plugin;
+        this.network = network;
     }
 
     private final class Cmd extends Command {
@@ -128,7 +130,7 @@ final class Teleports implements Listener {
 
     private void register() {
         Complete none = (s, a) -> List.of();
-        Complete player = (s, a) -> a.length == 1 ? online(s) : List.of();
+        Complete player = (s, a) -> a.length == 1 ? network.names(s) : List.of();
         Complete homes = (s, a) -> a.length == 1 && s instanceof Player p ? homeNames(p.getUniqueId()) : List.of();
         Complete warps = (s, a) -> a.length == 1 ? keys("warps").stream().filter(w -> mayWarp(s, w)).toList() : List.of();
 
@@ -146,7 +148,8 @@ final class Teleports implements Listener {
         mine("tpaccept", "/tpaccept [player]", "accept a teleport request", (p, a) -> answer(p, a, true), player);
         mine("tpdeny", "/tpdeny [player]", "turn down a teleport request", (p, a) -> answer(p, a, false), player);
         mine("tpacancel", "/tpacancel", "cancel your teleport requests", (p, a) -> {
-            requests.values().forEach(m -> m.remove(p.getUniqueId()));
+            forget(p.getName());
+            network.send(p, "cancel");
             say(p, "&7Your teleport requests are cancelled.");
         }, none);
         mine("tpauto", "/tpauto", "accept requests automatically", (p, a) ->
@@ -155,8 +158,8 @@ final class Teleports implements Listener {
         mine("tptoggle", "/tptoggle", "block teleports to you", (p, a) ->
                 say(p, toggle("tpoff", p) ? "&7Teleports to you are now blocked." : "&aTeleports to you are allowed again."), none);
 
-        add("tp", "/tp <player> [other]", "teleport to a player", "essentials.tp", (s, a) -> tp(s, a, false), (s, a) -> online(s));
-        add("tpo", "/tpo <player> [other]", "teleport even if blocked", "essentials.tpo", (s, a) -> tp(s, a, true), (s, a) -> online(s));
+        add("tp", "/tp <player> [other]", "teleport to a player", "essentials.tp", (s, a) -> tp(s, a, false), (s, a) -> network.names(s));
+        add("tpo", "/tpo <player> [other]", "teleport even if blocked", "essentials.tpo", (s, a) -> tp(s, a, true), (s, a) -> network.names(s));
         mine("tphere", "/tphere <player>", "bring a player to you", (p, a) -> bring(p, a, false), player);
         mine("tpohere", "/tpohere <player>", "bring a player even if blocked", (p, a) -> bring(p, a, true), player);
         mine("tpall", "/tpall [player]", "teleport everyone to a player", (p, a) -> {
@@ -321,6 +324,11 @@ final class Teleports implements Listener {
     }
 
     private void ask(Player p, String[] a, boolean here) {
+        String away = a.length > 0 ? network.elsewhere(p, a[0]) : null;
+        if (away != null) {
+            network.send(p, "run", away, here ? "tpahere" : "tpa");
+            return;
+        }
         Player to = a.length > 0 ? find(p, a[0]) : null;
         if (to == null) {
             if (a.length == 0) say(p, "&cUsage: " + (here ? "/tpahere" : "/tpa") + " <player>");
@@ -331,39 +339,70 @@ final class Teleports implements Listener {
 
     private boolean request(Player from, Player to, boolean here) {
         if (has("tpoff", to)) return false;
+        incoming(from.getName(), to, here);
+        return true;
+    }
+
+    private void incoming(String from, Player to, boolean here) {
         requests.computeIfAbsent(to.getUniqueId(), k -> new LinkedHashMap<>())
-                .put(from.getUniqueId(), new Request(from.getUniqueId(), here, System.currentTimeMillis()));
+                .put(from, new Request(from, here, System.currentTimeMillis()));
         if (has("tpauto", to)) {
-            answer(to, new String[]{from.getName()}, true);
+            answer(to, new String[]{from}, true);
         } else {
-            say(to, "&f" + from.getName() + (here ? " &ewants you to teleport to them." : " &ewants to teleport to you."));
+            say(to, "&f" + from + (here ? " &ewants you to teleport to them." : " &ewants to teleport to you."));
             say(to, "&a/tpaccept &7or &c/tpdeny &7(2 minutes)");
+        }
+    }
+
+    void forget(String from) {
+        requests.values().forEach(m -> m.remove(from));
+    }
+
+    /** A teleport command from someone on another server, aimed at target here. False if it isn't one. */
+    boolean remote(String from, Player target, String name) {
+        boolean request = name.equals("tpa") || name.equals("tpahere");
+        if (!request && !List.of("tp", "tpo", "tphere", "tpohere").contains(name)) return false;
+        if (!name.startsWith("tpo") && has("tpoff", target)) {
+            network.send(target, "say", from, "&c" + target.getName() + " has teleports blocked.");
+        } else if (request) {
+            network.send(target, "say", from, "&aRequest sent to " + target.getName() + ".");
+            incoming(from, target, name.equals("tpahere"));
+        } else if (name.endsWith("here")) {
+            network.send(target, "goto", target.getName(), from);
+        } else {
+            network.send(target, "goto", from, target.getName());
         }
         return true;
     }
 
     private void answer(Player p, String[] a, boolean yes) {
-        Map<UUID, Request> mine = requests.getOrDefault(p.getUniqueId(), Map.of());
+        Map<String, Request> mine = requests.getOrDefault(p.getUniqueId(), Map.of());
         Request found = null;
         for (Request r : mine.values()) {
-            Player from = Bukkit.getPlayer(r.from());
-            if (from == null || System.currentTimeMillis() - r.at() > REQUEST_MS) continue;
-            if (a.length == 0 || from.getName().equalsIgnoreCase(a[0])) found = r; // newest wins
+            if (System.currentTimeMillis() - r.at() > REQUEST_MS) continue;
+            if (Bukkit.getPlayerExact(r.from()) == null && network.elsewhere(p, r.from()) == null) continue;
+            if (a.length == 0 || r.from().equalsIgnoreCase(a[0])) found = r; // newest wins
         }
         if (found == null) {
             say(p, "&7No teleport request to answer.");
             return;
         }
         mine.remove(found.from());
-        Player from = Bukkit.getPlayer(found.from());
+        Player from = Bukkit.getPlayerExact(found.from());
         if (!yes) {
             say(p, "&7Request denied.");
-            say(from, "&c" + p.getName() + " denied your request.");
+            String no = "&c" + p.getName() + " denied your request.";
+            if (from != null) say(from, no);
+            else network.send(p, "say", found.from(), no);
+            return;
+        }
+        say(p, "&aRequest accepted.");
+        if (from == null) {
+            network.send(p, "goto", found.here() ? p.getName() : found.from(), found.here() ? found.from() : p.getName());
             return;
         }
         Player mover = found.here() ? p : from;
         Player target = found.here() ? from : p;
-        say(p, "&aRequest accepted.");
         go(mover, target.getLocation(), "&aTeleported to " + target.getName() + ".");
     }
 
@@ -373,6 +412,21 @@ final class Teleports implements Listener {
         if (vanilla) {
             Bukkit.dispatchCommand(s, "minecraft:tp " + String.join(" ", a));
             return;
+        }
+        if (s instanceof Player me) {
+            String one = network.elsewhere(me, a[0]), two = a.length == 2 ? network.elsewhere(me, a[1]) : null;
+            if (a.length == 1 && one != null) {
+                network.send(me, "run", one, force ? "tpo" : "tp");
+                return;
+            }
+            if (one != null || two != null) {
+                // moving someone else between servers skips their /tptoggle, so it takes /tpo's permission
+                Player here = one == null ? find(me, a[0]) : two == null ? find(me, a[1]) : null;
+                if (!me.hasPermission("essentials.tpo")) say(me, "&cYou can't move players between servers.");
+                else if (one != null && two != null) network.send(me, "goto", one, two);
+                else if (here != null) network.send(me, "goto", one != null ? one : here.getName(), two != null ? two : here.getName());
+                return;
+            }
         }
         Player first = find(s, a[0]);
         Player second = a.length == 2 && first != null ? find(s, a[1]) : null;
@@ -386,6 +440,11 @@ final class Teleports implements Listener {
     }
 
     private void bring(Player p, String[] a, boolean force) {
+        String away = a.length > 0 ? network.elsewhere(p, a[0]) : null;
+        if (away != null) {
+            network.send(p, "run", away, force ? "tpohere" : "tphere");
+            return;
+        }
         Player who = a.length > 0 ? find(p, a[0]) : null;
         if (who == null) {
             if (a.length == 0) say(p, "&cUsage: /tphere <player>");
@@ -604,11 +663,6 @@ final class Teleports implements Listener {
 
     private static List<String> worlds() {
         return Bukkit.getWorlds().stream().map(World::getName).toList();
-    }
-
-    private static List<String> online(CommandSender viewer) {
-        return Bukkit.getOnlinePlayers().stream().filter(o -> !(viewer instanceof Player p) || p.canSee(o))
-                .map(OfflinePlayer::getName).toList();
     }
 
     private static Player find(CommandSender viewer, String name) {

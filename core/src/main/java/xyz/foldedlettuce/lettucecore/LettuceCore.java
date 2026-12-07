@@ -52,11 +52,15 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         getCommand("sb").setExecutor(sidebar);
         getCommand("sb").setTabCompleter(sidebar);
         sidebar.start();
-        teleports = new Teleports(this);
+        Network network = new Network(this);
+        network.start();
+        teleports = new Teleports(this, network);
         teleports.start();
         social = new Social(this);
         social.start();
-        admin = new Admin(this);
+        admin = new Admin(this, network);
+        network.teleports = teleports;
+        network.admin = admin;
         admin.start();
         money = new Money(this);
         money.start();

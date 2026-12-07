@@ -113,7 +113,25 @@ final class ServersMenu implements Listener, TabExecutor {
                 || entries.stream().noneMatch(x -> p.hasPermission("lettuce.server." + x.server().toLowerCase()));
     }
 
+    /**
+     * Slot to server. Each row from the config is centred on whatever this player can see, in slot order, so a
+     * hidden server doesn't leave the menu lopsided.
+     */
+    private Map<Integer, Entry> layout(Player viewer, int size) {
+        Map<Integer, List<Entry>> rows = new java.util.TreeMap<>();
+        entries.stream().sorted(java.util.Comparator.comparingInt(Entry::slot))
+                .filter(e -> e.slot() >= 0 && e.slot() < size && !(e.hideWhenHere() && here(e)) && allowed(viewer, e))
+                .forEach(e -> rows.computeIfAbsent(e.slot() / 9, k -> new ArrayList<>()).add(e));
+        Map<Integer, Entry> out = new java.util.HashMap<>();
+        rows.forEach((row, list) -> {
+            int n = list.size(), gap = n <= 5 ? 2 : 1, start = (9 - (n - 1) * gap - 1) / 2;
+            for (int i = 0; i < n; i++) out.put(row * 9 + start + i * gap, list.get(i));
+        });
+        return out;
+    }
+
     private static final class Holder implements InventoryHolder {
+        final Map<Integer, Entry> shown = new java.util.HashMap<>();
         Inventory inventory;
         Player viewer;
 
@@ -137,8 +155,10 @@ final class ServersMenu implements Listener, TabExecutor {
         Inventory inv = holder.inventory;
         ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
         for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, filler);
-        for (Entry e : entries) {
-            if (e.slot() < 0 || e.slot() >= inv.getSize() || (e.hideWhenHere() && here(e)) || !allowed(holder.viewer, e)) continue;
+        holder.shown.clear();
+        holder.shown.putAll(layout(holder.viewer, inv.getSize()));
+        for (var spot : holder.shown.entrySet()) {
+            Entry e = spot.getValue();
             ServerPing.Result r = up.get(e.server());
             List<String> lore = new ArrayList<>(e.lore());
             lore.add("");
@@ -146,7 +166,7 @@ final class ServersMenu implements Listener, TabExecutor {
             else lore.add("&cAsleep or offline");
             lore.add("");
             lore.add(here(e) ? "&aYou're here" : r != null ? "&eClick to join!" : "&eClick to try waking it");
-            inv.setItem(e.slot(), item(r != null ? e.icon() : e.offlineIcon(), e.name(), lore));
+            inv.setItem(spot.getKey(), item(r != null ? e.icon() : e.offlineIcon(), e.name(), lore));
         }
     }
 
@@ -242,17 +262,16 @@ final class ServersMenu implements Listener, TabExecutor {
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof Holder)) return;
+        if (!(event.getInventory().getHolder() instanceof Holder holder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player p)) return;
-        for (Entry e : entries) {
-            if (e.slot() != event.getRawSlot() || here(e) || !allowed(p, e)) continue;
-            // run next tick, closing an inventory inside its own click event isn't safe
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
-                p.closeInventory();
-                connect(p, e);
-            });
-        }
+        Entry e = holder.shown.get(event.getRawSlot());
+        if (e == null || here(e) || !allowed(p, e)) return;
+        // run next tick, closing an inventory inside its own click event isn't safe
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            p.closeInventory();
+            connect(p, e);
+        });
     }
 
     @EventHandler

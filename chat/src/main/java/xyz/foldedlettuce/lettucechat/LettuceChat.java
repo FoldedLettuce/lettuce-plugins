@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.21.1";
+    static final String VERSION = "1.22.0";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -178,7 +178,8 @@ public final class LettuceChat {
         messages.filter = filtering;
         messages.register(this);
         new Moderation(proxy, dutyFile.getParent(), log, this::tell, messages).register(this);
-        log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /cmdspy /pversion /lettucechat + restart-to-lobby");
+        new NetworkCommands(proxy, this::tell, messages).register(this);
+        log.info("LettuceChat " + VERSION + " ready: network chat + /mute /unmute /duty /sudo /cmdspy /pversion /lettucechat + restart-to-lobby");
     }
 
     @Subscribe
