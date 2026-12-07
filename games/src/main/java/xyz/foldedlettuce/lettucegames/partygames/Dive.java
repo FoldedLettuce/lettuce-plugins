@@ -11,8 +11,12 @@ import java.util.UUID;
 
 /** Dive from the high platforms. Where you land turns your wool for a point, landing on wool is a miss. */
 class Dive extends MiniGame {
-    private static final double[][] SPOTS = {{955.5, 77, -3620}, {948.6, 77, -3622.3}, {940.5, 77, -3619.2},
-            {935.7, 77, -3612.3}, {938.9, 77, -3603.9}, {947.5, 77, -3601.9}, {955.5, 78, -3604.5}};
+    /** the eight colored platforms, ordered so a few players start far apart */
+    private static final double[][] SPOTS = {{955.5, 77, -3620}, {938.9, 77, -3603.9}, {940.5, 77, -3619.2},
+            {955.5, 78, -3604.5}, {948.6, 77, -3622.3}, {947.5, 77, -3601.9}, {935.7, 77, -3612.3},
+            {958.5, 77, -3612.5}};
+    private static final Material[] COLORS = {Material.RED_WOOL, Material.MAGENTA_WOOL, Material.WHITE_WOOL,
+            Material.ORANGE_WOOL, Material.LIME_WOOL, Material.BLACK_WOOL, Material.BLUE_WOOL, Material.YELLOW_WOOL};
     private static final int SURFACE = 14;
     private final Map<UUID, Integer> spot = new HashMap<>();
     private int water;
@@ -69,7 +73,7 @@ class Dive extends MiniGame {
                     miss(p);
                     continue;
                 }
-                top.setType(wool(p.getUniqueId()), false);
+                top.setType(COLORS[spot.getOrDefault(p.getUniqueId(), 0) % COLORS.length], false);
                 water--;
                 add(p.getUniqueId(), 1);
                 p.sendActionBar("§a+1 - Score!");

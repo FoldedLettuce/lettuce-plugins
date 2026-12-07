@@ -28,9 +28,10 @@ import java.util.UUID;
 class Rpg16 extends MiniGame {
     private static final int FUSE = 100, RELOAD = 40, JUMP_WAIT = 80;
     private static final double ROCKET_SPEED = 0.85, BLAST = 3.2;
-    private static final double[][] SPOTS = {{2487.5, 42, 728.5}, {2522.5, 42, 715.5}, {2515.5, 42, 779.5},
-            {2548.5, 42, 740.5}, {2482.5, 45.5, 771.5}, {2486.6, 45, 774.5}, {2545.5, 43, 762.5},
-            {2482.6, 42, 735.5}, {2537.5, 43, 720.5}};
+    /** spread round the map, ordered so each one is far from the ones before it */
+    private static final double[][] SPOTS = {{2487.5, 42, 728.5}, {2545.5, 43, 762.5}, {2537.5, 43, 720.5},
+            {2486.6, 45, 774.5}, {2515.5, 42, 779.5}, {2522.5, 42, 715.5}, {2548.5, 42, 740.5},
+            {2482.5, 45.5, 771.5}, {2482.6, 42, 735.5}};
 
     private static final class Rocket {
         final Pig pig;
@@ -170,7 +171,20 @@ class Rpg16 extends MiniGame {
     }
 
     private void respawn(Player p) {
-        p.teleport(place(rnd.nextInt(SPOTS.length)));
+        // whichever spot is furthest from everyone else
+        Location best = place(0);
+        double room = -1;
+        for (int i = 0; i < SPOTS.length; i++) {
+            Location l = place(i);
+            double near = Double.MAX_VALUE;
+            for (Player o : live()) if (o != p) near = Math.min(near, o.getLocation().distanceSquared(l));
+            near += rnd.nextDouble();
+            if (near > room) {
+                room = near;
+                best = l;
+            }
+        }
+        p.teleport(best);
         p.setFallDistance(0f);
         p.setHealth(6);
         safeUntil.put(p.getUniqueId(), ticks + 40);
@@ -180,24 +194,18 @@ class Rpg16 extends MiniGame {
         particle(Particle.EXPLOSION, l, 3, 0.8);
         sound(l, "entity.generic.explode", 2f, 0.6f + rnd.nextFloat() * 0.2f);
         sound(l, "entity.pig.death", 1f, 0.49f);
+        // bits fly off whatever got hit, the map itself stays whole
         int debris = 0;
-        for (int x = -2; x <= 2; x++) {
-            for (int y = -2; y <= 2; y++) {
-                for (int z = -2; z <= 2; z++) {
-                    if (x * x + y * y + z * z > 4) continue;
-                    Block b = l.getBlock().getRelative(x, y, z);
-                    if (b.getType().isAir() || b.getType() == Material.BEDROCK || b.getType() == Material.BARRIER) continue;
-                    if (debris < 5 && b.getType().isSolid() && rnd.nextInt(3) == 0) {
-                        debris++;
-                        FallingBlock f = w.spawn(b.getLocation().add(0.5, 0.2, 0.5), FallingBlock.class,
-                                e -> {
-                                    e.setBlockData(b.getBlockData());
-                                    e.setDropItem(false);
-                                });
-                        f.setVelocity(new Vector(rnd.nextDouble() - 0.5, 0.5 + rnd.nextDouble() * 0.3, rnd.nextDouble() - 0.5));
-                    }
-                    b.setType(Material.AIR, false);
-                }
+        for (int x = -2; x <= 2 && debris < 5; x++) {
+            for (int z = -2; z <= 2 && debris < 5; z++) {
+                Block b = l.getBlock().getRelative(x, -1, z);
+                if (!b.getType().isSolid() || !b.getRelative(0, 1, 0).getType().isAir() || rnd.nextInt(3) != 0) continue;
+                debris++;
+                FallingBlock f = w.spawn(b.getLocation().add(0.5, 1.1, 0.5), FallingBlock.class, e -> {
+                    e.setBlockData(b.getBlockData());
+                    e.setDropItem(false);
+                });
+                f.setVelocity(new Vector(rnd.nextDouble() - 0.5, 0.5 + rnd.nextDouble() * 0.3, rnd.nextDouble() - 0.5));
             }
         }
         for (Player p : live()) {

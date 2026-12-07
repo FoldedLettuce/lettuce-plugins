@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** 64 eggs each, every hit paints 3x3 over whatever's there. Most canvas wins, ties go to fewer eggs thrown. */
+/** A stack of eggs that never runs out, every hit paints 3x3 over whatever's there. Most canvas wins, ties go to fewer eggs thrown. */
 class CannonPainting extends MiniGame {
     private static final int WALL = 195;
     private final Map<Block, UUID> owner = new HashMap<>();
@@ -28,9 +28,8 @@ class CannonPainting extends MiniGame {
 
     @Override
     protected Location spawn(int i, int n) {
-        // spread along the stand, starting near the middle
-        int slot = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
-        double z = 1444.5 + Math.max(-15, Math.min(13, slot * 4));
+        // evenly along the whole stand
+        double z = n < 2 ? 1442 : 1428.5 + 27.0 * i / (n - 1);
         return spot(220.5, 20, z, 90f, -5f);
     }
 
@@ -48,6 +47,10 @@ class CannonPainting extends MiniGame {
     @Override
     protected void tick() {
         for (Player p : live()) {
+            ItemStack eggs = p.getInventory().getItem(0);
+            if (eggs == null || eggs.getType() != Material.EGG || eggs.getAmount() < 64) {
+                p.getInventory().setItem(0, new ItemStack(Material.EGG, 64));
+            }
             Location l = p.getLocation();
             if (l.getX() < 214 || l.getY() < 17) p.teleport(spot(221, 20, 1444, 90f, 0f));
         }

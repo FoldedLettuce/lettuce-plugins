@@ -30,8 +30,11 @@ class Trampolinio extends MiniGame {
 
     private final List<Floating> coins = new ArrayList<>();
     private Floating booster;
+    /** the +10 coin the cobweb is sitting under */
+    private Floating beside;
+    /** players whose next bounce goes higher */
+    private final java.util.Set<UUID> charged = new java.util.HashSet<>();
     private final Map<UUID, Integer> bounced = new HashMap<>();
-    private final Map<UUID, Double> lastY = new HashMap<>();
 
     Trampolinio(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -45,7 +48,10 @@ class Trampolinio extends MiniGame {
 
     @Override
     protected Location spawn(int i, int n) {
-        return spot(2581.5, 39.25, -1871.5, 0f, 0f);
+        double a = 2 * Math.PI * i / Math.max(1, n);
+        Location l = spot(2581.5 + Math.cos(a) * 7, 39.25, -1871.5 + Math.sin(a) * 7, 0f, 0f);
+        face(l, 2581.5, -1871.5);
+        return l;
     }
 
     @Override
@@ -59,14 +65,26 @@ class Trampolinio extends MiniGame {
         for (int i = 0; i < 10; i++) coins.add(make(1));
         for (int i = 0; i < 6; i++) coins.add(make(3));
         for (int i = 0; i < 3; i++) coins.add(make(10));
-        booster = make(0);
+        moveBooster();
+    }
+
+    /** Puts the cobweb right by one of the +10 coins, low enough to reach with a normal bounce. */
+    private void moveBooster() {
+        if (booster != null) booster.remove();
+        List<Floating> reds = coins.stream().filter(c -> c.points() == 10).toList();
+        beside = reds.get(rnd.nextInt(reds.size()));
+        Location red = beside.block().getLocation();
+        booster = make(0, spot(red.getX() + (rnd.nextBoolean() ? 2 : -2), 45, red.getZ(), 0f, 0f));
     }
 
     private Floating make(int points) {
         double y = points == 1 ? 42 : points == 10 ? 52 : 45;
+        return make(points, spot(2581.5 + rnd.nextInt(29) - 14, y, -1871.5 + rnd.nextInt(29) - 14, 0f, 0f));
+    }
+
+    private Floating make(int points, Location l) {
         Material m = points == 0 ? Material.COBWEB : points == 1 ? Material.LIME_WOOL
                 : points == 3 ? Material.YELLOW_WOOL : Material.RED_WOOL;
-        Location l = spot(2581.5 + rnd.nextInt(29) - 14, y, -1871.5 + rnd.nextInt(29) - 14, 0f, 0f);
         BlockDisplay d = spawn(l, BlockDisplay.class, e -> {
             e.setBlock(m.createBlockData());
             e.setTransformation(new Transformation(new Vector3f(-0.5f, 0f, -0.5f), new Quaternionf(),
@@ -89,21 +107,16 @@ class Trampolinio extends MiniGame {
         for (Player p : live()) {
             UUID id = p.getUniqueId();
             Location l = p.getLocation();
-            double was = lastY.getOrDefault(id, l.getY());
-            lastY.put(id, l.getY());
             Vector side = p.getVelocity().setY(0).add(l.getDirection().setY(0).multiply(0.15));
             if (l.getY() < FLOOR + 0.4 && ticks - bounced.getOrDefault(id, -99) > 6) {
-                p.setVelocity(side.clone().setY(1.25));
+                p.setVelocity(side.setY(charged.remove(id) ? 1.9 : 1.25));
                 p.setFallDistance(0f);
                 bounced.put(id, ticks);
             }
             if (booster != null && touches(booster, l)) {
-                p.setVelocity(side.clone().setY(l.getY() >= was ? 2.2 : 1.45));
-                p.setFallDistance(0f);
-                bounced.put(id, ticks);
+                charged.add(id);
                 sound(p, "entity.firework_rocket.launch", 1f, 1f);
-                booster.remove();
-                booster = make(0);
+                moveBooster();
             }
             for (Floating c : new ArrayList<>(coins)) {
                 if (!touches(c, l)) continue;
@@ -114,6 +127,7 @@ class Trampolinio extends MiniGame {
                         : "§eYou've collected " + (c.points() == 3 ? "§e" : "§c") + c.points() + " coins§e!");
                 sound(p, "entity.player.levelup", 1f, 2f);
                 coins.add(make(c.points()));
+                if (c == beside) moveBooster();
             }
             if (score.getOrDefault(id, 0.0) >= TARGET) end();
         }

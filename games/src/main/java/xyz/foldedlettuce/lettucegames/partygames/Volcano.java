@@ -45,7 +45,11 @@ class Volcano extends MiniGame {
 
     @Override
     protected Location spawn(int i, int n) {
-        return spot(-294.5, 26.8, -1887.5, 90f, 20f);
+        double a = 2 * Math.PI * i / Math.max(1, n);
+        Location l = spot(-295.5 + Math.cos(a) * 13, FLOOR + 1, -1887.5 + Math.sin(a) * 13, 0f, 0f);
+        face(l, -295.5, -1887.5);
+        l.setPitch(20f);
+        return l;
     }
 
     @Override
