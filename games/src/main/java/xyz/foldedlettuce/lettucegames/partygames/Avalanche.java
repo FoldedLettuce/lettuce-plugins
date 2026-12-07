@@ -14,12 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Snowballs pour down in waves, hide under a slab. From wave 10 players can shove each other out. */
+/** Snowballs pour down in waves, hide under a slab. From wave 6 players can shove each other out. */
 class Avalanche extends MiniGame {
-    private static final int R = 9, WAVES = 14, POUR = 40;
+    private static final int R = 9, WAVES = 8, POUR = 40;
     /** seconds of warning and safe slabs per wave */
-    private static final int[] WARN = {8, 7, 6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3};
-    private static final int[] SAFE = {4, 4, 4, 4, 4, 4, 3, 2, 1, 1, 1, 1, 1, 1};
+    private static final int[] WARN = {5, 4, 3, 3, 2, 2, 2, 2};
+    private static final int[] SAFE = {4, 4, 4, 3, 3, 2, 1, 1};
     private final List<int[]> roofs = new ArrayList<>();
     private int wave;
     /** ticks until the snow starts, or until the next wave when negative */
@@ -109,7 +109,7 @@ class Avalanche extends MiniGame {
             p.sendTitle("", "§bWave " + wave + " §8• §f" + roofs.size() + " safe spot" + (roofs.size() == 1 ? "" : "s"), 0, 30, 5);
             sound(p, "block.note_block.bell", 1f, 1.4f);
         }
-        if (wave == 10) game.broadcast("§cYou can hit each other now!");
+        if (wave == 6) game.broadcast("§cYou can hit each other now!");
     }
 
     /** The end of a wave: anyone still out in the open is gone. */
@@ -134,7 +134,7 @@ class Avalanche extends MiniGame {
 
     @Override
     protected void onDamage(EntityDamageEvent e) {
-        if (wave < 10 || !(e.getEntity() instanceof Player victim) || !(e instanceof EntityDamageByEntityEvent be)
+        if (wave < 6 || !(e.getEntity() instanceof Player victim) || !(e instanceof EntityDamageByEntityEvent be)
                 || !(be.getDamager() instanceof Player from) || !playing(victim) || !playing(from)) return;
         Vector d = victim.getLocation().toVector().subtract(from.getLocation().toVector()).setY(0);
         if (d.lengthSquared() < 1.0E-4) return;

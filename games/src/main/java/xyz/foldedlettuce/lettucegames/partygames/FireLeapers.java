@@ -12,10 +12,10 @@ import java.util.UUID;
 
 /**
  * Everyone stands on a sandstone beam across a brick hall over lava. Lines of smoke race down the beam, faster every
- * wave. Jump them. Surviving wave 50 ties for first.
+ * wave. Jump them. Surviving wave 30 ties for first.
  */
 class FireLeapers extends MiniGame {
-    private static final int HALF = 17, END = 22, WIDE = 11, DEPTH = 8, WAVES = 50;
+    private static final int HALF = 17, END = 22, WIDE = 11, DEPTH = 8, WAVES = 30;
     private int wave;
     private int pause = 40;
     /** each line: direction along z, position */
@@ -66,7 +66,7 @@ class FireLeapers extends MiniGame {
     }
 
     private double speed() {
-        return Math.min(0.8, 0.26 + wave * 0.012);
+        return Math.min(0.8, 0.26 + wave * 0.018);
     }
 
     @Override
@@ -74,9 +74,9 @@ class FireLeapers extends MiniGame {
         if (--pause <= 0 && wave < WAVES) {
             wave++;
             // mostly from the far end, later on from behind as well
-            int dir = wave > 15 && rnd.nextInt(3) == 0 ? 1 : -1;
+            int dir = wave > 10 && rnd.nextInt(3) == 0 ? 1 : -1;
             lines.add(new double[]{dir, -dir * (END + 0.5)});
-            pause = Math.max(16, 44 - wave / 2) + rnd.nextInt(10);
+            pause = Math.max(14, 36 - wave) + rnd.nextInt(10);
             for (Player p : all()) sound(p, "item.firecharge.use", 0.6f, 1.3f);
         }
         if (wave >= WAVES && lines.isEmpty()) {

@@ -61,7 +61,7 @@ class Volcano extends MiniGame {
         }
         // the heat rises: random blocks start melting by themselves, more over time
         if (ticks % 10 == 0) {
-            for (int i = 0; i < 2 + ticks / 200; i++) {
+            for (int i = 0; i < 2 + ticks / 80; i++) {
                 int x = rnd.nextInt(41) - 20, z = rnd.nextInt(41) - 20;
                 Block b = block(x, -1, z);
                 if (b.getType() == Material.LIGHT_GRAY_WOOL) melt(b);

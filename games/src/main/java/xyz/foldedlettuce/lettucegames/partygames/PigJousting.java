@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Everyone on a saddled pig with a carrot and a sword. Kills heal you. Deathmatch at 1:00 adds wither. */
+/** Everyone on a saddled pig with a carrot and a sword. Kills heal you. Deathmatch at 0:25 adds wither. */
 class PigJousting extends MiniGame {
     private static final double R = 14;
     private final Map<UUID, Pig> pigs = new HashMap<>();
@@ -61,7 +61,7 @@ class PigJousting extends MiniGame {
 
     @Override
     protected void tick() {
-        if (ticks == 60 * 20) {
+        if (ticks == 25 * 20) {
             for (Player p : live()) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 20 * 600, 0));
                 p.sendTitle("", "§4§lDEATHMATCH", 0, 30, 10);

@@ -42,9 +42,9 @@ class AnvilSpleef extends MiniGame {
     @Override
     protected void tick() {
         // starts gentle, ends as a downpour
-        int every = Math.max(2, 14 - ticks / 120);
+        int every = Math.max(2, 14 - ticks / 60);
         if (ticks % every == 0) {
-            int count = 1 + ticks / 500;
+            int count = 1 + ticks / 250;
             for (int i = 0; i < count; i++) drop();
         }
         // anvils that went through a hole

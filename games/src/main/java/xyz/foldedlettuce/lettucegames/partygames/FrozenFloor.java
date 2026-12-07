@@ -51,7 +51,7 @@ class FrozenFloor extends MiniGame {
             if (it == null || it.getType() != Material.SNOWBALL || it.getAmount() < 16) p.getInventory().setItem(0, new ItemStack(Material.SNOWBALL, 16));
         }
         // melt: blue ice and packed ice soften to ice, ice disappears
-        int melt = 1 + ticks / 600;
+        int melt = 1 + ticks / 300;
         if (ticks % 6 == 0) {
             for (int i = 0; i < melt; i++) {
                 int x = rnd.nextInt(25) - 12, z = rnd.nextInt(25) - 12;

@@ -22,7 +22,7 @@ import java.util.UUID;
  * Copy the 3x3 picture on the right onto the board on the left. Everyone gets the same three puzzles. Left-click a placed block to get it back.
  */
 class JigsawRush extends MiniGame {
-    private static final int PUZZLES = 3, SPACING = 11, BOARD_Z = 3;
+    private static final int PUZZLES = 2, SPACING = 11, BOARD_Z = 3;
     private static final Material[] PALETTE = {Material.RED_WOOL, Material.BLUE_WOOL, Material.LIME_WOOL,
             Material.YELLOW_WOOL, Material.ORANGE_WOOL, Material.PURPLE_WOOL, Material.CYAN_WOOL, Material.PINK_WOOL};
     private final List<Material[]> puzzles = new ArrayList<>();

@@ -19,7 +19,7 @@ class Bombardment extends MiniGame {
     private static final int RX = 12, RZ = 9;
     private static final int SHIP_Y = 18, SHIP_Z = -20;
     private static final int[] GUNS = {-8, -4, 0, 4, 8};
-    private static final int SUDDEN = 60 * 20, WAVE = 10 * 20;
+    private static final int SUDDEN = 25 * 20, WAVE = 10 * 20;
 
     /** A cannonball on its way: a block display flown along an arc, so it's always where you see it. */
     private static final class Ball {
@@ -116,7 +116,7 @@ class Bombardment extends MiniGame {
         if (sudden && (ticks - SUDDEN) % WAVE == WAVE / 2) {
             for (int i = 0; i < 12; i++) fire(false);
         }
-        int every = sudden ? 6 : Math.max(10, 24 - ticks / 100);
+        int every = sudden ? 6 : Math.max(10, 24 - ticks / 40);
         if (ticks % every == 0) fire(rnd.nextInt(3) == 0);
         fly();
         for (Player p : live()) if (p.getLocation().getY() < oy - 6) eliminate(p, "fell into the sea");
