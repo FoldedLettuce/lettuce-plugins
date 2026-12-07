@@ -43,8 +43,13 @@ final class MapsMenu implements Listener, TabExecutor {
     private final JavaPlugin plugin;
     private final NamespacedKey itemKey;
 
-    MapsMenu(JavaPlugin plugin) {
+    private static final String GUIDE = "?"; // slot marker, not a valid world name
+
+    private final BuildGuide guide;
+
+    MapsMenu(JavaPlugin plugin, BuildGuide guide) {
         this.plugin = plugin;
+        this.guide = guide;
         this.itemKey = new NamespacedKey(plugin, "maps_compass");
     }
 
@@ -125,6 +130,7 @@ final class MapsMenu implements Listener, TabExecutor {
     private void open(Player p) {
         Holder holder = new Holder();
         List<String> entries = new ArrayList<>();
+        if (hasPlots()) entries.add(GUIDE);
         entries.add(PLOTS_SPAWN);
         if (hasPlots()) entries.add(null);
         for (World w : mapWorlds()) {
@@ -136,6 +142,10 @@ final class MapsMenu implements Listener, TabExecutor {
         for (int i = 0; i < Math.min(size, entries.size()); i++) {
             String world = entries.get(i);
             holder.slots.put(i, world);
+            if (GUIDE.equals(world)) {
+                holder.inventory.setItem(i, item(Material.WRITABLE_BOOK, "How to Build", "New here? Start with this"));
+                continue;
+            }
             if (PLOTS_SPAWN.equals(world)) {
                 holder.inventory.setItem(i, item(Material.BRICKS, "Creative Plots", "Click to go to the plot world"));
                 continue;
@@ -161,7 +171,7 @@ final class MapsMenu implements Listener, TabExecutor {
             if (isCompass(stack)) return;
         }
         // recovery compass, because WorldEdit/FAWE use the normal compass as a teleport tool
-        ItemStack compass = item(Material.RECOVERY_COMPASS, "Maps", "Right click to pick a map");
+        ItemStack compass = item(Material.RECOVERY_COMPASS, "Maps", "Right click for maps and how to build");
         ItemMeta meta = compass.getItemMeta();
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
         compass.setItemMeta(meta);
@@ -198,7 +208,8 @@ final class MapsMenu implements Listener, TabExecutor {
         // run next tick, closing an inventory inside its own click event isn't safe
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             p.closeInventory();
-            if (PLOTS_SPAWN.equals(world)) p.teleportAsync(plotWorld().getSpawnLocation());
+            if (GUIDE.equals(world)) guide.open(p);
+            else if (PLOTS_SPAWN.equals(world)) p.teleportAsync(plotWorld().getSpawnLocation());
             else p.performCommand(world == null ? "plot home" : "mv tp " + world);
         });
     }

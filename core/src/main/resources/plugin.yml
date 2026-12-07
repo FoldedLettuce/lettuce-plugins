@@ -1,10 +1,10 @@
 name: LettuceCore
-version: 1.17.0
+version: 1.18.0
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
 author: FoldedLettuce
-softdepend: [LuckPerms, Essentials, EssentialsChat, TAB, TAB-Bridge, PlaceholderAPI, Multiverse-Core, PlotSquared, ServerSelectorX, Vault]
+softdepend: [WorldGuard, LuckPerms, Essentials, EssentialsChat, TAB, TAB-Bridge, PlaceholderAPI, Multiverse-Core, PlotSquared, ServerSelectorX, Vault]
 loadbefore: [ChestShop, BentoBox] # our economy has to be there when they look for it
 commands:
   lversion:
@@ -22,12 +22,22 @@ commands:
   maps:
     description: Pick a map to explore (/maps help)
     usage: /maps
+  guide:
+    description: How to get started building (Creative)
+    usage: /guide
+  lecterns:
+    description: Backed up lectern books (/lecterns help)
+    usage: /lecterns
+    permission: lettucecore.lecterns.admin
   sb:
     description: Show or hide the sidebar
     usage: /sb
 permissions:
   lettuce.updates:
     description: See Lettuce plugin versions and get told about updates on join
+    default: op
+  lettucecore.lecterns.admin:
+    description: Take lectern books and restore backups
     default: op
   lettucecore.maps.admin:
     description: Rename, re-icon and hide maps in /maps

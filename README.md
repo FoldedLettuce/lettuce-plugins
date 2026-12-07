@@ -18,6 +18,8 @@ Everything custom on the Lettuce MC network.
 |---|---|---|
 | `/help` | Core | Lists the Lettuce commands you can use (`/help 1` or `/help <topic>` is the normal help) |
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
+| `/guide` | Core | Creative's how-to-build menu, also in the `/maps` compass |
+| `/lecterns list\|restore\|give\|forget` | Core | Lobby and Games waiting area lecterns: anyone can read, only builders take the book, books are backed up to `plugins/LettuceCore/lecterns.yml`. Needs `lettucecore.lecterns.admin` |
 | `/sb` | Core | Show or hide the Lobby or Skyblock sidebar |
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
