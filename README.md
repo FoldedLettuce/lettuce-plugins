@@ -23,6 +23,7 @@ Everything custom on the Lettuce MC network.
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/chatfilter reload\|list\|add\|remove\|test` | Chat | Chat filter (`plugins/lettucechat/filter.txt` on the proxy). Needs `lettucechat.admin` |
+| `/sudo <player> <command, or c:message>` | Chat | Make anyone on the network run a command, or say something in chat. Needs `essentials.sudo` |
 | `/duty [override]` | Chat | Toggle the `admin` group (`lettucechat.duty`) or the `helper-duty` group (`lettucechat.duty.helper`), works network-wide. Can't be switched on during a game, except by admins with `/duty override`, which is announced on the server |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
@@ -66,6 +67,12 @@ only takes over on servers where Essentials isn't installed. Old Essentials mail
 permissions. `/kick /kickall /banip /tempbanip /unbanip /seen` are network wide in LettuceChat (`Moderation.java`).
 Nicknames and vanish are saved as LuckPerms meta (`lettuce-nick`, `lettuce-vanished`). All of it only takes over on
 servers where Essentials isn't installed.
+
+## Across servers
+
+`NetworkCommands.java` (Chat) and `Network.java` (Core) let `/tp /tphere /tpa /tpahere /gamemode /fly /god /speed
+/heal /feed /ext /rest /exp /nick /give /whois /playtime /getpos /kill /clearinventory /vanish` work on players on
+other servers, with network tab completion. `/invsee`, `/enderchest`, `/tpall`, `/tpaall` and money stay per server.
 
 ## Economy
 

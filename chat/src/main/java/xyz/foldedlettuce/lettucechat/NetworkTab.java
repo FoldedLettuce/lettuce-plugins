@@ -24,7 +24,7 @@ import net.kyori.adventure.text.Component;
  */
 final class NetworkTab {
     /** Highest rank first. Decides the order of the list. */
-    private static final List<String> RANKS = List.of("owner", "admin", "lettuce", "section-sup", "unit-sup",
+    private static final List<String> RANKS = List.of("owner", "admin", "helper-duty", "lettuce", "section-sup", "unit-sup",
             "team-member", "theatre-lead", "builder", "guest");
     private static final Set<String> PRIVATE = Set.of("survival1", "survival2");
     private static final Map<String, String> SUFFIX = Map.of(
@@ -109,10 +109,11 @@ final class NetworkTab {
             if (on.isEmpty() || !sees(viewer, on)) continue;
             if (p != viewer && LettuceChat.vanished(p.getUniqueId()) && !viewer.hasPermission("essentials.vanish.see")) continue;
             count++;
-            if (p.hasPermission("tab.staff")) staff++;
+            boolean helping = p.hasPermission("group.helper-duty");
+            if (helping || p.hasPermission("tab.staff")) staff++;
             UUID id = p.getUniqueId();
             shown.add(id);
-            Component name = text.apply(prefix.apply(p) + LettuceChat.shownName(p) + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8] " + ping(p.getPing()));
+            Component name = text.apply((helping ? "&8[&3Helper&8] " : "") + prefix.apply(p) + LettuceChat.shownName(p) + " &8[" + SUFFIX.getOrDefault(on, "&7" + on) + "&8] " + ping(p.getPing()));
             TabListEntry entry = list.getEntry(id).orElse(null);
             boolean same = on.equals(here);
             if (same) mine.remove(id); // the server itself manages this entry now
