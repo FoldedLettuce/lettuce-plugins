@@ -54,7 +54,7 @@ hider and taunts. Football practice and Zombies games where a round was skipped 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty and works in games too): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `partygames`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty, which in a game takes `/duty override`): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `partygames`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 

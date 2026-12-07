@@ -23,7 +23,7 @@ Everything custom on the Lettuce MC network.
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/chatfilter reload\|list\|add\|remove\|test` | Chat | Chat filter (`plugins/lettucechat/filter.txt` on the proxy). Needs `lettucechat.admin` |
-| `/duty` | Chat | Toggle the `admin` group (`lettucechat.duty`) or the `helper-duty` group (`lettucechat.duty.helper`), works everywhere including in games |
+| `/duty [override]` | Chat | Toggle the `admin` group (`lettucechat.duty`) or the `helper-duty` group (`lettucechat.duty.helper`), works network-wide. Can't be switched on during a game, except by admins with `/duty override`, which is announced on the server |
 | `/parkour`, `/pk` | Parkour | Start, reset, checkpoint, cancel, top times and course setup (`/parkour help`) |
 | `/cmdspy [on\|off\|status\|help]` | Chat | See commands other players run, on any server. Needs `lettucechat.commandspy`. Off until switched on |
 | `/lversion`, `/lver` | Core | Versions of every Lettuce plugin on this server, and which need updating. Needs `lettuce.updates`, which also gets an update notice on join |

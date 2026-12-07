@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.21.0";
+    static final String VERSION = "1.21.1";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =
@@ -751,15 +751,30 @@ public final class LettuceChat {
         log.info(p.getUsername() + " went " + (on ? "on" : "off") + " duty (" + group + ")");
     }
 
+    /** Everyone on the same server (players and spectators) hears about a mid-game duty override. */
+    private void announceOverride(Player p) {
+        log.info(p.getUsername() + " used /duty override during a game");
+        p.getCurrentServer().ifPresent(conn -> conn.getServer().getPlayersConnected().forEach(other ->
+                tell(other, "&c&l[Duty] &f" + p.getUsername() + " &ewent on duty during a game (override).")));
+    }
+
     /**
      * /duty toggles a LuckPerms group on yourself, network-wide: "admin" with lettucechat.duty,
-     * otherwise "helper-duty" with lettucechat.duty.helper.
+     * otherwise "helper-duty" with lettucechat.duty.helper. Going on duty inside a game is refused, except with
+     * /duty override (admins only), which tells everyone on that server.
      */
     private final class DutyCommand implements SimpleCommand {
         @Override
         public boolean hasPermission(Invocation inv) {
             return inv.source().hasPermission("lettucechat.duty")
                     || inv.source().hasPermission("lettucechat.duty.helper");
+        }
+
+        @Override
+        public java.util.List<String> suggest(Invocation inv) {
+            return inv.arguments().length <= 1 && inv.source().hasPermission("lettucechat.duty")
+                    ? matching(java.util.List.of("override"), inv.arguments())
+                    : java.util.List.of();
         }
 
         @Override
@@ -771,7 +786,24 @@ public final class LettuceChat {
             boolean full = p.hasPermission("lettucechat.duty");
             String group = full ? "admin" : "helper-duty";
             boolean onDuty = p.hasPermission("group." + group);
+            boolean playing = inGame.contains(p.getUniqueId());
+            String[] args = inv.arguments();
+            boolean override = args.length == 1 && args[0].equalsIgnoreCase("override");
+            if (args.length > 0 && !(override && full)) {
+                tell(p, full ? "&cUsage: /duty [override]" : "&cUsage: /duty");
+                return;
+            }
+            if (override && onDuty) {
+                tell(p, "&7You're already on duty. &f/duty &7turns it off.");
+                return;
+            }
+            if (!override && !onDuty && playing) {
+                tell(p, "&cYou can't go on duty during a game."
+                        + (full ? " &7Use &f/duty override &7(everyone on the server gets told)." : ""));
+                return;
+            }
             setDuty(p, !onDuty, group);
+            if (override && playing) announceOverride(p);
             tell(p, onDuty ? "&7Duty &cOFF&7. Back to regular perms."
                            : "&7Duty &aON&7. " + (full ? "Admin" : "Helper") + " perms active on every server.");
         }
