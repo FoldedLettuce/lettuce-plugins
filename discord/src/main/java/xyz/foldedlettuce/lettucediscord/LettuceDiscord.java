@@ -97,6 +97,7 @@ public final class LettuceDiscord {
     private volatile Bridge bridge;
     private volatile LogChannel everything, important;
     private volatile Sync sync;
+    private volatile AuditLog auditLog;
     private volatile Welcome welcome;
     private volatile PlayerBoard board;
     private final PlayerStats stats;
@@ -150,6 +151,7 @@ public final class LettuceDiscord {
         proxy.getScheduler().buildTask(this, () -> {
             if (everything != null) everything.flush();
             if (important != null) important.flush();
+            if (auditLog != null) auditLog.flush();
         }).delay(5, TimeUnit.SECONDS).repeat(3, TimeUnit.SECONDS).schedule();
         proxy.getScheduler().buildTask(this, () -> {
             if (sync != null) sync.run(whitelist.links());
@@ -442,6 +444,7 @@ public final class LettuceDiscord {
         workers = null;
         bridge = null;
         sync = null;
+        auditLog = null;
         welcome = null;
         board = null;
     }
@@ -509,16 +512,14 @@ public final class LettuceDiscord {
                 if (kv.length == 2 && kv[1].trim().matches("\\d{15,22}")) ranks.put(kv[0].trim(), kv[1].trim());
             }
             workers.execute(() -> {
-                List<String> guilds = new ArrayList<>(List.of(guild));
                 String other = "";
                 try {
                     if (!chat.isEmpty()) other = api.get("/channels/" + chat).getAsJsonObject().get("guild_id").getAsString();
                 } catch (RuntimeException e) {
                     log.warning("LettuceDiscord: couldn't find your private server: " + e.getMessage());
                 }
-                if (!other.isEmpty() && !other.equals(guild)) guilds.add(other);
                 String privateGuild = other;
-                sync = new Sync(api, guilds, () -> {
+                sync = new Sync(api, guild, other.equals(guild) ? "" : other, () -> {
                     java.util.Map<String, java.util.Map<String, String>> all = new java.util.HashMap<>();
                     all.put(guild, Setup.saved(rolesFile));
                     // rank-roles in the config is for the private server (or this one if there's only one)
@@ -528,9 +529,10 @@ public final class LettuceDiscord {
             });
             Bridge b = new Bridge(api, chat.matches("\\d{15,22}") ? chat : "", status, this::toGame, bridgeQueue, log);
             bridge = b;
-            // server messages (512) and their text (32768), only if chat is on
-            int intents = chat.isEmpty() ? 0 : 512 | 32768;
-            gateway = new Gateway("wss://gateway.discord.gg/?v=10&encoding=json", token, intents, (type, d) -> {
+            AuditLog audit = new AuditLog(api, guild, () -> Setup.saved(rolesFile).get("admin"), log);
+            auditLog = audit;
+            gateway = new Gateway("wss://gateway.discord.gg/?v=10&encoding=json", token, AuditLog.INTENTS, (type, d) -> {
+                audit.onEvent(type, d);
                 if (type.equals("MESSAGE_CREATE")) b.onMessage(d);
                 else tickets.onEvent(type, d);
             }, log);

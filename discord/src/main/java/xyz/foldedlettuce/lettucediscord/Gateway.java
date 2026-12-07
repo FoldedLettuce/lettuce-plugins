@@ -21,7 +21,7 @@ import java.util.logging.Logger;
  */
 final class Gateway {
     private final String url, token;
-    private final int intents;
+    private int intents;
     private final BiConsumer<String, JsonObject> events;
     private final Logger log;
     private final HttpClient http = HttpClient.newHttpClient();
@@ -166,7 +166,13 @@ final class Gateway {
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
             if (!stopped) thread.execute(() -> {
                 // retrying a bad token forever gets the token reset by Discord
-                if ((code == 4004 || code == 4014) && mine == generation) {
+                if (code == 4014 && (intents & 2) != 0 && mine == generation) {
+                    // better to run without join/leave logs than not at all
+                    intents &= ~2;
+                    log.warning("LettuceDiscord: turn on Server Members Intent in the Developer Portal, "
+                            + "member joins and leaves aren't logged until then");
+                    reconnect(mine, "refused the members intent");
+                } else if ((code == 4004 || code == 4014) && mine == generation) {
                     status = (code == 4004 ? "bad bot token. Fix it" : "turn on Message Content Intent in the Developer Portal")
                             + " and run /lettucediscord reload";
                     log.severe("LettuceDiscord: " + status);
