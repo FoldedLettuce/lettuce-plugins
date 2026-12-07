@@ -162,7 +162,9 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         money.help(p).forEach(p::sendMessage);
         // these live on the proxy, so they aren't in any server's plugin list
         if (p.hasPermission("lettucechat.duty") || p.hasPermission("lettucechat.duty.helper"))
-            p.sendMessage("§f/duty §7- toggle staff duty");
+            p.sendMessage(p.hasPermission("lettucechat.duty")
+                    ? "§f/duty [override] §7- toggle staff duty (override: go on during a game, announced)"
+                    : "§f/duty §7- toggle staff duty");
         if (p.hasPermission("lettucechat.mute")) {
             p.sendMessage("§f/mute <player> [time] §7- mute on every server");
             p.sendMessage("§f/unmute <player> §7- remove a mute");
