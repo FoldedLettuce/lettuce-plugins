@@ -62,7 +62,9 @@ With `require-link=true` (the default) an unlinked player is turned away with th
 
 - `/welcomepanel` posts join info, rules (`plugins/lettucediscord/rules.txt`) and stats, updated every minute.
 - `log-channel-id` gets chat, commands, joins, deaths and advancements from every server, private ones included.
-  `staff-channel-id` gets mutes, bans, restarts and servers going up or down. Keep both channels private.
+  `staff-channel-id` only gets the chat filter, mutes, bans, kicks, rank changes, `/duty override` and abusable commands
+  (give, gamemode, sudo, invsee, eco and the like). Server up/down, proxy restarts and account links go to the first one.
+  Keep both channels private.
 - `/ban <player> [time] [reason]`, `/unban <player>` (permission `lettucediscord.ban`).
 - Linked accounts (tickets, or `/link`) that are muted or banned are timed out in the public Discord (`guild-id`) only. `rank-roles` maps
   LuckPerms groups to roles. The bot needs Moderate Members and Manage Roles, with its role above theirs.
