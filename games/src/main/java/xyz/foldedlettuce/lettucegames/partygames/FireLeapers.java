@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * Everyone stands on a sandstone beam across a brick hall over lava. Lines of smoke race down the beam, faster every
- * wave. Jump them. Surviving wave 50 ties for first.
+ * wave. Jump them. Surviving wave 30 ties for first.
  */
 class FireLeapers extends MiniGame {
     private static final int HALF = 17, END = 22, WIDE = 11, DEPTH = 8, WAVES = 30;
