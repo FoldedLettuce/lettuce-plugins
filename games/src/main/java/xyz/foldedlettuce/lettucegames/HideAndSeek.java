@@ -66,6 +66,8 @@ public class HideAndSeek {
     private static final int SOLID_TICKS = 60;
     /** seconds between a hider's taunts */
     private static final int TAUNT_COOLDOWN = 20;
+    /** carries 96 blocks */
+    private static final float NOISE_VOLUME = 6f;
     /** how far a seeker's hit reaches, in blocks */
     private static final double REACH = 4.0;
     /** seconds a found hider waits, blind, before seeking */
@@ -236,7 +238,7 @@ public class HideAndSeek {
             return;
         }
         disguise.put(id, choices.get(ThreadLocalRandom.current().nextInt(choices.size())));
-        inv.setItem(0, named(Material.NAME_TAG, PICKER, "§7Choose what you'll look like.", "§7Only until the seekers are let go."));
+        inv.setItem(0, named(Material.NAME_TAG, PICKER, "§7Choose what you'll look like.", "§7Change it any time."));
         inv.setItem(1, named(Material.FIREWORK_STAR, TAUNT, "§7Make some noise so the seekers", "§7know you're out there."));
         inv.setItem(2, named(Material.CLOCK, ROTATE, "§7Turn your block, handy for", "§7stairs, logs and furnaces."));
         inv.setHeldItemSlot(3);
@@ -363,7 +365,7 @@ public class HideAndSeek {
 
     private void pick(Player p, Material type) {
         UUID id = p.getUniqueId();
-        if (!isHider(id) || released() || !choices.contains(type)) return;
+        if (!isHider(id) || !choices.contains(type)) return;
         disguise.put(id, type);
         turn.remove(id);
         if (solid.containsKey(id)) unsolidify(p, false);
@@ -574,13 +576,23 @@ public class HideAndSeek {
                 leaveRoom(p);
             }
         }
-        for (UUID id : hiders()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            if (p.getOpenInventory().getTopInventory().getHolder() instanceof Picker) p.closeInventory();
-            p.getInventory().setItem(0, null);
-        }
         m.broadcast(m.tag() + "§c§lThe seekers are out! §7Hiders, stay still. " + Msg.time(endAt - releaseAt) + " on the clock.");
+    }
+
+    /**
+     * Three rising bells. Volume above 1 is how far a sound carries (16 blocks each), and it fades over that distance,
+     * so a bigger number is also much louder at any given distance.
+     */
+    private void noise(Location at) {
+        float[] pitches = {1f, 1.3f, 1.7f};
+        for (int i = 0; i < pitches.length; i++) {
+            float pitch = pitches[i];
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (stopped || m.ended) return;
+                at.getWorld().playSound(at, "minecraft:block.note_block.bell", NOISE_VOLUME, pitch);
+                at.getWorld().playSound(at, "minecraft:block.note_block.pling", NOISE_VOLUME, pitch);
+            }, i * 6L);
+        }
     }
 
     /** Last minute: every hider makes a noise so the seekers have something to go on. */
@@ -589,7 +601,7 @@ public class HideAndSeek {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
             Location at = p.getLocation().add(0, 0.5, 0);
-            p.getWorld().playSound(at, "minecraft:block.note_block.bell", 2f, 1.5f);
+            noise(at);
             p.getWorld().spawnParticle(Particle.NOTE, at.clone().add(0, 0.8, 0), 3, 0.3, 0.2, 0.3, 1.0);
         }
         m.broadcast(m.tag() + "§eThe hiders make a noise!");
@@ -722,7 +734,8 @@ public class HideAndSeek {
         int n = taunts.merge(id, 1, Integer::sum);
         Location at = p.getLocation().add(0, 0.5, 0);
         World w = p.getWorld();
-        w.playSound(at, "minecraft:entity.firework_rocket.blast", 2f, 1f);
+        noise(at);
+        w.playSound(at, "minecraft:entity.firework_rocket.large_blast", NOISE_VOLUME, 1f);
         w.spawnParticle(Particle.FIREWORK, at.clone().add(0, 0.6, 0), 20, 0.2, 0.3, 0.2, 0.05);
         if (m.counted()) plugin.stats().add(id, m.name(id), m.mode.key, Stats.Stat.TAUNTS, 1);
         m.broadcast(m.tag() + m.colored(id) + " §6taunted! §7(" + n + ")");
@@ -747,10 +760,6 @@ public class HideAndSeek {
 
     public void openPicker(Player p) {
         if (!isHider(p.getUniqueId())) return;
-        if (released()) {
-            p.sendActionBar("§cToo late to change, the seekers are out.");
-            return;
-        }
         Picker holder = new Picker(choices);
         Material now = disguise.get(p.getUniqueId());
         for (int i = 0; i < choices.size() && i < 54; i++) {

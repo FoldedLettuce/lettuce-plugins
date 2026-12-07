@@ -114,7 +114,7 @@ Arenas are set up like Survival Games maps, through `/lg oitc` (`edit`, `middle`
 
 ## Hide and Seek
 
-Hive style. Hiders pick a block during the 10 second countdown (right-click the name tag) and walk around as that block.
+Hive style. Hiders walk around disguised as a block, and can change which one at any point (right-click the name tag).
 Standing still for 3 seconds makes a hider **solid**: they snap into the block grid and look like a real block to
 everyone else. Pressing a movement key breaks out of it, being stepped on or bumped doesn't. Hiders see themselves as
 their block, and can turn it (clock item or F). Seekers wait blind at their spot for the hiding time, are moved to the
