@@ -30,6 +30,8 @@ public final class LettuceCore extends JavaPlugin implements Listener {
     private Social social;
     private Admin admin;
     private Money money;
+    private Lecterns lecterns;
+    private BuildGuide guide;
 
     @Override
     public void onDisable() {
@@ -69,7 +71,15 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         }
         new FilterListener().start(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
-        MapsMenu maps = new MapsMenu(this);
+        lecterns = new Lecterns(this);
+        getCommand("lecterns").setExecutor(lecterns);
+        getCommand("lecterns").setTabCompleter(lecterns);
+        lecterns.start();
+        guide = new BuildGuide(this);
+        getCommand("guide").setExecutor(guide);
+        getCommand("guide").setTabCompleter(guide);
+        if (guide.available()) getServer().getPluginManager().registerEvents(guide, this);
+        MapsMenu maps = new MapsMenu(this, guide);
         getCommand("maps").setExecutor(maps);
         getCommand("maps").setTabCompleter(maps);
         if (MapsMenu.available(this)) getServer().getPluginManager().registerEvents(maps, this);
@@ -157,6 +167,8 @@ public final class LettuceCore extends JavaPlugin implements Listener {
             if (plugin == null || !plugin.isEnabled()) continue;
             for (Map.Entry<String, Map<String, Object>> c : ((JavaPlugin) plugin).getDescription().getCommands().entrySet()) {
                 if (c.getKey().equals("maps") && !MapsMenu.available(this)) continue;
+                if (c.getKey().equals("guide") && !guide.available()) continue;
+                if (c.getKey().equals("lecterns") && !lecterns.active()) continue;
                 if (c.getKey().equals("sb") && !sidebar.hasSidebar()) continue;
                 Object perm = c.getValue().get("permission");
                 // "a;b" means either one, the same way the server reads it
