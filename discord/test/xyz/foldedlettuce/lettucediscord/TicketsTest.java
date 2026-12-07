@@ -92,6 +92,19 @@ public final class TicketsTest {
         click(t, "50", "sure:Steve_1:ban");
         check(listed.equals(List.of("ban Steve_1")), "then bans");
 
+        calls.clear();
+        channels = "[]";
+        submit(t, "42", "staff:0", "Steve", "daily", "a month", "none");
+        check(seen("next:1") && !seen("POST /guilds/1/channels"), "page 1 is saved");
+        click(t, "42", "next:1");
+        check(seen("form:staff:1"), "continue opens page 2");
+        submit(t, "42", "staff:1", "why", "help", "good", "");
+        submit(t, "42", "staff:2", "a", "b", "c", "d", "e");
+        check(seen("\"topic\":\"ticket:42:staff\"") && seen("A staff member is abusing perms"), "application opens a ticket");
+        calls.clear();
+        submit(t, "43", "staff:2", "a", "b", "c", "d", "e");
+        check(!seen("POST /guilds/1/channels") && seen("got lost"), "no half applications");
+
         PlayerBoard board = new PlayerBoard(null, null, () -> List.of(new PlayerBoard.Entry("a_b", "1234abcd", "games",
                 List.of("guest"), List.of("lobby"), "99", 5, 5, 3700, 2, "MUTED")), Logger.getLogger("test"));
         String shown = board.message().toString();

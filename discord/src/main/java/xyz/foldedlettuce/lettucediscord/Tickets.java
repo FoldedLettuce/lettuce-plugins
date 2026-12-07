@@ -40,9 +40,29 @@ final class Tickets {
             new Type("appeal", "Mute / Ban Appeal", "⚖️", List.of(
                     new Question("Minecraft username", false, true, ""),
                     new Question("Why should it be lifted?", true, true, ""))),
+            new Type("staff", "Staff Application", "📋", List.of(
+                    new Question("Minecraft username", false, true, ""),
+                    new Question("How often are you usually on?", false, true, ""),
+                    new Question("How long have you played with us?", false, true, ""),
+                    new Question("Past staff or leadership experience?", true, true, ""),
+                    new Question("Why do you want to be staff?", true, true, ""),
+                    new Question("What would you want to help with?", true, true, ""),
+                    new Question("What makes a good staff member?", true, true, ""),
+                    new Question("Anything else we should know?", true, false, ""),
+                    new Question("Two players are arguing in chat. You?", true, true, ""),
+                    new Question("A friend of yours is breaking rules. You?", true, true, ""),
+                    new Question("Someone says their build got griefed. You?", true, true, ""),
+                    new Question("A staff member is abusing perms. You?", true, true, ""),
+                    new Question("You're not sure if a rule was broken. You?", true, true, ""))),
             new Type("other", "Something Else", "💬", List.of(
                     new Question("What's up?", true, true, ""))));
 
+    /** Questions on each page of a long form. Discord only fits 5 in one. */
+    private static final int[] STAFF_PAGES = {4, 4, 5};
+    /** Discord caps a whole embed at 6000 characters, so 13 answers have to be shorter than usual. */
+    private static final int STAFF_ANSWER = 350;
+    /** answers from the pages done so far, by Discord user. A proxy restart forgets half-filled applications. */
+    private final java.util.Map<String, List<String>> drafts = new ConcurrentHashMap<>();
     static final int MAX_OPEN = 3;
     static final String CATEGORY = "Tickets", LOG_CHANNEL = "ticket-logs";
     private static final Pattern PLAYER = Pattern.compile("\\.?[A-Za-z0-9_]{3,16}");
@@ -195,7 +215,10 @@ final class Tickets {
             respond(d, 9, linkForm());
         } else if (id.startsWith("open:")) {
             Type type = type(id.substring(5));
-            if (type != null) respond(d, 9, modal(type));
+            if (type != null) respond(d, 9, modal(type, 0));
+        } else if (id.startsWith("next:")) {
+            int page = Integer.parseInt(id.substring(5));
+            respond(d, 9, modal(type("staff"), page));
         } else if (id.startsWith("close:") || id.startsWith("confirm:")) {
             String opener = id.substring(id.indexOf(':') + 1);
             if (!user.equals(opener) && !user.equals(ownerId)) {
@@ -248,12 +271,33 @@ final class Tickets {
             }
             return;
         }
-        Type type = type(data.get("custom_id").getAsString().replaceFirst("^form:", ""));
+        String[] form = data.get("custom_id").getAsString().split(":");
+        Type type = form.length < 2 ? null : type(form[1]);
         if (type == null) return;
         List<String> answers = new ArrayList<>();
         for (JsonElement row : data.getAsJsonArray("components")) {
             JsonObject input = row.getAsJsonObject().getAsJsonArray("components").get(0).getAsJsonObject();
             answers.add(input.get("value").getAsString().trim());
+        }
+        if (type.id().equals("staff")) {
+            int page = form.length > 2 ? Integer.parseInt(form[2]) : 0, before = 0;
+            for (int i = 0; i < page; i++) before += STAFF_PAGES[i];
+            List<String> all = new ArrayList<>(page == 0 ? List.of() : drafts.getOrDefault(user, List.of()));
+            if (all.size() < before) {
+                reply(d, "That application got lost. Press Staff Application to start again.");
+                return;
+            }
+            all = new ArrayList<>(all.subList(0, before));
+            all.addAll(answers);
+            if (page + 1 < STAFF_PAGES.length) {
+                drafts.put(user, all);
+                JsonObject m = obj("content", "Page " + (page + 1) + " of " + STAFF_PAGES.length + " saved.", "flags", EPHEMERAL);
+                m.add("components", rows(List.of(button("next:" + (page + 1), "Continue", 1, null))));
+                respond(d, 4, m);
+                return;
+            }
+            drafts.remove(user);
+            answers = all;
         }
         respond(d, 5, obj("flags", EPHEMERAL)); // "thinking...", channel setup can take more than 3 seconds
         if (!busy.add(user)) {
@@ -544,16 +588,20 @@ final class Tickets {
         return m;
     }
 
-    private static JsonObject modal(Type type) {
+    private static JsonObject modal(Type type, int page) {
+        boolean staff = type.id().equals("staff");
+        int from = 0;
+        for (int p = 0; staff && p < page; p++) from += STAFF_PAGES[p];
         JsonArray rows = new JsonArray();
         int i = 0;
-        for (Question q : type.questions()) {
+        for (Question q : type.questions().subList(from, staff ? from + STAFF_PAGES[page] : type.questions().size())) {
             JsonObject input = obj("type", 4, "custom_id", "q" + i++, "label", q.label(), "style", q.longAnswer() ? 2 : 1,
-                    "required", q.required(), "max_length", q.longAnswer() ? 1000 : 100);
+                    "required", q.required(), "max_length", q.longAnswer() ? (staff ? STAFF_ANSWER : 1000) : 100);
             if (!q.hint().isEmpty()) input.addProperty("placeholder", q.hint());
             rows.add(row(List.of(input)));
         }
-        JsonObject m = obj("custom_id", "form:" + type.id(), "title", type.label());
+        JsonObject m = obj("custom_id", "form:" + type.id() + (staff ? ":" + page : ""),
+                "title", type.label() + (staff ? " (" + (page + 1) + "/" + STAFF_PAGES.length + ")" : ""));
         m.add("components", rows);
         return m;
     }

@@ -1,6 +1,6 @@
 # LettuceDiscord
 
-Velocity plugin that runs the Lettuce MC Discord bot. Its first feature is private tickets: Get Whitelisted, Report an Issue, Suggestion,
+Velocity plugin that runs the Lettuce MC Discord bot. Its first feature is private tickets: Get Whitelisted, Report an Issue, Suggestion, Staff Application,
 Report a Player, Mute / Ban Appeal and Something Else.
 
 ## Setup
@@ -18,6 +18,7 @@ Report a Player, Mute / Ban Appeal and Something Else.
 
 - Each ticket is a private channel under **Tickets**, seen by the opener, the owner and server admins.
 - One open ticket per type, three in total per person.
+- Staff Application is 13 questions over three form pages. A proxy restart forgets half-filled ones.
 - Closing saves a transcript to a private **#ticket-logs** channel, then deletes the ticket.
 - **Approve & whitelist** (owner only, Java names only) runs `whitelist add` on the Lobby using the panel
   settings in `plugins/lettucesleep/config.properties`.
