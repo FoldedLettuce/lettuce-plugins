@@ -596,6 +596,8 @@ public class GameListener implements Listener {
 
     @EventHandler
     public void onSpawn(CreatureSpawnEvent e) {
+        // armor stands count as creatures but are decoration: WorldGuard decides who may place them
+        if (e.getEntity() instanceof org.bukkit.entity.ArmorStand) return;
         if (isLobby(e.getLocation().getWorld()) && !e.getSpawnReason().name().equals("CUSTOM")
                 && !e.getSpawnReason().name().equals("COMMAND") && !e.getSpawnReason().name().equals("SPAWNER_EGG")) {
             e.setCancelled(true);
