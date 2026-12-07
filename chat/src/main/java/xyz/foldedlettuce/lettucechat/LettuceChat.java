@@ -78,7 +78,7 @@ public final class LettuceChat {
             "skyblock", "Skyblock",
             "games", "Games",
             "creative", "Creative");
-    static final String VERSION = "1.22.0";
+    static final String VERSION = "1.22.1";
     private static final Pattern WEBHOOK_URL = Pattern.compile(
             "https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+(?:\\?.*)?");
     private static final String USER_AGENT =

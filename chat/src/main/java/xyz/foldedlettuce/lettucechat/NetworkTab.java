@@ -109,7 +109,8 @@ final class NetworkTab {
             if (on.isEmpty() || !sees(viewer, on)) continue;
             if (p != viewer && LettuceChat.vanished(p.getUniqueId()) && !viewer.hasPermission("essentials.vanish.see")) continue;
             count++;
-            boolean helping = p.hasPermission("group.helper-duty");
+            // admin's wildcard also matches group.helper-duty, so rule admins out
+            boolean helping = p.hasPermission("group.helper-duty") && !p.hasPermission("group.admin");
             if (helping || p.hasPermission("tab.staff")) staff++;
             UUID id = p.getUniqueId();
             shown.add(id);
