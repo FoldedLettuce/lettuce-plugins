@@ -1,6 +1,7 @@
 package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Spider;
 import org.bukkit.potion.PotionEffect;
@@ -20,7 +21,7 @@ import java.util.UUID;
  * in the middle. A bite takes 6 health, so the fourth one kills.
  */
 class SpiderMaze extends MiniGame {
-    private static final double TOWER_X = 45, TOWER_Z = 2099, TOWER_R = 3.5;
+    private static final double TOWER_X = 45, TOWER_Z = 2099, TOWER_R = 12;
     /** the walkable part of the map */
     private static final int X0 = -26, Z0 = 2028, SIZE = 146, LOW = 4, HIGH = 6;
     private static final int RELEASE = 60;
@@ -144,6 +145,33 @@ class SpiderMaze extends MiniGame {
         }
     }
 
+    /** Takes the cages apart. A spider that still can't walk to its gate is put on it. */
+    private void openCages() {
+        for (Hunter h : hunters) {
+            org.bukkit.block.Block at = h.spider.getLocation().getBlock();
+            for (int x = -2; x <= 2; x++) {
+                for (int y = 0; y <= 2; y++) {
+                    for (int z = -2; z <= 2; z++) {
+                        org.bukkit.block.Block b = at.getRelative(x, y, z);
+                        String n = b.getType().name();
+                        if (b.getType() == Material.IRON_BARS || n.endsWith("_FENCE") || n.endsWith("_FENCE_GATE")) {
+                            b.setType(Material.AIR, false);
+                        }
+                    }
+                }
+            }
+        }
+        scan();
+        for (Hunter h : hunters) {
+            Player prey = org.bukkit.Bukkit.getPlayer(h.prey);
+            if (prey == null || !playing(prey)) continue;
+            short[][] d = field(prey.getLocation());
+            Location l = h.spider.getLocation();
+            int x = l.getBlockX() - X0, z = l.getBlockZ() - Z0;
+            if (d != null && (!walkable(x, z) || d[x][z] == 0)) h.spider.teleport(prey.getLocation());
+        }
+    }
+
     private boolean walkable(int x, int z) {
         return x >= 0 && z >= 0 && x < SIZE && z < SIZE && floor[x][z] > 0;
     }
@@ -215,11 +243,16 @@ class SpiderMaze extends MiniGame {
     @Override
     protected void tick() {
         if (floor == null) scan();
-        if (ticks == RELEASE) game.say("§eThe spiders have been released!");
+        if (ticks == RELEASE) {
+            openCages();
+            game.say("§eThe spiders have been released!");
+        }
         for (Player p : live()) {
             Location l = p.getLocation();
             score.put(p.getUniqueId(), -Math.hypot(l.getX() - TOWER_X, l.getZ() - TOWER_Z));
-            if (Math.abs(l.getX() - TOWER_X) <= TOWER_R && Math.abs(l.getZ() - TOWER_Z) <= TOWER_R) {
+            // only the iron pressure plates in the middle count
+            if (l.getBlock().getType() == Material.HEAVY_WEIGHTED_PRESSURE_PLATE
+                    && Math.hypot(l.getX() - TOWER_X, l.getZ() - TOWER_Z) <= TOWER_R) {
                 finishWith(p, game.name(p.getUniqueId()) + " §ehas finished the maze.");
                 p.removePotionEffect(PotionEffectType.SPEED);
                 sound(p, "entity.player.levelup", 1f, 1f);
@@ -227,6 +260,7 @@ class SpiderMaze extends MiniGame {
             }
         }
         if (ticks < RELEASE) return;
+        if (ticks == RELEASE) for (Player p : live()) bittenAt.put(p.getUniqueId(), ticks + 20);
         List<Player> live = live();
         // one distance map a tick is plenty, and cheap
         if (!live.isEmpty()) {

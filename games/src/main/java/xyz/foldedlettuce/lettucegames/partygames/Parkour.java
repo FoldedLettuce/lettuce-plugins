@@ -1,6 +1,7 @@
 package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
@@ -44,6 +45,20 @@ class Parkour extends MiniGame {
     @Override
     protected void begin(Player p) {
         p.setWalkSpeed(SPEED);
+        openGate();
+    }
+
+    /** The mossy wall across the start. The map is placed fresh each time, so it comes back. */
+    private void openGate() {
+        for (int x = (int) Math.floor(START_X) - 8; x < Math.floor(START_X); x++) {
+            for (int y = 7; y <= 9; y++) {
+                for (int z = (int) Math.floor(MID_Z) - 3; z <= Math.floor(MID_Z) + 3; z++) {
+                    if (w.getBlockAt(x, y, z).getType().name().startsWith("MOSSY_")) {
+                        w.getBlockAt(x, y, z).setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
     }
 
     @Override

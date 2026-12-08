@@ -46,7 +46,7 @@ public enum Kind {
             "",
             "Tip: Mining with the correct tool really helps!"),
     LAWN_MOOWER("Lawn Moower", Material.SHORT_GRASS, MiniGame.Style.SCORE, 60, 1, LawnMoower::new,
-            "Goal: Mow as much grass as possible!",
+            "Goal: Break as much grass as possible!",
             "",
             "Moooooooo!"),
     MINECART_RACING("Minecart Racing", Material.MINECART, MiniGame.Style.RACE, 45, 1, MinecartRacing::new,

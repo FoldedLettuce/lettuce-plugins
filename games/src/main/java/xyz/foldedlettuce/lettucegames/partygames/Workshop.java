@@ -232,7 +232,10 @@ class Workshop extends MiniGame {
             sound(p, "entity.villager.no", 1f, 1f);
             return;
         }
-        held.setAmount(held.getAmount() - 1);
+        // a clean start for the next order (armor stays on)
+        p.getInventory().setStorageContents(new ItemStack[p.getInventory().getStorageContents().length]);
+        p.getInventory().setItemInOffHand(null);
+        p.setItemOnCursor(null);
         s.done++;
         score.put(p.getUniqueId(), (double) s.done);
         particle(Particle.HAPPY_VILLAGER, s.foreman.getLocation().add(0, 1.5, 0), 15, 0.5);
