@@ -378,6 +378,7 @@ public class LettuceGames extends JavaPlugin {
         setScale(p, 1.0);
         setLocatorRange(p, null);
         p.setFreezeTicks(0);
+        p.setWalkSpeed(0.2f);
         p.closeInventory();
         p.getInventory().clear();
         for (PotionEffect e : new ArrayList<>(p.getActivePotionEffects())) p.removePotionEffect(e.getType());
