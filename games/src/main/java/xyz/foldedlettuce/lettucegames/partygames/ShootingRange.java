@@ -26,20 +26,26 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Targets cross four rows: zombies 1, skeletons 2, armored zombies 3, armored skeletons 5. TNT zombies give two
- * exploding arrows. Most points when time runs out.
+ * Targets run back and forth along four lanes: zombies 1, skeletons 2, armored zombies 10, armored skeletons 20. A TNT
+ * zombie gives two exploding arrows. First to 60 wins.
  */
 class ShootingRange extends MiniGame {
-    private static final int HALF = 22;
+    private static final int GOAL = 60, MOST = 40;
+    private static final double[] LANE_X = {1102.5, 1108.5, 1114.5, 1120.5};
+    private static final int[] LANE_Y = {31, 29, 27, 25};
+    private static final double MIN_Z = 716, MAX_Z = 750;
 
     private static final class Target {
         final LivingEntity mob;
+        final String name;
         final int points;
         final boolean tnt;
-        final double speed;
+        /** blocks a tick along z, flipped at the ends */
+        double speed;
 
-        Target(LivingEntity mob, int points, boolean tnt, double speed) {
+        Target(LivingEntity mob, String name, int points, boolean tnt, double speed) {
             this.mob = mob;
+            this.name = name;
             this.points = points;
             this.tnt = tnt;
             this.speed = speed;
@@ -57,50 +63,41 @@ class ShootingRange extends MiniGame {
     @Override public Kind kind() { return Kind.SHOOTING_RANGE; }
 
     @Override
-    protected void build() {
-        int half = Math.max(6, players.size() * 2);
-        fill(-half, -1, -2, half, -1, 1, Material.SPRUCE_PLANKS);
-        fill(-half, 0, 2, half, 0, 2, Material.SPRUCE_FENCE);
-        fill(-HALF - 3, -1, 3, HALF + 3, -1, 32, Material.GRASS_BLOCK);
-        fill(-HALF - 3, 0, 33, HALF + 3, 9, 33, Material.STONE_BRICKS);
-        walls(-HALF - 3, 3, HALF + 3, 33, 0, 3, Material.STONE_BRICKS);
-        fill(-HALF - 2, 0, 3, HALF + 2, 3, 3, Material.AIR);
-        for (int lane = 0; lane < 4; lane++) {
-            int z = 10 + lane * 5;
-            if (lane == 0) fill(-HALF - 2, -1, z, HALF + 2, -1, z, Material.COARSE_DIRT);
-            else fill(-HALF - 2, 0, z, HALF + 2, lane - 1, z, Material.SPRUCE_PLANKS);
-        }
-    }
+    protected void build() {}
 
     @Override
     protected Location spawn(int i, int n) {
-        Location l = at(rowX(i, n, 2), 0, 0);
-        l.setYaw(0f);
-        return l;
+        // fifteen places along the firing line, spread out when there are few players
+        int step = Math.max(1, 15 / Math.max(1, n));
+        int slot = n <= 15 ? (14 - (n - 1) * step) / 2 + i * step : i % 15;
+        return spot(1141.5, 30, 720.5 + slot * 2, 90f, 0f);
     }
 
     @Override
     protected Location viewpoint() {
-        return new Location(w, ox + 0.5, oy + 6, oz - 5.5, 0f, 15f);
+        return spot(1141.5, 38, 733.5, 90f, 20f);
+    }
+
+    @Override
+    protected void ready(Player p, int i) {
+        ItemStack bow = item(Material.BOW, "§fBow");
+        bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+        p.getInventory().setItem(0, bow);
+    }
+
+    @Override
+    protected void introTick(int left) {
+        if (left <= 6) spawnTarget();
     }
 
     @Override
     protected void begin(Player p) {
-        ItemStack bow = item(Material.BOW, "§fRange Bow");
-        bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
-        p.getInventory().setItem(0, bow);
-        p.getInventory().setItem(9, new ItemStack(Material.ARROW));
-    }
-
-    @Override
-    protected String yourLine(UUID id) {
-        return "§fPoints: §a" + fmt(score.getOrDefault(id, 0.0))
-                + (explosive.getOrDefault(id, 0) > 0 ? " §c§lTNT x" + explosive.get(id) : "");
+        p.getInventory().setItem(1, new ItemStack(Material.ARROW));
     }
 
     @Override
     protected void tick() {
-        if (ticks % 12 == 0 && targets.size() < 14) spawnTarget();
+        if (ticks % 14 == 0 && targets.size() < MOST) spawnTarget();
         List<UUID> gone = new ArrayList<>();
         for (Map.Entry<UUID, Target> en : targets.entrySet()) {
             Target t = en.getValue();
@@ -108,12 +105,14 @@ class ShootingRange extends MiniGame {
                 gone.add(en.getKey());
                 continue;
             }
-            Location l = t.mob.getLocation().add(t.speed, 0, 0);
-            if (Math.abs(l.getX() - ox) > HALF + 1) {
-                t.mob.remove();
-                gone.add(en.getKey());
-                continue;
+            Location l = t.mob.getLocation();
+            double z = l.getZ() + t.speed;
+            if (z < MIN_Z || z > MAX_Z) {
+                t.speed = -t.speed;
+                z = Math.max(MIN_Z, Math.min(MAX_Z, z));
             }
+            l.setZ(z);
+            l.setYaw(t.speed > 0 ? 0f : 180f);
             t.mob.teleport(l);
         }
         gone.forEach(targets::remove);
@@ -121,58 +120,34 @@ class ShootingRange extends MiniGame {
 
     private void spawnTarget() {
         int roll = rnd.nextInt(100);
-        int dir = rnd.nextBoolean() ? 1 : -1;
-        Class<? extends LivingEntity> cls = Zombie.class;
-        int pts = 1, lane = 0;
-        double speed = 0.08;
-        boolean tnt = false, armored = false;
-        if (roll >= 40 && roll < 68) {
-            cls = Skeleton.class;
-            pts = 2;
-            lane = 1;
-            speed = 0.14;
-        } else if (roll >= 68 && roll < 80) {
-            tnt = true;
-            pts = 0;
-            lane = rnd.nextInt(4);
-            speed = 0.18;
-        } else if (roll >= 80 && roll < 93) {
-            armored = true;
-            pts = 3;
-            lane = 2;
-            speed = 0.25;
-        } else if (roll >= 93) {
-            cls = Skeleton.class;
-            armored = true;
-            pts = 5;
-            lane = 3;
-            speed = 0.4;
-        }
-        // four rows, the valuable ones furthest back, each on a higher step so the front rows don't hide them
-        Location l = at(-dir * HALF, lane, 10 + lane * 5);
-        l.setYaw(dir > 0 ? -90f : 90f);
-        boolean isTnt = tnt, isArmored = armored;
-        int worth = pts;
+        boolean skeleton = roll >= 57 && roll < 79 || roll >= 97;
+        boolean armored = roll >= 79 && roll < 93 || roll >= 97;
+        boolean tnt = roll >= 93 && roll < 97;
+        String name = (armored ? "Armored " : "") + (skeleton ? "Skeleton" : "Zombie");
+        int points = armored ? (skeleton ? 20 : 10) : skeleton ? 2 : 1;
+        // blocks a second
+        double speed = (tnt ? 9 : armored ? (skeleton ? 8 : 7) : skeleton ? 4 : 2) / 20.0;
+        int lane = rnd.nextInt(4);
+        boolean forward = rnd.nextBoolean();
+        Location l = spot(LANE_X[lane], LANE_Y[lane], forward ? MIN_Z : MAX_Z, forward ? 0f : 180f, 0f);
+        Class<? extends LivingEntity> cls = skeleton ? Skeleton.class : Zombie.class;
         LivingEntity mob = spawn(l, cls, m -> {
             m.setAI(false);
             m.setSilent(true);
             m.setGravity(false);
             m.setRemoveWhenFarAway(false);
             if (m instanceof Zombie zb) zb.setAdult();
-            if (m.getEquipment() != null) {
-                m.getEquipment().clear();
-                if (isTnt) m.getEquipment().setHelmet(new ItemStack(Material.TNT));
-                if (isArmored) {
-                    m.getEquipment().setHelmet(new ItemStack(Material.GOLDEN_HELMET));
-                    m.getEquipment().setChestplate(new ItemStack(Material.GOLDEN_CHESTPLATE));
-                    m.getEquipment().setLeggings(new ItemStack(Material.GOLDEN_LEGGINGS));
-                    m.getEquipment().setBoots(new ItemStack(Material.GOLDEN_BOOTS));
-                }
+            if (m.getEquipment() == null) return;
+            m.getEquipment().clear();
+            if (tnt) m.getEquipment().setHelmet(new ItemStack(Material.TNT));
+            if (armored) {
+                m.getEquipment().setHelmet(new ItemStack(Material.GOLDEN_HELMET));
+                m.getEquipment().setChestplate(new ItemStack(Material.GOLDEN_CHESTPLATE));
+                m.getEquipment().setLeggings(new ItemStack(Material.GOLDEN_LEGGINGS));
+                m.getEquipment().setBoots(new ItemStack(Material.GOLDEN_BOOTS));
             }
-            m.setCustomName(isTnt ? "§c§lTNT" : (isArmored ? "§6§l+" : "§e+") + worth);
-            m.setCustomNameVisible(true);
         });
-        targets.put(mob.getUniqueId(), new Target(mob, pts, tnt, speed * dir));
+        targets.put(mob.getUniqueId(), new Target(mob, name, points, tnt, forward ? speed : -speed));
     }
 
     @Override
@@ -192,41 +167,32 @@ class ShootingRange extends MiniGame {
         Player shooter = owner(arrow.getShooter());
         boolean boom = explosiveArrows.remove(arrow.getUniqueId());
         Location at = arrow.getLocation();
-        if (e.getHitEntity() == null || !targets.containsKey(e.getHitEntity().getUniqueId())) {
-            arrow.remove();
-            if (boom && shooter != null) blast(shooter, at);
-            return;
-        }
-        e.setCancelled(true);
+        Entity struck = e.getHitEntity();
+        if (struck != null) e.setCancelled(true);
         arrow.remove();
         if (shooter == null || !playing(shooter)) return;
-        hit(shooter, targets.remove(e.getHitEntity().getUniqueId()));
+        if (struck != null) hit(shooter, targets.remove(struck.getUniqueId()));
         if (boom) blast(shooter, at);
     }
 
     private void blast(Player shooter, Location at) {
         particle(Particle.EXPLOSION, at, 1, 0);
-        sound(at, "entity.generic.explode", 0.8f, 1.3f);
-        for (Entity e : at.getWorld().getNearbyEntities(at, 3, 3, 3)) {
-            Target t = targets.remove(e.getUniqueId());
-            if (t != null) hit(shooter, t);
-        }
+        for (Entity e : at.getWorld().getNearbyEntities(at, 3, 3, 3)) hit(shooter, targets.remove(e.getUniqueId()));
     }
 
     private void hit(Player shooter, Target t) {
-        if (t == null) return;
+        if (t == null || !playing(shooter)) return;
         Location l = t.mob.getLocation();
         t.mob.remove();
-        particle(Particle.CRIT, l.add(0, 0.5, 0), 10, 0.3);
+        particle(Particle.CRIT, l.add(0, 0.8, 0), 10, 0.3);
+        sound(shooter, "entity.arrow.hit_player", 1f, 1f);
         if (t.tnt) {
             explosive.merge(shooter.getUniqueId(), 2, Integer::sum);
-            shooter.sendTitle("", "§c§l2 EXPLODING ARROWS", 0, 25, 5);
-            sound(shooter, "entity.tnt.primed", 1f, 1f);
             return;
         }
         add(shooter.getUniqueId(), t.points);
-        sound(shooter, "entity.arrow.hit_player", 1f, t.points >= 3 ? 1.8f : 1.2f);
-        shooter.sendActionBar("§a+" + t.points + " §7(" + fmt(score.get(shooter.getUniqueId())) + ")");
+        shooter.sendMessage("§eYou hit a §c" + t.name + " §eand earned §a" + t.points + " §epoint" + (t.points == 1 ? "!" : "s!"));
+        if (score.get(shooter.getUniqueId()) >= GOAL) end();
     }
 
     @Override
@@ -235,12 +201,11 @@ class ShootingRange extends MiniGame {
         if (e instanceof EntityDamageByEntityEvent && targets.containsKey(e.getEntity().getUniqueId())) e.setCancelled(true);
     }
 
-    /** Players are held behind the counter here: barrier walls would stop their arrows. */
+    /** Players are held on the firing line. */
     @Override
     protected Location onMove(Player p, Location from, Location to) {
-        int half = Math.max(6, players.size() * 2);
-        double x = Math.max(ox - half + 0.3, Math.min(ox + half + 0.7, to.getX()));
-        double z = Math.max(oz - 1.7, Math.min(oz + 1.7, to.getZ()));
+        double x = Math.max(1140.3, Math.min(1143.7, to.getX()));
+        double z = Math.max(719.3, Math.min(749.7, to.getZ()));
         if (x == to.getX() && z == to.getZ()) return null;
         Location held = to.clone();
         held.setX(x);

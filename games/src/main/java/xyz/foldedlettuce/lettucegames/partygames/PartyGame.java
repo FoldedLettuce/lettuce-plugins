@@ -575,6 +575,7 @@ public class PartyGame {
                 }
                 if (phaseTicks % 20 == 0) {
                     int left = (INTRO - phaseTicks) / 20;
+                    if (left >= 1 && current != null) current.introTick(left);
                     if (left >= 1 && left <= 5) {
                         for (Player p : online()) p.playSound(p.getLocation(), "minecraft:block.lever.click", 2f, 1f);
                     }

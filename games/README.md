@@ -226,20 +226,19 @@ repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars 
 wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
-Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Most minigames build their own arena in it.
-Jigsaw Rush, Dive, Volcano, Chicken Rings, Pig Fishing, Cannon Painting, Trampolinio, RPG-16, Hoe Hoe Hoe, The Floor
-Is Lava, Frozen Floor and Lab Escape instead paste a saved
-map from `plugins/LettuceGames/partymaps/` (`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard
-area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
+Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Bombardment, Fire Leapers and Minecart Racing
+build their own arena in it. Every other minigame pastes a saved map from `plugins/LettuceGames/partymaps/`
+(`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
 `/lg partygames maps` shows what's installed. The format is described in `ArenaMaps`.
 
-Rounds get a 10 second intro, a boss bar clock (Volcano and Frozen Floor have none) and a chat results block, with fireworks and cats
+Rounds get a 10 second intro, a boss bar clock (Volcano, Frozen Floor, Anvil Spleef and Super Sheep have none) and a chat results block, with fireworks and cats
 for the winner. Each player has their points or stars floating over their head. The game ends in the results area,
 or on a built podium without that map.
 
 Controls worth knowing: Chicken Rings flies with A/D, jump to climb and sneak to dive. Super Sheep boosts while W is
-held (XP bar). Lawn Moower is punching double tall grass from a cow. Workshop is breaking shelf blocks, smelting at the
-furnace (instant), crafting at the workbench and right-clicking your Foreman with the item.
+held (XP bar). Lawn Moower mows whatever the cow walks through. Pig Jousting pigs run where you look. Workshop is
+punching shelf blocks, right-clicking a furnace with ore (instant), crafting what the item frames show and
+right-clicking your Foreman with it.
 
 Minigames: Animal Slaughter, Anvil Spleef, Avalanche, Bombardment, Cannon Painting, Chicken Rings, Dive, Fire Leapers,
 Frozen Floor, High Ground, Hoe Hoe Hoe, Jigsaw Rush, Jungle Jump, Lab Escape, Lawn Moower, Minecart Racing, Pig Fishing,

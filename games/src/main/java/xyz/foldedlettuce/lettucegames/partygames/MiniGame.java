@@ -82,6 +82,9 @@ public abstract class MiniGame {
     /** Called a few ticks after everyone's at their spawn, before the countdown ends (mount them, etc). */
     protected void ready(Player p, int i) {}
 
+    /** Once a second through the countdown, with the seconds left (9 down to 1). */
+    protected void introTick(int left) {}
+
     /** The round's clock starts: hand out items. */
     protected void begin(Player p) {}
 
@@ -433,6 +436,34 @@ public abstract class MiniGame {
 
     protected <T extends Entity> T spawn(Location l, Class<T> cls, java.util.function.Consumer<T> setup) {
         return w.spawn(l, cls, setup::accept);
+    }
+
+    /** Feet height of the first solid block found going down from y, for spawns in a saved map. */
+    protected double ground(double x, int y, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        for (int h = y; h > y - 16; h--) if (!w.getBlockAt(bx, h, bz).isPassable()) return h + 1;
+        return y;
+    }
+
+    /** Keeps a flat riding mount out of solid blocks: slides along a wall instead of going into it. */
+    protected Location slide(Location from, Location to) {
+        if (open(to)) return to;
+        Location x = to.clone();
+        x.setZ(from.getZ());
+        if (open(x)) return x;
+        Location z = to.clone();
+        z.setX(from.getX());
+        if (open(z)) return z;
+        Location stay = from.clone();
+        stay.setYaw(to.getYaw());
+        return stay;
+    }
+
+    private boolean open(Location l) {
+        for (int dx = -1; dx <= 1; dx += 2)
+            for (int dz = -1; dz <= 1; dz += 2)
+                if (!l.clone().add(dx * 0.45, 0.1, dz * 0.45).getBlock().isPassable()) return false;
+        return true;
     }
 
     // ------------------------------------------------------------------ effects and items

@@ -2,7 +2,6 @@ package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
@@ -10,16 +9,16 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Anvils fall and break the floor. Get hit or fall through and you're out. */
+/** A downpour of anvils, each one taking a block of the floor with it. No clock, last one standing wins. */
 class AnvilSpleef extends MiniGame {
-    private static final int R = 10;
+    private static final int MIN_X = -264, MIN_Z = -3629, SIZE = 41, FLOOR = 0;
+    private static final double SKY = 25.5;
     private final Set<UUID> anvils = new HashSet<>();
+    private final Set<UUID> dead = new HashSet<>();
 
     AnvilSpleef(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -28,50 +27,54 @@ class AnvilSpleef extends MiniGame {
     @Override public Kind kind() { return Kind.ANVIL_SPLEEF; }
 
     @Override
-    protected void build() {
-        fill(-R, -1, -R, R, -1, R, Material.SMOOTH_QUARTZ);
-        walls(-R - 1, -R - 1, R + 1, R + 1, -1, 3, Material.BARRIER);
-        walls(-R - 1, -R - 1, R + 1, R + 1, -2, -2, Material.CHISELED_QUARTZ_BLOCK);
-    }
+    protected void build() {}
 
     @Override
     protected Location spawn(int i, int n) {
-        return ring(i, n, 5, 0);
+        // round the floor, well apart
+        double a = 2 * Math.PI * i / Math.max(1, n) + Math.PI / 4;
+        Location l = spot(Math.floor(-243.5 + Math.cos(a) * 15) + 0.5, FLOOR + 1, Math.floor(-3608.5 + Math.sin(a) * 15) + 0.5, 0f, 0f);
+        face(l, -243.5, -3608.5);
+        return l;
+    }
+
+    @Override
+    protected Location viewpoint() {
+        return spot(-243.5, 16, -3640, 0f, 30f);
     }
 
     @Override
     protected void tick() {
-        // starts gentle, ends as a downpour
-        int every = Math.max(2, 14 - ticks / 60);
-        if (ticks % every == 0) {
-            int count = 1 + ticks / 250;
+        // steady all game: about 14 a second land on the floor, starting a moment after go
+        if (ticks > 20) {
+            int count = ticks < 120 ? (ticks % 2 == 0 ? 1 : 0) : ticks % 10 < 7 ? 1 : 0;
             for (int i = 0; i < count; i++) drop();
         }
-        // anvils that went through a hole
-        for (Entity e : new ArrayList<>(w.getEntities())) {
-            if (e instanceof FallingBlock && e.getLocation().getY() < oy - 30) {
-                anvils.remove(e.getUniqueId());
-                e.remove();
+        for (Player p : live()) if (p.getLocation().getY() < FLOOR - 4) crush(p);
+        if (ticks % 20 == 0) {
+            // anvils that went through a hole
+            for (Entity e : w.getEntitiesByClass(FallingBlock.class)) {
+                if (e.getLocation().getY() < FLOOR - 10) {
+                    anvils.remove(e.getUniqueId());
+                    e.remove();
+                }
             }
         }
-        for (Player p : live()) if (p.getLocation().getY() < oy - 3) eliminate(p, "fell through the floor");
     }
 
     private void drop() {
-        // sometimes aim right at someone so standing still isn't safe
-        Location l;
-        List<Player> live = live();
-        if (!live.isEmpty() && rnd.nextInt(4) == 0) {
-            Location t = live.get(rnd.nextInt(live.size())).getLocation();
-            l = new Location(w, Math.floor(t.getX()) + 0.5, oy + 22, Math.floor(t.getZ()) + 0.5);
-        } else {
-            l = at(rnd.nextInt(2 * R + 1) - R, 22, rnd.nextInt(2 * R + 1) - R);
-        }
+        Location l = spot(MIN_X + rnd.nextInt(SIZE) + 0.5, SKY, MIN_Z + rnd.nextInt(SIZE) + 0.5, 0f, 0f);
         FallingBlock fb = w.spawnFallingBlock(l, Material.ANVIL.createBlockData());
         fb.setDropItem(false);
         fb.setHurtEntities(false);
         anvils.add(fb.getUniqueId());
-        particle(Particle.SMOKE, new Location(w, l.getX(), oy + 0.2, l.getZ()), 4, 0.2);
+    }
+
+    private void crush(Player p) {
+        if (!dead.add(p.getUniqueId())) return;
+        sound(p, "entity.villager.no", 1f, 1f);
+        sound(p, "block.anvil.land", 1f, 1f);
+        eliminateWith(p, game.name(p.getUniqueId()) + "§e §ewas crushed either by an anvil or the pressure of the void.");
     }
 
     @Override
@@ -79,21 +82,17 @@ class AnvilSpleef extends MiniGame {
         if (!anvils.remove(e.getEntity().getUniqueId())) return;
         e.getEntity().remove();
         int x = e.getBlock().getX(), z = e.getBlock().getZ();
-        Location hit = e.getBlock().getLocation().add(0.5, 0, 0.5);
-        // anything standing where it lands gets flattened
         for (Player p : live()) {
             Location pl = p.getLocation();
-            if (pl.getBlockX() == x && pl.getBlockZ() == z && Math.abs(pl.getY() - hit.getY()) < 2) eliminate(p, "got crushed by an anvil");
+            if (pl.getBlockX() == x && pl.getBlockZ() == z && pl.getY() < FLOOR + 3) crush(p);
         }
-        w.getBlockAt(x, oy - 1, z).setType(Material.AIR, false);
-        sound(hit, "block.anvil.land", 0.8f, 1f);
-        particle(Particle.CRIT, hit, 10, 0.3);
+        w.getBlockAt(x, FLOOR, z).setType(Material.AIR, false);
+        if (rnd.nextInt(6) == 0) sound(e.getBlock().getLocation(), "block.anvil.land", 0.5f, 1f);
     }
 
     @Override
     protected void onDamage(EntityDamageEvent e) {
-        if (e.getEntity() instanceof Player p && e instanceof EntityDamageByEntityEvent be && be.getDamager() instanceof FallingBlock) {
-            eliminate(p, "got crushed by an anvil");
-        }
+        if (e.getEntity() instanceof Player p && playing(p) && e instanceof EntityDamageByEntityEvent be
+                && be.getDamager() instanceof FallingBlock) crush(p);
     }
 }
