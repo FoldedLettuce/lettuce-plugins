@@ -54,13 +54,13 @@ class Avalanche extends MiniGame {
 
     @Override
     protected String barLabel() {
-        if (pouring > 0) return ticks / 5 % 2 == 0 ? "§b§lTake Cover!!" : "§c§lTake Cover!!";
+        if (pouring > 0) return ticks / 10 % 2 == 0 ? "§b§lTake Cover!!" : "§c§lTake Cover!!";
         return "Next Avalanche";
     }
 
     @Override
     protected int barValue(int left) {
-        return (countdown + 19) / 20;
+        return pouring > 0 ? -1 : (countdown + 19) / 20;
     }
 
     @Override

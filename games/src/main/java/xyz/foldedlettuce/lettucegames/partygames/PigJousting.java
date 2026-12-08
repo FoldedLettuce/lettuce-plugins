@@ -68,7 +68,7 @@ class PigJousting extends MiniGame {
 
     @Override
     protected int barValue(int left) {
-        return Math.max(0, DEATHMATCH - ticks / 20);
+        return ticks < DEATHMATCH * 20 ? DEATHMATCH - ticks / 20 : -1;
     }
 
     @Override
