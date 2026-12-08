@@ -114,5 +114,8 @@ class HoeHoeHoe extends MiniGame {
         add(id, 1);
         b.setType(wool(id), false);
         sound(b.getLocation(), "block.lava.pop", 2f, 0f);
+        sound(p, "item.hoe.till", 1f, 1f);
+        // nothing left to claim
+        if (owner.size() == field.size()) end();
     }
 }
