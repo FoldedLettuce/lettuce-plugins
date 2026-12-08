@@ -15,10 +15,14 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-/** A wooden sword and a minute of animals: chickens 1 point, pigs 3, cows 5. */
+/**
+ * A wooden sword and a minute of animals: chickens 1 point, pigs 3, cows 5. A -50% animal halves your score. Ties go to
+ * whoever killed fewer.
+ */
 class AnimalSlaughter extends MiniGame {
     private static final double MID_X = -1027.5, MID_Z = -1879.5, R = 17;
     private static final int FLOOR = 26, MOST = 45;
+    /** points per animal, 0 means it halves you */
     private final Map<UUID, Integer> value = new HashMap<>();
     private final Map<UUID, Animals> animals = new HashMap<>();
 
@@ -65,12 +69,19 @@ class AnimalSlaughter extends MiniGame {
         int points = cls == Chicken.class ? 1 : cls == Pig.class ? 3 : 5;
         double a = rnd.nextDouble() * 2 * Math.PI, d = Math.sqrt(rnd.nextDouble()) * R;
         double x = MID_X + Math.cos(a) * d, z = MID_Z + Math.sin(a) * d;
+        boolean half = rnd.nextInt(100) < 15;
         Animals animal = spawn(spot(x, ground(x, FLOOR + 2, z), z, rnd.nextFloat() * 360, 0f), cls, m -> {
             m.setAdult();
             m.setRemoveWhenFarAway(false);
+            if (half) {
+                m.setCustomName("§c§l-50%");
+                m.setCustomNameVisible(true);
+                m.setGlowing(true);
+                m.setHealth(1.0);
+            }
         });
         animals.put(animal.getUniqueId(), animal);
-        value.put(animal.getUniqueId(), points);
+        value.put(animal.getUniqueId(), half ? 0 : points);
     }
 
     @Override
@@ -81,6 +92,14 @@ class AnimalSlaughter extends MiniGame {
         e.setCancelled(false);
         if (e.getFinalDamage() < a.getHealth()) return;
         value.remove(a.getUniqueId());
-        add(p.getUniqueId(), points);
+        addTie(p.getUniqueId(), -1);
+        if (points > 0) {
+            add(p.getUniqueId(), points);
+            return;
+        }
+        double left = Math.floor(score.getOrDefault(p.getUniqueId(), 0.0) / 2);
+        score.put(p.getUniqueId(), left);
+        p.sendActionBar("§c§l-50%! §7Down to §f" + fmt(left));
+        sound(p, "entity.villager.no", 1f, 1f);
     }
 }
