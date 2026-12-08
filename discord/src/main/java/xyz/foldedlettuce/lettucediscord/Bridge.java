@@ -3,13 +3,19 @@ package xyz.foldedlettuce.lettucediscord;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Chat between the game and one Discord channel, server online/offline notices and channel descriptions. */
 final class Bridge {
@@ -27,6 +33,12 @@ final class Bridge {
     private final Map<String, Boolean> up = new HashMap<>();
     private final Map<String, Integer> misses = new HashMap<>();
     private JsonArray roles;
+    private String guild; // the chat channel's server, looked up on the first @
+    /** Discord id for an @name that is a linked Minecraft player, or null. */
+    java.util.function.Function<String, String> linked = name -> null;
+
+    private static final Pattern AT = Pattern.compile("(?<![\\w<@])@(\\w(?:[\\w.]{0,30}\\w)?)");
+    private static final int MAX_PINGS = 3;
 
     Bridge(DiscordApi discord, String chatChannel, List<String> statusChannels, Consumer<Incoming> toGame,
            Executor queue, Logger log) {
@@ -48,10 +60,58 @@ final class Bridge {
         return s.replaceAll("(?i)[&§]#[0-9a-f]{6}|[&§][0-9a-fk-orx]", "");
     }
 
+    /** A player's chat line. "@name" pings that person, never everyone, here or a role. */
     void chat(String server, String prefix, String player, String message) {
+        if (chatChannel.isEmpty()) return;
         String who = plain(prefix).trim();
-        say("**[" + server + "]** " + (who.isEmpty() ? "" : escape(who) + " ") + escape(player)
-                + " » " + escape(message));
+        String head = "**[" + server + "]** " + (who.isEmpty() ? "" : escape(who) + " ") + escape(player) + " » ";
+        queue.execute(() -> {
+            try {
+                Set<String> pings = new LinkedHashSet<>();
+                String body = mentions(message, pings);
+                post(head + body, pings);
+            } catch (RuntimeException e) {
+                log.warning("LettuceDiscord: could not post to the chat channel: " + e.getMessage());
+            }
+        });
+    }
+
+    /** The message escaped for Discord, with each @name we can place swapped for a real mention. */
+    private String mentions(String message, Set<String> pings) {
+        Matcher m = AT.matcher(message);
+        StringBuilder out = new StringBuilder();
+        int done = 0, looked = 0;
+        while (looked < MAX_PINGS && m.find()) {
+            looked++;
+            String id = find(m.group(1));
+            if (id == null) continue;
+            out.append(escape(message.substring(done, m.start()))).append("<@").append(id).append('>');
+            pings.add(id);
+            done = m.end();
+        }
+        return out.append(escape(message.substring(done))).toString();
+    }
+
+    private String find(String name) {
+        if (name.equalsIgnoreCase("everyone") || name.equalsIgnoreCase("here")) return null;
+        try {
+            String id = linked.apply(name);
+            if (id != null) return id;
+            if (guild == null) guild = text(discord.get("/channels/" + chatChannel).getAsJsonObject(), "guild_id");
+            if (guild.isEmpty()) return null;
+            JsonArray found = discord.get("/guilds/" + guild + "/members/search?limit=20&query="
+                    + URLEncoder.encode(name, StandardCharsets.UTF_8)).getAsJsonArray();
+            // usernames are unique, so they win over a nickname somebody else picked
+            for (String field : new String[] {"username", "nick", "global_name"}) {
+                for (JsonElement e : found) {
+                    JsonObject member = e.getAsJsonObject(), user = member.getAsJsonObject("user");
+                    if (text(field.equals("nick") ? member : user, field).equalsIgnoreCase(name)) return text(user, "id");
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warning("LettuceDiscord: could not look up who to ping: " + e.getMessage());
+        }
+        return null;
     }
 
     void say(String content) {
@@ -65,13 +125,22 @@ final class Bridge {
         });
     }
 
-    /** Blocking send, used directly at shutdown. */
+    /** Blocking send that pings nobody, used directly at shutdown. */
     void send(String content) {
         if (chatChannel.isEmpty()) return;
-        JsonObject none = new JsonObject();
-        none.add("parse", new JsonArray()); // game chat can never ping anyone
+        post(content, Set.of());
+    }
+
+    private void post(String content, Set<String> pings) {
+        JsonObject allowed = new JsonObject();
+        allowed.add("parse", new JsonArray()); // only the ids listed below can be pinged
+        if (!pings.isEmpty()) {
+            JsonArray users = new JsonArray();
+            pings.forEach(users::add);
+            allowed.add("users", users);
+        }
         JsonObject m = Tickets.obj("content", content.length() > 2000 ? content.substring(0, 2000) : content);
-        m.add("allowed_mentions", none);
+        m.add("allowed_mentions", allowed);
         discord.call("POST", "/channels/" + chatChannel + "/messages", m);
     }
 
@@ -129,7 +198,7 @@ final class Bridge {
         if (d.has("mentions")) for (JsonElement e : d.getAsJsonArray("mentions")) {
             JsonObject u = e.getAsJsonObject();
             text = text.replaceAll("<@!?" + u.get("id").getAsString() + ">",
-                    java.util.regex.Matcher.quoteReplacement("@" + display(u)));
+                    Matcher.quoteReplacement("@" + display(u)));
         }
         text = text.replaceAll("<a?(:\\w+:)\\d+>", "$1").replaceAll("<#\\d+>", "#channel").replaceAll("<@&\\d+>", "@role");
         if (d.has("attachments") && !d.getAsJsonArray("attachments").isEmpty()) text = (text + " [attachment]").trim();
