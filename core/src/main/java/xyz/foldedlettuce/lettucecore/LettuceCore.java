@@ -71,6 +71,10 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         }
         new FilterListener().start(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, "lettuce:event");
+        Heads heads = new Heads(this);
+        getCommand("heads").setExecutor(heads);
+        getCommand("heads").setTabCompleter(heads);
+        getServer().getPluginManager().registerEvents(heads, this);
         lecterns = new Lecterns(this);
         getCommand("lecterns").setExecutor(lecterns);
         getCommand("lecterns").setTabCompleter(lecterns);

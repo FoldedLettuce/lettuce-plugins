@@ -1,5 +1,5 @@
 name: LettuceCore
-version: 1.18.0
+version: 1.19.0
 main: xyz.foldedlettuce.lettucecore.LettuceCore
 api-version: '1.21'
 description: Lettuce MC backend helper - /lobby, /hub, /l and network-wide mutes
@@ -29,10 +29,18 @@ commands:
     description: Backed up lectern books (/lecterns help)
     usage: /lecterns
     permission: lettucecore.lecterns.admin
+  heads:
+    description: Spawn decorative heads, /heads <words> searches (/heads help)
+    aliases: [hdb]
+    usage: /heads
+    permission: lettucecore.heads
   sb:
     description: Show or hide the sidebar
     usage: /sb
 permissions:
+  lettucecore.heads:
+    description: Browse and spawn heads from the head database
+    default: op
   lettuce.updates:
     description: See Lettuce plugin versions and get told about updates on join
     default: op
