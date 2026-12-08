@@ -10,7 +10,7 @@ repositories {
 
 dependencies {
     // Match this to your Paper version (the server log prints "Implementing API version ...")
-    compileOnly("io.papermc.paper:paper-api:26.3.build.211-stable")
+    compileOnly("io.papermc.paper:paper-api:${findProperty("paperApi") ?: "26.3.build.211-stable"}")
 }
 
 tasks.withType<JavaCompile> {

@@ -26,6 +26,17 @@ jobs:
       - name: Shared version check
         run: bash common/test.sh
 
+      # the jars are built on 26.3, this catches API calls that older 26.x servers don't have.
+      # runs first so the real builds below overwrite its output
+      - name: Older 26.x API check
+        run: |
+          for api in '26.1.2.build.+' '26.2.build.+'; do
+            for m in games core parkour; do
+              echo "== $m on paper-api $api"
+              (cd $m && chmod +x gradlew && ./gradlew clean compileJava --no-daemon -PpaperApi="$api")
+            done
+          done
+
       - name: LettuceGames
         working-directory: games
         run: chmod +x gradlew && ./gradlew build --no-daemon

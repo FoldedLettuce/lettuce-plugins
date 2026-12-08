@@ -274,7 +274,7 @@ sounds = {f"football.{n}": {"sounds": [f"lettuce:football/{n}"]} for n in ("whis
 for show in ("bands", "drones", "concert"):
     sounds[f"football.halftime_{show}"] = {"sounds": [{"name": f"lettuce:football/halftime_{show}", "stream": True}]}
 put_json(NS + "sounds.json", sounds)
-put_json("pack.mcmeta", {"pack": {"description": "Lettuce MC Football", "min_format": [97, 1], "max_format": [97, 1]}})
+put_json("pack.mcmeta", {"pack": {"description": "Lettuce MC Football", "min_format": [84, 0], "max_format": [104, 0]}})
 put_png("pack.png", ball.resize((128, 128), Image.NEAREST))
 
 z = io.BytesIO()

@@ -260,7 +260,7 @@ def pack(key):
         files[f"assets/lettuce/sounds/{key}/{name}.ogg"] = ogg(samples)
         index[event] = {"replace": True, "sounds": [f"lettuce:{key}/{name}"]}
     files[MC + "sounds.json"] = json.dumps(index, indent=1, sort_keys=True).encode()
-    files["pack.mcmeta"] = json.dumps({"pack": {"description": f"Lettuce MC {t.name}", "min_format": [97, 1], "max_format": [97, 1]}}).encode()
+    files["pack.mcmeta"] = json.dumps({"pack": {"description": f"Lettuce MC {t.name}", "min_format": [84, 0], "max_format": [104, 0]}}).encode()
     icon, d = canvas(); d.rectangle([0, 0, 15, 15], fill=t.main); d.rectangle([2, 2, 13, 13], fill=t.accent)
     big, bd = canvas(5, 5); stamp(bd, t.motif, 0, 0, t.glow); icon.alpha_composite(big.resize((10, 10), Image.NEAREST), (3, 3))
     png("pack.png", icon.resize((128, 128), Image.NEAREST))

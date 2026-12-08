@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "xyz.foldedlettuce"
-version = "2.75.1" // keep in sync with src/main/resources/plugin.yml
+version = "2.75.2" // keep in sync with src/main/resources/plugin.yml
 
 repositories {
     mavenCentral()
@@ -12,7 +12,7 @@ repositories {
 
 dependencies {
     // Paper 26.x uses the new version scheme (<mcver>.build.<n>), this grabs the newest 26.3 API build
-    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    compileOnly("io.papermc.paper:paper-api:${findProperty("paperApi") ?: "26.3.build.+"}")
 }
 
 tasks.withType<JavaCompile> {
