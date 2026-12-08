@@ -268,7 +268,6 @@ public final class LettuceDiscord {
             }
             said = v.text();
         }
-        if (Whitelist.PRIVATE.contains(server.get().getServerInfo().getName().toLowerCase())) return;
         String prefix = "", shown = player.getUsername();
         try {
             var user = net.luckperms.api.LuckPermsProvider.get().getUserManager().getUser(player.getUniqueId());
