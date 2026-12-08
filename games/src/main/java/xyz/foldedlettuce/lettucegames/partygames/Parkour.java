@@ -1,27 +1,24 @@
 package xyz.foldedlettuce.lettucegames.partygames;
 
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Jungle Jump: parkour over water. Everyone gets their own lane of the same course.
- * Falling sends you back to your last checkpoint.
+ * Jungle Jump: one course through the jungle, over water, heading west. Everyone runs it together with extra speed.
+ * One checkpoint, and once three have finished the rest get five more seconds.
  */
 class Parkour extends MiniGame {
-    private static final int JUMPS = 32, CHECK_EVERY = 8, LANE = 8;
-    /** course block offsets from the lane's start: x, y, z */
-    private final List<int[]> course = new ArrayList<>();
-    private final Map<UUID, Integer> lane = new HashMap<>();
-    private final Map<UUID, Integer> reached = new HashMap<>();
+    private static final double START_X = -181.5, MID_Z = 2310.5;
+    /** the pressure plates: checkpoint and finish */
+    private static final double CHECKPOINT_X = -222, FINISH_X = -298;
+    private static final float SPEED = 0.35f, NORMAL_SPEED = 0.2f;
+    private final Set<UUID> checked = new HashSet<>();
+    private boolean lastCall;
 
     Parkour(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -29,82 +26,34 @@ class Parkour extends MiniGame {
 
     @Override public Kind kind() { return Kind.JUNGLE_JUMP; }
 
-    private int laneZ(int i) {
-        return (int) Math.round(rowX(i, players.size(), LANE));
-    }
-
     @Override
-    protected void build() {
-        int x = 0, y = 0, z = 0;
-        course.add(new int[]{0, 0, 0});
-        for (int i = 1; i <= JUMPS; i++) {
-            int dy = rnd.nextInt(3) - 1;
-            // a jump up can only be so far
-            int dx = dy > 0 ? 2 + rnd.nextInt(2) : 2 + rnd.nextInt(3);
-            int dz = rnd.nextInt(3) - 1;
-            if (Math.abs(z + dz) > 2) dz = -dz;
-            if (y + dy < 0 || y + dy > 6) dy = 0;
-            x += dx;
-            y += dy;
-            z += dz;
-            course.add(new int[]{x, y, z});
-        }
-        int n = players.size();
-        int minZ = laneZ(0) - 4, maxZ = laneZ(n - 1) + 4;
-        int end = x + 6;
-        fill(-4, -6, minZ, end, -6, maxZ, Material.SAND);
-        fill(-4, -5, minZ, end, -5, maxZ, Material.WATER);
-        for (int i = 0; i < n; i++) {
-            int lz = laneZ(i);
-            fill(-3, -1, lz - 1, 0, -1, lz + 1, Material.MOSSY_COBBLESTONE);
-            for (int j = 1; j < course.size(); j++) {
-                int[] c = course.get(j);
-                Material m;
-                if (j == course.size() - 1) m = Material.DIAMOND_BLOCK;
-                else if (j % CHECK_EVERY == 0) m = Material.GOLD_BLOCK;
-                else m = rnd.nextInt(3) == 0 ? Material.JUNGLE_LEAVES : Material.JUNGLE_LOG;
-                if (m == Material.JUNGLE_LEAVES) {
-                    org.bukkit.block.data.type.Leaves leaves = (org.bukkit.block.data.type.Leaves) m.createBlockData();
-                    leaves.setPersistent(true);
-                    set(c[0], c[1] - 1, lz + c[2], leaves);
-                } else {
-                    set(c[0], c[1] - 1, lz + c[2], m);
-                }
-                if (m == Material.JUNGLE_LOG && rnd.nextInt(3) == 0) {
-                    for (int d = 2; d < 4; d++) set(c[0], c[1] - d, lz + c[2], Material.JUNGLE_LOG);
-                }
-            }
-            if (i < n - 1) {
-                // a line of decoration between lanes so it's clear whose lane is whose
-                for (int xx = 0; xx < end; xx += 3) set(xx, -4, lz + LANE / 2, Material.LILY_PAD);
-            }
-        }
-    }
+    protected void build() {}
 
     @Override
     protected Location spawn(int i, int n) {
-        lane.put(players.get(i), i);
-        Location l = at(-1, 0, rowX(i, n, LANE));
-        l.setYaw(-90f);
-        return l;
+        // three wide, then back a row
+        int k = i % 12;
+        return spot(START_X + k / 3, 7, MID_Z + new int[]{0, -1, 1}[k % 3], 90f, 0f);
     }
 
     @Override
     protected Location viewpoint() {
-        return new Location(w, ox - 6.5, oy + 12, oz + 0.5, -90f, 25f);
+        return spot(START_X, 18, MID_Z, 90f, 20f);
+    }
+
+    @Override
+    protected void begin(Player p) {
+        p.setWalkSpeed(SPEED);
+    }
+
+    @Override
+    protected void release(Player p) {
+        p.setWalkSpeed(NORMAL_SPEED);
     }
 
     @Override
     protected String yourLine(UUID id) {
-        return "§fProgress: §a" + (int) Math.round(100.0 * reached.getOrDefault(id, 0) / JUMPS) + "%";
-    }
-
-    private Location checkpoint(UUID id) {
-        int idx = reached.getOrDefault(id, 0) / CHECK_EVERY * CHECK_EVERY;
-        int[] c = course.get(idx);
-        Location l = at(idx == 0 ? -1 : c[0], c[1], laneZ(lane.getOrDefault(id, 0)) + c[2]);
-        l.setYaw(-90f);
-        return l;
+        return "§fDistance: §a" + fmt(score.getOrDefault(id, 0.0));
     }
 
     @Override
@@ -112,31 +61,35 @@ class Parkour extends MiniGame {
         for (Player p : live()) {
             UUID id = p.getUniqueId();
             Location l = p.getLocation();
-            if (l.getY() < oy - 2.5) {
+            if (l.getY() < 5 && l.getBlock().isLiquid() || l.getY() < 1) {
                 p.setFallDistance(0f);
                 p.setVelocity(new Vector());
-                p.teleport(checkpoint(id));
-                sound(p, "entity.player.splash", 0.8f, 1f);
+                p.teleport(checked.contains(id) ? spot(-222.5, 7, MID_Z, 90f, 0f) : spot(START_X, 7, MID_Z, 90f, 0f));
                 continue;
             }
-            if (!p.isOnGround()) continue;
-            int lz = laneZ(lane.getOrDefault(id, 0));
-            int bx = l.getBlockX() - ox, by = (int) Math.floor(l.getY() - 0.01) - oy, bz = l.getBlockZ() - oz - lz;
-            int at = reached.getOrDefault(id, 0);
-            for (int j = at + 1; j < course.size() && j <= at + 4; j++) {
-                int[] c = course.get(j);
-                if (c[0] != bx || c[1] - 1 != by || c[2] != bz) continue;
-                reached.put(id, j);
-                score.put(id, (double) j);
-                if (j == course.size() - 1) {
-                    finish(p);
-                } else if (j % CHECK_EVERY == 0) {
-                    sound(p, "entity.experience_orb.pickup", 1f, 1.4f);
-                    p.sendActionBar("§6Checkpoint!");
-                    particle(Particle.HAPPY_VILLAGER, l, 10, 0.4);
-                }
-                break;
+            score.put(id, Math.max(0, Math.floor(START_X - l.getX())));
+            if (!checked.contains(id) && l.getX() < CHECKPOINT_X && l.getY() >= 7 && l.getY() < 9) {
+                checked.add(id);
+                p.sendMessage("§a§lCheckpoint!");
+                sound(p, "block.wooden_pressure_plate.click_on", 2f, 1f);
             }
+            if (l.getX() < FINISH_X && l.getY() >= 11) {
+                finishWith(p, game.name(id) + " §ehas finished the parkour!");
+                p.setWalkSpeed(NORMAL_SPEED);
+                sound(p, "entity.player.levelup", 1f, 1f);
+            }
+        }
+    }
+
+    @Override
+    protected void checkEnd() {
+        if (over) return;
+        if (live().isEmpty()) {
+            end();
+        } else if (!lastCall && finished.size() >= 3) {
+            lastCall = true;
+            game.say("§eThe game has ended, you have 5 seconds to finish!");
+            game.shorten(5);
         }
     }
 }

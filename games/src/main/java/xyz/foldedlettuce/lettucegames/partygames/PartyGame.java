@@ -237,7 +237,8 @@ public class PartyGame {
                 title = "§e§l" + current.kind().display + " starts in §c§l" + left + " §e§lsecond" + (left == 1 ? "!" : "s!");
                 progress = Math.max(0, Math.min(1, (INTRO - phaseTicks) / (double) INTRO));
             } else if (current != null && phase == Phase.PLAY && current.seconds() > 0) {
-                title = "§6§l" + current.barLabel() + ": §c§l" + current.barValue(Math.max(0, timeLeft));
+                int value = current.barValue(Math.max(0, timeLeft));
+                title = "§6§l" + current.barLabel() + (value < 0 ? "" : ": §c§l" + value);
                 progress = Math.max(0, Math.min(1, timeLeft / (double) roundTime));
             }
             BossBar bar = bars.computeIfAbsent(id, k -> Bukkit.createBossBar("", BarColor.PINK, BarStyle.SOLID));
@@ -575,6 +576,7 @@ public class PartyGame {
                 }
                 if (phaseTicks % 20 == 0) {
                     int left = (INTRO - phaseTicks) / 20;
+                    if (left >= 1 && current != null) current.introTick(left);
                     if (left >= 1 && left <= 5) {
                         for (Player p : online()) p.playSound(p.getLocation(), "minecraft:block.lever.click", 2f, 1f);
                     }

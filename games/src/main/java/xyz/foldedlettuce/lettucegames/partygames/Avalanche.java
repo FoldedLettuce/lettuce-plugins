@@ -14,16 +14,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Snowballs pour down in waves, hide under a slab. From wave 6 players can shove each other out. */
+/**
+ * Snow pours down in waves, with a few oak slabs to hide under. Less warning and fewer slabs each wave, and from wave
+ * 10 players can knock each other about. It runs until one is left.
+ */
 class Avalanche extends MiniGame {
-    private static final int R = 9, WAVES = 8, POUR = 40;
-    /** seconds of warning and safe slabs per wave */
-    private static final int[] WARN = {5, 4, 3, 3, 2, 2, 2, 2};
-    private static final int[] SAFE = {4, 4, 4, 3, 3, 2, 1, 1};
+    private static final int MIN_X = -2405, MAX_X = -2381, MIN_Z = -1892, MAX_Z = -1868, FLOOR = 46, ROOF = 49, SKY = 62;
+    private static final int POUR = 60, PUSH_WAVE = 10;
+    /** seconds of warning and safe points, the last entry repeats */
+    private static final int[] WARN = {8, 7, 6, 5, 4, 3};
+    private static final int[] SAFE = {4, 4, 4, 4, 4, 4, 3, 2, 1};
     private final List<int[]> roofs = new ArrayList<>();
     private int wave;
-    /** ticks until the snow starts, or until the next wave when negative */
-    private int countdown = -40;
+    /** ticks until the snow starts */
+    private int countdown;
     private int pouring;
 
     Avalanche(PartyGame g, int x, int y, int z) {
@@ -33,108 +37,104 @@ class Avalanche extends MiniGame {
     @Override public Kind kind() { return Kind.AVALANCHE; }
 
     @Override
-    protected void build() {
-        fill(-R, -1, -R, R, -1, R, Material.PACKED_ICE);
-        fill(-R - 3, -2, -R - 3, R + 3, -2, R + 3, Material.SNOW_BLOCK);
-        walls(-R - 1, -R - 1, R + 1, R + 1, -1, -1, Material.SNOW_BLOCK);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 0, 0, Material.SPRUCE_FENCE);
-        walls(-R - 1, -R - 1, R + 1, R + 1, 1, 3, Material.BARRIER);
-        Material[] rock = {Material.STONE, Material.ANDESITE, Material.SNOW_BLOCK, Material.SNOW_BLOCK};
-        for (int d = 2; d <= 3; d++) {
-            for (int i = -R - d; i <= R + d; i++) {
-                for (int[] at : new int[][]{{i, -R - d}, {i, R + d}, {-R - d, i}, {R + d, i}}) {
-                    int h = d * 2 + rnd.nextInt(4);
-                    for (int y = -1; y < h; y++) set(at[0], y, at[1], rock[rnd.nextInt(rock.length)]);
-                }
-            }
-        }
-    }
+    protected void build() {}
 
     @Override
     protected Location spawn(int i, int n) {
-        return ring(i, n, 5, 0);
+        double a = 2 * Math.PI * i / Math.max(1, n);
+        Location l = spot(-2392.5 + Math.cos(a) * 8, FLOOR, -1879.5 + Math.sin(a) * 8, 0f, 0f);
+        face(l, -2392.5, -1879.5);
+        return l;
     }
 
     @Override
-    protected String yourLine(UUID id) {
-        return "§fWave: §b" + Math.max(1, wave) + "/" + WAVES;
+    protected Location viewpoint() {
+        return spot(-2392.5, 56, -1900, 0f, 35f);
+    }
+
+    @Override
+    protected String barLabel() {
+        if (pouring > 0) return ticks / 10 % 2 == 0 ? "§b§lTake Cover!!" : "§c§lTake Cover!!";
+        return "Next Avalanche";
+    }
+
+    @Override
+    protected int barValue(int left) {
+        return pouring > 0 ? -1 : (countdown + 19) / 20;
+    }
+
+    @Override
+    protected List<String> sidebarLines(UUID id) {
+        int s = ticks / 20;
+        return List.of("§fWave: §a" + wave, "§fPlayers Left: §a" + live().size(),
+                "§fElapsed Time: §a" + s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60);
     }
 
     private boolean sheltered(Player p) {
         Location l = p.getLocation();
-        for (int[] r : roofs) if (l.getBlockX() == ox + r[0] && l.getBlockZ() == oz + r[1] && l.getY() < oy + 1.2) return true;
+        for (int[] r : roofs) if (l.getBlockX() == r[0] && l.getBlockZ() == r[1] && l.getY() < ROOF) return true;
         return false;
     }
 
     @Override
     protected void tick() {
+        if (wave == 0) startWave();
         if (pouring > 0) {
             pouring--;
-            for (int i = 0; i < 16; i++) {
-                Location l = new Location(w, ox + 0.5 + rnd.nextDouble() * 2 * R - R, oy + 11 + rnd.nextDouble() * 3, oz + 0.5 + rnd.nextDouble() * 2 * R - R);
-                spawn(l, Snowball.class, s -> s.setVelocity(new Vector(0, -0.8, 0)));
+            for (int i = 0; i < 30; i++) {
+                Location l = spot(MIN_X + rnd.nextDouble() * (MAX_X - MIN_X + 1), SKY + rnd.nextDouble() * 4,
+                        MIN_Z + rnd.nextDouble() * (MAX_Z - MIN_Z + 1), 0f, 0f);
+                spawn(l, Snowball.class, s -> s.setVelocity(new Vector(0, -1, 0)));
             }
-            if (pouring == 0) bury();
+            if (pouring == 0) {
+                for (Player p : live()) if (!sheltered(p)) bury(p);
+                clearRoofs();
+                startWave();
+            }
             return;
         }
-        if (countdown < 0) {
-            if (++countdown == 0) startWave();
-            return;
-        }
-        countdown--;
-        if (countdown % 20 == 0 && countdown > 0) {
-            for (Player p : all()) p.sendActionBar("§bSnow in §f" + (countdown / 20) + "s §7- get under a slab!");
-        }
-        if (countdown <= 0) {
+        if (--countdown <= 0) {
             countdown = 0;
             pouring = POUR;
-            for (Player p : all()) sound(p, "block.powder_snow.fall", 1f, 0.6f);
         }
     }
 
     private void startWave() {
         wave++;
         clearRoofs();
-        Slab slab = (Slab) Material.SPRUCE_SLAB.createBlockData();
-        slab.setType(Slab.Type.TOP);
-        int spots = SAFE[wave - 1];
+        Slab slab = (Slab) Material.OAK_SLAB.createBlockData();
+        slab.setType(Slab.Type.BOTTOM);
+        int spots = SAFE[Math.min(wave, SAFE.length) - 1];
         for (int tries = 0; roofs.size() < spots && tries < 200; tries++) {
-            int x = rnd.nextInt(2 * R - 1) - R + 1, z = rnd.nextInt(2 * R - 1) - R + 1;
+            int x = MIN_X + rnd.nextInt(MAX_X - MIN_X + 1), z = MIN_Z + rnd.nextInt(MAX_Z - MIN_Z + 1);
             if (roofs.stream().anyMatch(r -> Math.abs(r[0] - x) < 3 && Math.abs(r[1] - z) < 3)) continue;
             roofs.add(new int[]{x, z});
-            set(x, 2, z, slab);
+            w.getBlockAt(x, ROOF, z).setBlockData(slab, false);
         }
-        countdown = 20 * WARN[wave - 1];
-        for (Player p : all()) {
-            p.sendTitle("", "§bWave " + wave + " §8• §f" + roofs.size() + " safe spot" + (roofs.size() == 1 ? "" : "s"), 0, 30, 5);
-            sound(p, "block.note_block.bell", 1f, 1.4f);
-        }
-        if (wave == 6) game.broadcast("§cYou can hit each other now!");
+        int warn = WARN[Math.min(wave, WARN.length) - 1];
+        countdown = 20 * warn;
+        game.say("§eWave §c" + wave + " §ewill begin in §c" + warn + " §eseconds with §c" + spots + " §esafe point"
+                + (spots == 1 ? "" : "s") + "! Find cover!");
+        for (Player p : all()) sound(p, "block.note_block.pling", 5f, 2f);
+        if (wave == PUSH_WAVE) game.say("§aYou can hit other players now!");
     }
 
-    /** The end of a wave: anyone still out in the open is gone. */
-    private void bury() {
-        for (Player p : live()) if (!sheltered(p)) eliminate(p, "got buried in snow");
-        if (wave >= WAVES) {
-            end();
-            return;
-        }
-        countdown = -40;
-        clearRoofs();
+    private void bury(Player p) {
+        eliminateWith(p, game.name(p.getUniqueId()) + " §7was a player, but then they took a snowball to the head!");
     }
 
     @Override
     protected void onProjectileHit(ProjectileHitEvent e) {
-        if (e.getHitEntity() instanceof Player p && playing(p) && !sheltered(p)) {
+        if (e.getHitEntity() instanceof Player p) {
             e.setCancelled(true);
             e.getEntity().remove();
-            eliminate(p, "got hit by a snowball");
+            if (playing(p) && !sheltered(p)) bury(p);
         }
     }
 
     @Override
     protected void onDamage(EntityDamageEvent e) {
-        if (wave < 6 || !(e.getEntity() instanceof Player victim) || !(e instanceof EntityDamageByEntityEvent be)
+        if (wave < PUSH_WAVE || !(e.getEntity() instanceof Player victim) || !(e instanceof EntityDamageByEntityEvent be)
                 || !(be.getDamager() instanceof Player from) || !playing(victim) || !playing(from)) return;
         Vector d = victim.getLocation().toVector().subtract(from.getLocation().toVector()).setY(0);
         if (d.lengthSquared() < 1.0E-4) return;
@@ -143,7 +143,7 @@ class Avalanche extends MiniGame {
     }
 
     private void clearRoofs() {
-        for (int[] r : roofs) set(r[0], 2, r[1], Material.AIR);
+        for (int[] r : roofs) w.getBlockAt(r[0], ROOF, r[1]).setType(Material.AIR, false);
         roofs.clear();
     }
 }
