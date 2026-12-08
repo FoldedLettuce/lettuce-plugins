@@ -99,7 +99,8 @@ class SpiderMaze extends MiniGame {
         Location s = starts.get(i % starts.size());
         Vector back = s.getDirection().multiply(-5.5);
         Location l = s.clone().add(back);
-        l.setY(ground(l.getX(), 6, l.getZ()));
+        // look from under the cage roof, or it lands on top inside the leaves
+        l.setY(ground(l.getX(), 5, l.getZ()));
         Spider spider = spawn(l, Spider.class, m -> {
             m.setAI(false);
             m.setInvulnerable(true);

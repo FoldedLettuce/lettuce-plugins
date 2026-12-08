@@ -134,7 +134,12 @@ class Workshop extends MiniGame {
         });
         for (int dy = 40; dy <= 48; dy += 2) {
             if (dy == 44) continue;
-            for (int dz = -15; dz <= -3; dz++) if (dz <= -11 || dz >= -7) s.shelves.add(at(s, -4, dy, dz));
+            // both side walls
+            for (int dz = -15; dz <= -3; dz++) {
+                if (dz > -11 && dz < -7) continue;
+                s.shelves.add(at(s, -4, dy, dz));
+                s.shelves.add(at(s, 12, dy, dz));
+            }
         }
         for (int dy = 46; dy <= 48; dy += 2)
             for (int dx = -2; dx <= 10; dx++) if (dx <= 2 || dx >= 6) s.shelves.add(at(s, dx, dy, -1));
