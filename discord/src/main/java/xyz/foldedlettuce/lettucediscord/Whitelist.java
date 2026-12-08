@@ -6,7 +6,7 @@ import java.util.Set;
 /** Who may join which server, and which Minecraft accounts belong to which Discord user. All calls may block. */
 interface Whitelist {
     List<String> SERVERS = List.of("lobby", "games", "skyblock", "creative", "survival1", "survival2");
-    /** hidden from people without access, and never mentioned in Discord */
+    /** hidden from people without access. Only their chat reaches Discord (the private chat channel) */
     Set<String> PRIVATE = Set.of("survival1", "survival2");
 
     Set<String> servers(String player);
