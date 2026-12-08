@@ -27,20 +27,22 @@ public enum Kind {
     FIRE_LEAPERS("Fire Leapers", Material.BLAZE_POWDER, MiniGame.Style.SURVIVE, 60, 1, FireLeapers::new,
             "Lines of smoke race down the beam. Jump them.",
             "Don't fall in the lava. Survive 30 waves to tie for first."),
-    FROZEN_FLOOR("Frozen Floor", Material.PACKED_ICE, MiniGame.Style.SURVIVE, 45, 1, FrozenFloor::new,
-            "The ice is melting. Knock others off with snowballs.", "Last one on the ice wins."),
+    FROZEN_FLOOR("Frozen Floor", Material.PACKED_ICE, MiniGame.Style.SURVIVE, 0, 1, FrozenFloor::new,
+            "Knock other players off the map. Watch your feet,",
+            "ice might be melting underneath!"),
     HIGH_GROUND("High Ground", Material.RED_CONCRETE, MiniGame.Style.SCORE, 45, 1, HighGround::new,
             "Stand on red for a point every second.", "Smack people off with your knockback fish."),
-    HOE_HOE_HOE("Hoe Hoe Hoe", Material.GOLDEN_HOE, MiniGame.Style.SCORE, 45, 1, HoeHoeHoe::new,
-            "Right-click ground next to your color to claim it.",
-            "Claimed land can't be taken. Most land wins."),
+    HOE_HOE_HOE("Hoe Hoe Hoe", Material.DIAMOND_HOE, MiniGame.Style.SCORE, 60, 1, HoeHoeHoe::new,
+            "Goal: Claim as much land as possible with your hoe!"),
     JIGSAW_RUSH("Jigsaw Rush", Material.ORANGE_WOOL, MiniGame.Style.RACE, 90, 1, JigsawRush::new,
             "Copy the pattern from the large canvas with the",
             "blocks provided."),
-    JUNGLE_JUMP("Jungle Jump", Material.JUNGLE_LOG, MiniGame.Style.RACE, 60, 1, (g, x, y, z) -> new Parkour(g, x, y, z, false),
+    JUNGLE_JUMP("Jungle Jump", Material.JUNGLE_LOG, MiniGame.Style.RACE, 60, 1, Parkour::new,
             "Parkour across the jungle.", "Fall in the water and it's back to your checkpoint."),
-    LAB_ESCAPE("Lab Escape", Material.CAKE, MiniGame.Style.RACE, 60, 1, LabEscape::new,
-            "Dig down to the cake with the right tools.", "Shovel for dirt, pickaxe for stone, axe for wood."),
+    LAB_ESCAPE("Lab Escape", Material.CAKE, MiniGame.Style.RACE, 135, 1, LabEscape::new,
+            "Goal: Dig down to get to the cake!",
+            "",
+            "Tip: Mining with the correct tool really helps!"),
     LAWN_MOOWER("Lawn Moower", Material.SHORT_GRASS, MiniGame.Style.SCORE, 45, 1, LawnMoower::new,
             "Ride your cow and punch the tall grass.",
             "Hold W to go faster. Most grass wins."),
@@ -64,8 +66,8 @@ public enum Kind {
     SUPER_SHEEP("Super Sheep", Material.WHITE_WOOL, MiniGame.Style.SURVIVE, 45, 1, SuperSheep::new,
             "Your sheep leaves a fading glass trail. Steer by looking.",
             "Don't hit walls, the pillar or trails. Hold W to boost."),
-    THE_FLOOR_IS_LAVA("The Floor Is Lava", Material.LAVA_BUCKET, MiniGame.Style.RACE, 60, 1, (g, x, y, z) -> new Parkour(g, x, y, z, true),
-            "Parkour across the stone over the lava.", "Fall and it's back to your checkpoint."),
+    THE_FLOOR_IS_LAVA("The Floor Is Lava", Material.LAVA_BUCKET, MiniGame.Style.RACE, 90, 1, FloorIsLava::new,
+            "Beat the parkour by keeping a good rhythm!"),
     TRAMPOLINIO("Trampolinio", Material.SLIME_BLOCK, MiniGame.Style.SCORE, 60, 1, Trampolinio::new,
             "Catch as many coins as you can!",
             "First to 40 points wins!"),
@@ -107,7 +109,8 @@ public enum Kind {
     /** Played on a saved map from the partymaps folder instead of an arena built in code. */
     public boolean usesMap() {
         return switch (this) {
-            case CANNON_PAINTING, CHICKEN_RINGS, DIVE, JIGSAW_RUSH, PIG_FISHING, RPG_16, TRAMPOLINIO, VOLCANO -> true;
+            case CANNON_PAINTING, CHICKEN_RINGS, DIVE, FROZEN_FLOOR, HOE_HOE_HOE, JIGSAW_RUSH, LAB_ESCAPE, PIG_FISHING,
+                    RPG_16, THE_FLOOR_IS_LAVA, TRAMPOLINIO, VOLCANO -> true;
             default -> false;
         };
     }

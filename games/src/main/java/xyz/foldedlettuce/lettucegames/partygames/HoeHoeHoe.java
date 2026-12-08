@@ -9,13 +9,20 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** Right-click ground next to your color to claim it. Claimed land can't be taken. Most blocks wins. */
+/**
+ * Claim the field with your hoe. The first click claims any free block, after that only blocks straight next to your
+ * own wool. Claimed land can't be taken. Most blocks wins.
+ */
 class HoeHoeHoe extends MiniGame {
-    private static final int R = 15;
-    private final Map<Long, UUID> owner = new HashMap<>();
+    private static final int GROUND = 111;
+    private static final double MID_X = 1171.5, MID_Z = -1867.5;
+    private final Map<Block, UUID> owner = new HashMap<>();
+    private final Set<Block> field = new HashSet<>();
 
     HoeHoeHoe(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -23,50 +30,70 @@ class HoeHoeHoe extends MiniGame {
 
     @Override public Kind kind() { return Kind.HOE_HOE_HOE; }
 
+    @Override protected String barLabel() { return "Hoe Time Left"; }
+
     @Override
     protected void build() {
-        disc(-1, R, 0, Material.GRASS_BLOCK);
-        disc(-2, R + 1.5, 0, Material.DIRT);
-        for (int i = 0; i < 14; i++) {
-            int cx = rnd.nextInt(2 * R - 5) - R + 3, cz = rnd.nextInt(2 * R - 5) - R + 3;
-            for (int x = -2; x <= 2; x++)
-                for (int z = -2; z <= 2; z++)
-                    if (x * x + z * z <= 4 && Math.hypot(cx + x, cz + z) <= R) set(cx + x, -1, cz + z, Material.MYCELIUM);
-        }
-        circleWall(R + 1, -1, 0, Material.STONE_BRICKS);
-        circleWall(R + 1, 1, 1, Material.SANDSTONE_WALL);
-        circleWall(R + 1, 2, 4, Material.BARRIER);
+        for (int x = 1154; x <= 1188; x++)
+            for (int z = -1885; z <= -1851; z++) {
+                Block b = block(x, GROUND, z);
+                if (b.getType() == Material.GRASS_BLOCK || b.getType() == Material.MYCELIUM) field.add(b);
+            }
     }
 
     @Override
     protected Location spawn(int i, int n) {
-        Location l = ring(i, n, 10, 0);
-        claim(players.get(i), l.getBlockX() - ox, l.getBlockZ() - oz, true);
+        double a = 2 * Math.PI * i / Math.max(1, n);
+        Location l = spot(MID_X + Math.cos(a) * 10, GROUND + 1, MID_Z + Math.sin(a) * 10, 0f, 0f);
+        face(l, MID_X, MID_Z);
         return l;
     }
 
     @Override
+    protected Location viewpoint() {
+        return spot(1171, 113.25, -1868, 0f, 20f);
+    }
+
+    private String colorName(UUID id) {
+        StringBuilder s = new StringBuilder();
+        for (String word : color(id).name().split("_")) {
+            if (!s.isEmpty()) s.append(' ');
+            s.append(word.charAt(0)).append(word.substring(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        return s.toString();
+    }
+
+    @Override
     protected void begin(Player p) {
-        p.getInventory().setItem(0, item(Material.GOLDEN_HOE, "§6Hoe", "§7Right-click ground next to your color"));
+        UUID id = p.getUniqueId();
+        p.getInventory().setItem(0, item(Material.DIAMOND_HOE, game.chat(id) + "\u00a7l" + colorName(id) + " Wool",
+                "\u00a77Right click a grass block to hoe!", "\u00a77Do you even minecraft?"));
+        p.getInventory().setHeldItemSlot(0);
     }
 
     @Override
     protected String yourLine(UUID id) {
-        return "§fBlocks: §a" + fmt(score.getOrDefault(id, 0.0));
+        return "\u00a7fBlocks: \u00a7a" + fmt(score.getOrDefault(id, 0.0));
     }
 
-    private boolean touches(UUID id, int x, int z) {
-        return id.equals(owner.get(key(x + 1, 0, z))) || id.equals(owner.get(key(x - 1, 0, z)))
-                || id.equals(owner.get(key(x, 0, z + 1))) || id.equals(owner.get(key(x, 0, z - 1)));
+    @Override
+    protected void tick() {
+        for (Player p : live()) {
+            UUID id = p.getUniqueId();
+            if (ticks % 20 == 1) {
+                p.sendActionBar(game.chat(id) + "\u00a7lYOU ARE " + colorName(id).toUpperCase(java.util.Locale.ROOT) + "!");
+            }
+            // over the wall and off the map
+            if (p.getLocation().getY() < GROUND - 3) {
+                p.setFallDistance(0f);
+                p.teleport(spawn(players.indexOf(id), players.size()));
+            }
+        }
     }
 
-    private boolean claim(UUID id, int x, int z, boolean force) {
-        long k = key(x, 0, z);
-        if (owner.containsKey(k) || !force && !touches(id, x, z)) return false;
-        owner.put(k, id);
-        add(id, 1);
-        set(x, -1, z, wool(id));
-        return true;
+    private boolean touches(UUID id, Block b) {
+        return id.equals(owner.get(b.getRelative(1, 0, 0))) || id.equals(owner.get(b.getRelative(-1, 0, 0)))
+                || id.equals(owner.get(b.getRelative(0, 0, 1))) || id.equals(owner.get(b.getRelative(0, 0, -1)));
     }
 
     @Override
@@ -75,12 +102,17 @@ class HoeHoeHoe extends MiniGame {
         // the click claims, it never tills
         e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
         Block b = e.getClickedBlock();
-        if (b == null || b.getY() != oy - 1 || Math.hypot(b.getX() - ox, b.getZ() - oz) > R + 0.1) return;
+        if (b == null || !field.contains(b) || owner.containsKey(b)) return;
         Player p = e.getPlayer();
-        if (claim(p.getUniqueId(), b.getX() - ox, b.getZ() - oz, false)) {
-            sound(p, "item.hoe.till", 0.8f, 1f);
-        } else if (!owner.containsKey(key(b.getX() - ox, 0, b.getZ() - oz))) {
-            p.sendActionBar("§cYou can only hoe next to " + game.chat(p.getUniqueId()) + color(p.getUniqueId()).name().replace('_', ' ') + "§c wool!");
+        UUID id = p.getUniqueId();
+        if (owner.containsValue(id) && !touches(id, b)) {
+            p.sendMessage("\u00a7cYou can only hoe next to " + game.chat(id) + "\u00a7l"
+                    + colorName(id).toUpperCase(java.util.Locale.ROOT) + "\u00a7c wool!");
+            return;
         }
+        owner.put(b, id);
+        add(id, 1);
+        b.setType(wool(id), false);
+        sound(b.getLocation(), "block.lava.pop", 2f, 0f);
     }
 }

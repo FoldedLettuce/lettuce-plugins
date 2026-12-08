@@ -227,12 +227,13 @@ wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in th
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
 Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Most minigames build their own arena in it.
-Jigsaw Rush, Dive, Volcano, Chicken Rings, Pig Fishing, Cannon Painting, Trampolinio and RPG-16 instead paste a saved
+Jigsaw Rush, Dive, Volcano, Chicken Rings, Pig Fishing, Cannon Painting, Trampolinio, RPG-16, Hoe Hoe Hoe, The Floor
+Is Lava, Frozen Floor and Lab Escape instead paste a saved
 map from `plugins/LettuceGames/partymaps/` (`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard
 area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
 `/lg partygames maps` shows what's installed. The format is described in `ArenaMaps`.
 
-Rounds get a 10 second intro, a boss bar clock (Volcano has none) and a chat results block, with fireworks and cats
+Rounds get a 10 second intro, a boss bar clock (Volcano and Frozen Floor have none) and a chat results block, with fireworks and cats
 for the winner. Each player has their points or stars floating over their head. The game ends in the results area,
 or on a built podium without that map.
 
