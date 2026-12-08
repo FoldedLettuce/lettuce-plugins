@@ -82,8 +82,16 @@ final class Heads implements Listener, TabExecutor {
     private final List<Consumer<Data>> waiting = new ArrayList<>();
     private final List<CommandSender> askers = new ArrayList<>();
 
-    Heads(JavaPlugin plugin) {
+    private final Network network;
+
+    Heads(JavaPlugin plugin, Network network) {
         this.plugin = plugin;
+        this.network = network;
+    }
+
+    /** /heads give for a player on this server, asked for on another one and already allowed there. */
+    void remote(CommandSender reply, Player target, String[] args) {
+        giveCommand(reply, new String[]{"give", args[0], args[1], target.getName()});
     }
 
     /** Runs the action on the main thread once the list is in memory. fresh = download it again first. */
@@ -373,6 +381,11 @@ final class Heads implements Listener, TabExecutor {
             sender.sendMessage("§c/heads give <id> [amount] [player]");
             return;
         }
+        String away = args.length < 4 ? null : network.elsewhere(sender, args[3]);
+        if (away != null) {
+            network.send((Player) sender, "run", away, "heads", String.valueOf(id), String.valueOf(amount), away);
+            return;
+        }
         Player target = args.length < 4 ? (sender instanceof Player p ? p : null) : Bukkit.getPlayerExact(args[3]);
         if (target == null) {
             sender.sendMessage("§cThat player isn't on this server.");
@@ -400,7 +413,7 @@ final class Heads implements Listener, TabExecutor {
         if (sub.equals("give")) {
             if (args.length == 2 && data != null) return matching(data.all().stream().map(h -> String.valueOf(h.id())).toList(), typed);
             if (args.length == 3) return matching(List.of("1", "16", "64"), typed);
-            if (args.length == 4) return matching(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), typed);
+            if (args.length == 4) return matching(network.names(sender), typed);
         }
         return List.of();
     }

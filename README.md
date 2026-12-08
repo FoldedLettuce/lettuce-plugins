@@ -75,7 +75,8 @@ servers where Essentials isn't installed.
 
 `NetworkCommands.java` (Chat) and `Network.java` (Core) let `/tp /tphere /tpa /tpahere /gamemode /fly /god /speed
 /heal /feed /ext /rest /exp /nick /give /whois /playtime /getpos /kill /clearinventory /vanish` work on players on
-other servers, with network tab completion. `/invsee`, `/enderchest`, `/tpall`, `/tpaall` and money stay per server.
+other servers, with network tab completion. `/heads give` works across servers too.
+Any other backend command that suggests player names also lists players on other servers. `/invsee`, `/enderchest`, `/tpall`, `/tpaall` and money stay per server.
 
 ## Economy
 
