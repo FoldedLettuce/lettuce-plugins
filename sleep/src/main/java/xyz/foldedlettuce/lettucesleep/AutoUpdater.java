@@ -55,7 +55,11 @@ public final class AutoUpdater {
     private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, Instant> retryAt = new java.util.HashMap<>();
     private final Map<String, String> failedOn = new java.util.HashMap<>();
-    private Map<String, Jar> release = Map.of();
+    private volatile Map<String, Jar> release = Map.of();
+    private record Request(List<String> names, boolean now, java.util.function.Consumer<String> reply) {}
+    private final java.util.concurrent.atomic.AtomicReference<Request> request = new java.util.concurrent.atomic.AtomicReference<>();
+    /** Set while a "/lupdate run ... now" pass is going. */
+    private boolean evenWithPlayers;
     private Instant fetchedAt;
     private volatile boolean enabled = true, checkNow;
     private volatile String working;
@@ -95,6 +99,48 @@ public final class AutoUpdater {
         return checkNow;
     }
 
+    /** Server names in update order, proxy last. */
+    public List<String> servers() {
+        return List.copyOf(ids.keySet());
+    }
+
+    /** A server name, "backends" or "all". Empty if there's no such target. */
+    public List<String> resolve(String target) {
+        if (target.equals("all")) return servers();
+        if (target.equals("backends")) return ids.keySet().stream().filter(n -> !n.equals("proxy")).toList();
+        return ids.containsKey(target) ? List.of(target) : List.of();
+    }
+
+    /** Update these on the next pass. now = restart them even with players on. */
+    public void updateNow(List<String> names, boolean now, java.util.function.Consumer<String> reply) {
+        request.set(new Request(names, now, reply));
+        checkNow = true;
+    }
+
+    /** What each server has on disk compared with the latest release. Changes nothing on the servers. */
+    public List<String> report(List<String> names) throws Exception {
+        release = releases.latest();
+        List<String> out = new ArrayList<>();
+        for (String name : names) {
+            try {
+                List<String> parts = new ArrayList<>();
+                for (String plugin : installed(name)) {
+                    String version = release.get(plugin).version();
+                    String label = plugin.replace("Lettuce", "") + " " + version;
+                    if (!downloaded(name, List.of(plugin))) parts.add("&c" + label + " not downloaded");
+                    else if (!version.equals(state.getProperty(name + "." + plugin))) parts.add("&e" + label + " downloaded, needs restart");
+                    else parts.add("&a" + label);
+                }
+                out.add("&f" + name + "&7: " + String.join("&8 | ", parts));
+            } catch (InterruptedException e) {
+                throw e;
+            } catch (Exception e) {
+                out.add("&f" + name + "&7: &ccouldn't check (" + e.getMessage() + ")");
+            }
+        }
+        return out;
+    }
+
     public List<String> status() {
         List<String> out = new ArrayList<>();
         out.add("&aAuto update: " + (enabled ? "&fon" : "&coff"));
@@ -121,29 +167,98 @@ public final class AutoUpdater {
 
     /** One pass over every server. Call about once a minute. */
     public void run() throws InterruptedException {
-        boolean forced = checkNow;
+        Request asked = request.getAndSet(null);
+        boolean forced = checkNow || asked != null;
         checkNow = false;
         if (!enabled && !forced) return;
         if (forced) { retryAt.clear(); fetchedAt = null; }
-        if (!fetch()) return;
+        if (!fetch()) {
+            if (asked != null) asked.reply().accept("&cCan't check GitHub: " + releaseError);
+            return;
+        }
         String signature = new TreeMap<>(release).entrySet().stream()
                 .map(e -> e.getKey() + "=" + e.getValue().version()).reduce("", (a, b) -> a + b + ";");
-        for (String name : ids.keySet()) {
-            if (restartGoing.getAsBoolean() || (!enabled && !forced)) return;
-            if (signature.equals(state.getProperty("done." + name))) continue;
-            Instant later = retryAt.get(name);
-            if (later != null && signature.equals(failedOn.get(name)) && clock.instant().isBefore(later)) continue;
+        List<String> names = asked == null ? servers() : asked.names();
+        if (asked != null) names.forEach(this::forgetMissing);
+        evenWithPlayers = asked != null && asked.now();
+        try {
+            downloadTogether(names, signature, asked != null);
+            for (String name : names) {
+                if (restartGoing.getAsBoolean() || (!enabled && !forced)) return;
+                if (skip(name, signature)) continue;
+                try {
+                    check(name, signature);
+                } catch (InterruptedException e) {
+                    throw e;
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    fail(name, signature, String.valueOf(cause.getMessage()));
+                } finally {
+                    working = null;
+                }
+            }
+            if (asked != null) {
+                names.forEach(name -> asked.reply().accept("&f" + name + "&7: " + notes.getOrDefault(name,
+                        signature.equals(state.getProperty("done." + name)) ? "&aup to date" : "&enot finished, see /lupdate status")));
+            }
+        } finally {
+            evenWithPlayers = false;
+            working = null;
+        }
+    }
+
+    private boolean skip(String name, String signature) {
+        if (signature.equals(state.getProperty("done." + name))) return true;
+        Instant later = retryAt.get(name);
+        return later != null && signature.equals(failedOn.get(name)) && clock.instant().isBefore(later);
+    }
+
+    /** A manual run trusts the disk over what was recorded earlier. */
+    private void forgetMissing(String name) {
+        state.remove("done." + name);
+        try {
+            for (String plugin : installed(name)) {
+                if (!downloaded(name, List.of(plugin))) state.remove(name + "." + plugin);
+            }
+        } catch (Exception e) {
+            platform.info("Couldn't read " + name + ": " + e.getMessage()); // check() reports it
+        }
+    }
+
+    /** Sends the update command to every running backend at once, then waits for all of them. Restarts come after. */
+    private void downloadTogether(List<String> names, String signature, boolean manual) throws InterruptedException {
+        Map<String, List<String>> waitingFor = new LinkedHashMap<>();
+        for (String name : names) {
+            // the proxy goes by itself, last. Sleeping servers are woken one at a time
+            if (name.equals("proxy") || restartGoing.getAsBoolean() || skip(name, signature)) continue;
             try {
-                check(name, signature);
+                if (!manual && busyWithPlayers(name)) continue;
+                List<String> wanted = outdated(name);
+                if (wanted.isEmpty() || !get(panel.state(ids.get(name))).equals("running") || downloaded(name, wanted)) continue;
+                working = name;
+                get(panel.command(ids.get(name), settings.command()));
+                waitingFor.put(name, wanted);
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {
-                Throwable cause = e.getCause() != null ? e.getCause() : e;
-                fail(name, signature, String.valueOf(cause.getMessage()));
-            } finally {
-                working = null;
+                platform.info("Couldn't start the update on " + name + ": " + e.getMessage());
             }
         }
+        for (Duration waited = Duration.ZERO; !waitingFor.isEmpty() && waited.compareTo(settings.downloadTimeout()) < 0; waited = waited.plus(STEP)) {
+            platform.pause(STEP);
+            for (var it = waitingFor.entrySet().iterator(); it.hasNext(); ) {
+                var entry = it.next();
+                try {
+                    if (downloaded(entry.getKey(), entry.getValue())) it.remove();
+                } catch (InterruptedException e) {
+                    throw e;
+                } catch (Exception e) {
+                    platform.info("Couldn't read " + entry.getKey() + ": " + e.getMessage());
+                }
+            }
+        }
+        // whatever never arrived is failed here, so it isn't sent the command a second time
+        waitingFor.forEach((name, wanted) -> fail(name, signature, "'" + settings.command() + "' didn't bring in " + describe(wanted)));
     }
 
     private boolean fetch() {
@@ -175,7 +290,7 @@ public final class AutoUpdater {
             return;
         }
         if (!power.equals("running")) return;
-        if (busyWithPlayers(name)) {
+        if (!evenWithPlayers && busyWithPlayers(name)) {
             waiting(name, what);
             return;
         }
@@ -184,9 +299,14 @@ public final class AutoUpdater {
             fail(name, signature, "'" + settings.command() + "' didn't bring in " + what);
             return;
         }
-        if (busyWithPlayers(name)) { // someone joined during the download
-            waiting(name, what);
-            return;
+        if (busyWithPlayers(name)) {
+            if (!evenWithPlayers) { // someone joined during the download
+                waiting(name, what);
+                return;
+            }
+            platform.warnPlayers(name, "&e" + (name.equals("proxy") ? "The network" : SleepManager.label(name))
+                    + " is restarting for an update in 15 seconds.");
+            platform.pause(Duration.ofSeconds(15));
         }
         restart(name, signature, wanted);
     }
@@ -271,14 +391,20 @@ public final class AutoUpdater {
 
     /** Lettuce plugins this server has whose recorded version isn't the released one. */
     private List<String> outdated(String name) throws Exception {
+        return installed(name).stream()
+                .filter(plugin -> !release.get(plugin).version().equals(state.getProperty(name + "." + plugin)))
+                .toList();
+    }
+
+    /** Lettuce plugins in this server's plugins folder that the release has too. */
+    private List<String> installed(String name) throws Exception {
         Map<String, Long> files = get(panel.files(ids.get(name), "/plugins"));
         List<String> out = new ArrayList<>();
         for (String file : files.keySet()) {
             Matcher m = JAR.matcher(file);
             if (!m.matches()) continue;
             String plugin = m.group(1);
-            Jar jar = release.get(plugin);
-            if (jar != null && !out.contains(plugin) && !jar.version().equals(state.getProperty(name + "." + plugin))) out.add(plugin);
+            if (release.containsKey(plugin) && !out.contains(plugin)) out.add(plugin);
         }
         out.sort(null);
         return out;

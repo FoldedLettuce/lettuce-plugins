@@ -86,5 +86,13 @@ public final class UpdateTest {
         check(sent.equals(List.of("aup update")) && alerts.size() == 1, "no restart if the download fails, alerts once");
         now = now.plus(Duration.ofHours(7)); aupWorks = true; u.run();
         check(sent.contains("restart"), "retries later");
+
+        u = make("running", "lobby"); players = 1;
+        check(u.report(List.of("lobby")).get(0).contains("not downloaded") && sent.isEmpty(), "check changes nothing");
+        List<String> said = new ArrayList<>();
+        u.updateNow(u.resolve("all"), false, said::add); u.run();
+        check(sent.equals(List.of("aup update")) && said.size() == 1, "manual run downloads but leaves players alone");
+        u.updateNow(u.resolve("lobby"), true, said::add); u.run();
+        check(sent.equals(List.of("aup update", "restart")), "now restarts with players on");
     }
 }

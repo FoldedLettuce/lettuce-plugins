@@ -35,6 +35,7 @@ Everything custom on the Lettuce MC network.
 | `/lettucechat reload\|test\|status` | Chat | Discord webhook admin. Join/switch/leave goes to `discord-webhook.txt` and, if set, `discord-webhook-public.txt` |
 | `/lettucediscord status\|reload` | Discord | Discord bot admin |
 | `/lsleep status\|wake\|now\|keepawake\|updates\|reload\|help` | Sleep | Server sleep and wake admin |
+| `/lupdate check\|run\|status\|help` | Sleep | Check or update Lettuce plugins on one server, the backends or everything |
 | `/restart <server\|backends\|all> [now]`, `status\|cancel\|help` | Sleep | Restart parts of the network through the panel |
 | `/lettucerestart status\|test\|cancel` | Restart (Paper) | Restart schedule |
 | `/football`, `/fb` | Games | Pick a football team, check the score (`/football help`) |
