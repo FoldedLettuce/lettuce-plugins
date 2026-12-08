@@ -65,6 +65,15 @@ jobs:
           cp discord/build/libs/LettuceDiscord-*.jar dist/
           cp restart/LettuceRestart-*.jar dist/
           ls -la dist
+          # the version inside each jar has to match its filename, or it reads as out of date forever
+          for jar in dist/*.jar; do
+            name=$(basename "$jar" .jar); want=${name##*-}
+            for f in plugin.yml velocity-plugin.json; do
+              unzip -l "$jar" "$f" >/dev/null 2>&1 || continue
+              got=$(unzip -p "$jar" "$f" | grep -oP '(^version:\s*|"version"\s*:\s*")\K[0-9.]+' | head -1)
+              [ "$got" = "$want" ] || { echo "$name: $f says $got"; exit 1; }
+            done
+          done
 
       - uses: actions/upload-artifact@v4
         with:

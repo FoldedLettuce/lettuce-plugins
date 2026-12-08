@@ -209,6 +209,7 @@ public final class LettuceCore extends JavaPlugin implements Listener {
         if (p.hasPermission("lettucediscord.admin")) p.sendMessage("§f/lwl <player> <servers> §7- whitelist per server");
         if (p.hasPermission("lettucediscord.ban")) p.sendMessage("§f/ban <player> [time] [reason]§7, §f/unban <player> §7- network ban");
         if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lsleep help §7- server sleep and wake admin");
+        if (p.hasPermission("lettucesleep.admin")) p.sendMessage("§f/lupdate help §7- check and update plugins on any server");
         if (p.hasPermission("lettucesleep.restart")) p.sendMessage("§f/restart help §7- restart parts of the network");
         p.sendMessage("§7More: §f/p help§7, §f/lg help§7 on Games. Other plugins: §f/help 1");
     }

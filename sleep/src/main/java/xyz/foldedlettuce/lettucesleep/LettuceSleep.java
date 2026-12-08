@@ -105,6 +105,7 @@ public final class LettuceSleep implements NetworkRestart.Platform, AutoUpdater.
     public void onInit(ProxyInitializeEvent event) {
         var commands = proxy.getCommandManager();
         commands.register(commands.metaBuilder("lsleep").plugin(this).build(), new SleepCommand());
+        commands.register(commands.metaBuilder("lupdate").plugin(this).build(), new UpdateCommand());
         commands.register(commands.metaBuilder("restart").plugin(this).build(), new RestartCommand());
         load();
         proxy.getScheduler().buildTask(this, () -> {
@@ -352,6 +353,75 @@ public final class LettuceSleep implements NetworkRestart.Platform, AutoUpdater.
 
     private static List<String> matching(List<String> options, String typed) {
         return options.stream().filter(o -> o.startsWith(typed.toLowerCase())).toList();
+    }
+
+    /** /lupdate check [target], run <target> [now], status | help */
+    private final class UpdateCommand implements SimpleCommand {
+        private static final String USAGE = "&cUsage: /lupdate <check [server]|run <server|backends|all> [now]|status|help>";
+
+        @Override
+        public boolean hasPermission(Invocation inv) {
+            return inv.source().hasPermission("lettucesleep.admin");
+        }
+
+        @Override
+        public List<String> suggest(Invocation inv) {
+            String[] a = inv.arguments();
+            AutoUpdater u = updater;
+            if (a.length <= 1) return matching(List.of("check", "run", "status", "help"), a.length == 0 ? "" : a[0]);
+            String sub = a[0].toLowerCase();
+            if (a.length == 2 && u != null && (sub.equals("check") || sub.equals("run"))) {
+                var targets = new java.util.ArrayList<>(u.servers());
+                targets.add("backends");
+                targets.add("all");
+                return matching(targets, a[1]);
+            }
+            return a.length == 3 && sub.equals("run") ? matching(List.of("now"), a[2]) : List.of();
+        }
+
+        @Override
+        public void execute(Invocation inv) {
+            CommandSource src = inv.source();
+            String[] a = inv.arguments();
+            String sub = a.length == 0 ? "help" : a[0].toLowerCase();
+            if (sub.equals("help")) {
+                say(src, "&aPlugin updates");
+                say(src, "&f/lupdate check [server|backends|all] &7- compare with the latest release, changes nothing");
+                say(src, "&f/lupdate run <server|backends|all> &7- download together, restart the empty ones, proxy last");
+                say(src, "&f/lupdate run <target> now &7- restart even with players on");
+                say(src, "&f/lupdate status &7- what the auto updater is doing");
+                return;
+            }
+            AutoUpdater u = updater;
+            if (u == null) {
+                say(src, "&cAuto update isn't running" + (problem.isEmpty() ? ", check auto-update in config.properties." : ": " + problem));
+                return;
+            }
+            if (sub.equals("status") && a.length == 1) {
+                u.status().forEach(line -> say(src, line));
+                return;
+            }
+            boolean check = sub.equals("check") && a.length <= 2;
+            boolean run = sub.equals("run") && (a.length == 2 || a.length == 3 && a[2].equalsIgnoreCase("now"));
+            List<String> names = check || run ? u.resolve(a.length < 2 ? "all" : a[1].toLowerCase()) : List.of();
+            if (names.isEmpty()) {
+                say(src, USAGE);
+            } else if (check) {
+                say(src, "&7Checking...");
+                proxy.getScheduler().buildTask(LettuceSleep.this, () -> {
+                    try {
+                        u.report(names).forEach(line -> say(src, line));
+                    } catch (Exception e) {
+                        say(src, "&cCouldn't check: " + e.getMessage());
+                    }
+                }).schedule();
+            } else if (restarter != null && restarter.active()) {
+                say(src, "&cA /restart is going, try again when it's done.");
+            } else {
+                u.updateNow(names, a.length == 3, line -> say(src, line));
+                say(src, "&aUpdating " + String.join(", ", names) + "...");
+            }
+        }
     }
 
     /** /restart <server|backends|all> [now], /restart status | cancel | help */

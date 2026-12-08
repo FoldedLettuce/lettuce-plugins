@@ -31,6 +31,10 @@ The panel user also needs **file read** on every server, plus **console**, **sta
 all `server.*` IDs filled in, including proxy, lobby and games. `auto-update=false` turns it off. If the repo goes
 private, set `github-token`. Only Lettuce plugins trigger it.
 
+`/lupdate check [server]` compares each server's jars with the latest release. `/lupdate run <server|backends|all>`
+downloads on every running server at once, then restarts the empty ones one at a time, proxy last. Add `now` to restart
+with players on.
+
 ## Commands (permission `lettucesleep.admin`)
 
 | Command | What it does |
