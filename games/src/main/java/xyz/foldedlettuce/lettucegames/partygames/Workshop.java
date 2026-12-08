@@ -27,18 +27,32 @@ import java.util.UUID;
 
 /**
  * Everyone has a workshop. Punch blocks off the shelves, smelt in the furnaces (instant), craft what the recipe on the
- * wall shows and hand it to the Foreman. Five orders, the shelves restocked and shuffled for each one.
+ * wall shows and hand it to the Foreman. Five random easy orders, the shelves restocked and shuffled for each one.
  */
 class Workshop extends MiniGame {
-    private static final Material[] ORDERS = {Material.SHEARS, Material.ENCHANTING_TABLE, Material.STONE_PICKAXE,
-            Material.FISHING_ROD, Material.GOLDEN_SWORD};
-    private static final String[] ORDER_NAMES = {"Shears", "a Enchantment Table", "a Stone Pickaxe", "a Fishing Rod", "a Gold Sword"};
-    /** recipes as laid out in the 3x3 of frames, rows top to bottom */
-    private static final String[][] GRIDS = {
-            {" I ", "I  ", "   "}, {" B ", "DOD", "OOO"}, {"CCC", " S ", " S "}, {"  S", " SG", "S G"}, {" A ", " A ", " S "}};
+    /** something a foreman can ask for, with its 3x3 recipe as rows top to bottom */
+    private record Order(Material item, String name, String... grid) {}
+
+    /** easy recipes only, all made from what's on the shelves */
+    private static final List<Order> POOL = List.of(
+            new Order(Material.SHEARS, "Shears", " I ", "I  ", "   "),
+            new Order(Material.ENCHANTING_TABLE, "a Enchantment Table", " B ", "DOD", "OOO"),
+            new Order(Material.STONE_PICKAXE, "a Stone Pickaxe", "CCC", " S ", " S "),
+            new Order(Material.FISHING_ROD, "a Fishing Rod", "  S", " SG", "S G"),
+            new Order(Material.GOLDEN_SWORD, "a Gold Sword", " A ", " A ", " S "),
+            new Order(Material.STONE_SWORD, "a Stone Sword", " C ", " C ", " S "),
+            new Order(Material.STONE_AXE, "a Stone Axe", "CC ", "CS ", " S "),
+            new Order(Material.IRON_SWORD, "a Iron Sword", " I ", " I ", " S "),
+            new Order(Material.IRON_PICKAXE, "a Iron Pickaxe", "III", " S ", " S "),
+            new Order(Material.GOLDEN_PICKAXE, "a Gold Pickaxe", "AAA", " S ", " S "),
+            new Order(Material.DIAMOND_SWORD, "a Diamond Sword", " D ", " D ", " S "),
+            new Order(Material.BUCKET, "a Bucket", "I I", " I ", "   "),
+            new Order(Material.COMPASS, "a Compass", " I ", "IRI", " I "),
+            new Order(Material.CLOCK, "a Clock", " A ", "ARA", " A "));
+    private static final int ORDERS = 5;
     private static final Map<Character, Material> LETTERS = Map.of('I', Material.IRON_INGOT, 'B', Material.BOOK,
             'D', Material.DIAMOND, 'O', Material.OBSIDIAN, 'C', Material.COBBLESTONE, 'S', Material.STICK,
-            'G', Material.STRING, 'A', Material.GOLD_INGOT);
+            'G', Material.STRING, 'A', Material.GOLD_INGOT, 'R', Material.REDSTONE);
     private static final Material[] SHELF = {Material.IRON_ORE, Material.GOLD_ORE, Material.DIAMOND_ORE, Material.REDSTONE_ORE,
             Material.OBSIDIAN, Material.BOOKSHELF, Material.STONE, Material.SPRUCE_LOG, Material.COBWEB, Material.MELON};
     private static final Map<Material, Material> GIVES = Map.of(Material.IRON_ORE, Material.IRON_ORE,
@@ -65,6 +79,8 @@ class Workshop extends MiniGame {
     }
 
     private final Map<UUID, Station> stations = new HashMap<>();
+    /** this round's orders, the same for everyone */
+    private final List<Order> orders = new ArrayList<>();
 
     Workshop(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -81,7 +97,11 @@ class Workshop extends MiniGame {
     @Override protected String barLabel() { return "Crafting Time"; }
 
     @Override
-    protected void build() {}
+    protected void build() {
+        List<Order> pool = new ArrayList<>(POOL);
+        Collections.shuffle(pool, rnd);
+        orders.addAll(pool.subList(0, ORDERS));
+    }
 
     private Block at(Station s, int dx, int y, int dz) {
         return w.getBlockAt(s.x + s.turn * dx, y, s.z + s.turn * dz);
@@ -135,16 +155,16 @@ class Workshop extends MiniGame {
         for (int i = 0; i < s.shelves.size(); i++) stock.add(SHELF[i % SHELF.length]);
         Collections.shuffle(stock, rnd);
         for (int i = 0; i < s.shelves.size(); i++) s.shelves.get(i).setType(stock.get(i), false);
-        p.sendMessage("§6Foreman Pablo: §eOk, so I need you to craft me " + ORDER_NAMES[s.done] + "!");
+        p.sendMessage("§6Foreman Pablo: §eOk, so I need you to craft me " + orders.get(s.done).name() + "!");
         sound(p, "entity.villager.ambient", 1f, 1f);
         s.frames.forEach(ItemFrame::remove);
         s.frames.clear();
         // looking at the wall, higher dx is on your left
         for (int i = 0; i < 9; i++) {
-            char c = GRIDS[s.done][i / 3].charAt(i % 3);
+            char c = orders.get(s.done).grid()[i / 3].charAt(i % 3);
             if (c != ' ') frame(s, 5 - i % 3, 42 - i / 3, LETTERS.get(c));
         }
-        frame(s, 4, 39, ORDERS[s.done]);
+        frame(s, 4, 39, orders.get(s.done).item());
     }
 
     private void frame(Station s, int dx, int y, Material m) {
@@ -164,7 +184,7 @@ class Workshop extends MiniGame {
     @Override
     protected String yourLine(UUID id) {
         Station s = stations.get(id);
-        return s == null ? null : "§fOrders: §a" + s.done + "/" + ORDERS.length;
+        return s == null ? null : "§fOrders: §a" + s.done + "/" + ORDERS;
     }
 
     /** Shelf blocks come off in one punch, whatever they are. */
@@ -208,7 +228,7 @@ class Workshop extends MiniGame {
         if (s == null || s.foreman == null || e.getHand() != EquipmentSlot.HAND
                 || !e.getRightClicked().getUniqueId().equals(s.foreman.getUniqueId())) return;
         ItemStack held = p.getInventory().getItemInMainHand();
-        if (held.getType() != ORDERS[s.done]) {
+        if (held.getType() != orders.get(s.done).item()) {
             sound(p, "entity.villager.no", 1f, 1f);
             return;
         }
@@ -218,7 +238,7 @@ class Workshop extends MiniGame {
         particle(Particle.HAPPY_VILLAGER, s.foreman.getLocation().add(0, 1.5, 0), 15, 0.5);
         sound(p, "entity.villager.yes", 1f, 1f);
         p.sendMessage("§6Foreman Pablo: §ePerfect! That's just what I needed!");
-        if (s.done >= ORDERS.length) {
+        if (s.done >= ORDERS) {
             finishWith(p, game.name(p.getUniqueId()) + "§e §ehas completed the items needed to craft!");
             return;
         }
