@@ -115,6 +115,9 @@ public abstract class MiniGame {
     /** What the boss bar calls the clock. */
     protected String barLabel() { return "Time Left"; }
 
+    /** The number on the boss bar, given the seconds left in the round. */
+    protected int barValue(int left) { return left; }
+
     /** Sidebar lines shown instead of the leaderboard, or null. */
     protected List<String> sidebarLines(UUID id) { return null; }
 
