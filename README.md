@@ -5,7 +5,7 @@ Everything custom on the Lettuce MC network.
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
 | `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies, Football, Hide and Seek, Party Games and more) | Games server (Paper) | Gradle, Java 25 |
-| `core/` | LettuceCore: /lobby, /hub, /help, /servers, /maps, network mutes | Paper backends | Gradle, Java 25 |
+| `core/` | LettuceCore: /lobby, /hub, /help, /servers, /maps, /heads, network mutes | Paper backends | Gradle, Java 25 |
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
 | `sleep/` | LettuceSleep: stops idle servers and wakes them on join (see [sleep/README.md](sleep/README.md)) | Velocity proxy | Gradle |
@@ -20,6 +20,7 @@ Everything custom on the Lettuce MC network.
 | `/lobby`, `/hub`, `/l` | Core | Back to the lobby |
 | `/guide` | Core | Creative's how-to-build menu, also in the `/maps` compass |
 | `/lecterns list\|restore\|give\|forget` | Core | Lobby and Games waiting area lecterns: anyone can read, only builders take the book, books are backed up to `plugins/LettuceCore/lecterns.yml`. Needs `lettucecore.lecterns.admin` |
+| `/heads`, `/hdb` | Core | Menu and search for the decorative heads in the [TheSilentPro/heads](https://github.com/TheSilentPro/heads) database (CC0), `/heads give <id> [amount] [player]`, `/heads update`. Downloaded to `plugins/LettuceCore/heads.json` on first use. Needs `lettucecore.heads` |
 | `/sb` | Core | Show or hide the Lobby or Skyblock sidebar |
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
 | `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
@@ -74,7 +75,8 @@ servers where Essentials isn't installed.
 
 `NetworkCommands.java` (Chat) and `Network.java` (Core) let `/tp /tphere /tpa /tpahere /gamemode /fly /god /speed
 /heal /feed /ext /rest /exp /nick /give /whois /playtime /getpos /kill /clearinventory /vanish` work on players on
-other servers, with network tab completion. `/invsee`, `/enderchest`, `/tpall`, `/tpaall` and money stay per server.
+other servers, with network tab completion. `/heads give` works across servers too.
+Any other backend command that suggests player names also lists players on other servers. `/invsee`, `/enderchest`, `/tpall`, `/tpaall` and money stay per server.
 
 ## Economy
 

@@ -7,17 +7,21 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
 /** Talks to LettuceChat on the proxy so commands can reach players on other servers. */
@@ -29,6 +33,7 @@ final class Network implements PluginMessageListener, Listener {
     private final Map<UUID, List<String>> visible = new ConcurrentHashMap<>();
     Admin admin;
     Teleports teleports;
+    Heads heads;
 
     Network(LettuceCore plugin) {
         this.plugin = plugin;
@@ -87,10 +92,40 @@ final class Network implements PluginMessageListener, Listener {
                 CommandSender reply = Bukkit.getServer().createCommandSender(message -> send(p, "say", f[1],
                         LegacyComponentSerializer.legacyAmpersand().serialize(message)));
                 String[] args = Arrays.copyOfRange(f, 3, f.length);
-                if (!teleports.remote(f[1], p, f[2])) admin.remote(reply, p, f[2], args);
+                if (f[2].equals("heads")) heads.remote(reply, p, args);
+                else if (!teleports.remote(f[1], p, f[2])) admin.remote(reply, p, f[2], args);
             }
             default -> { }
         }
+    }
+
+    /**
+     * Any command from any plugin that suggests player names here also suggests the rest of the network. Whether
+     * this argument takes a name is found by asking the command again with nothing typed in it.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTab(TabCompleteEvent event) {
+        if (!(event.getSender() instanceof Player me)) return;
+        String line = event.getBuffer().startsWith("/") ? event.getBuffer().substring(1) : event.getBuffer();
+        String[] parts = line.split(" ", -1);
+        if (parts.length < 2) return;
+        Command command = Bukkit.getCommandMap().getCommand(parts[0]);
+        if (command == null) return;
+        String[] args = Arrays.copyOfRange(parts, 1, parts.length);
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        args[args.length - 1] = "";
+        List<String> all;
+        try {
+            all = command.tabComplete(me, parts[0], args);
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (all.stream().noneMatch(name -> Bukkit.getPlayerExact(name) != null)) return;
+        Set<String> out = new LinkedHashSet<>(event.getCompletions());
+        for (String name : names(me)) {
+            if (name.toLowerCase(Locale.ROOT).startsWith(typed)) out.add(name);
+        }
+        event.setCompletions(new ArrayList<>(out));
     }
 
     @EventHandler
