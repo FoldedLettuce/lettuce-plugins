@@ -1,1 +1,1 @@
-{"id":"lettucediscord","name":"LettuceDiscord","version":"1.8.0","description":"Discord bot for Lettuce MC","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucediscord.LettuceDiscord","dependencies":[{"id":"luckperms","optional":false}]}
+{"id":"lettucediscord","name":"LettuceDiscord","version":"1.9.0","description":"Discord bot for Lettuce MC","authors":["FoldedLettuce"],"main":"xyz.foldedlettuce.lettucediscord.LettuceDiscord","dependencies":[{"id":"luckperms","optional":false}]}

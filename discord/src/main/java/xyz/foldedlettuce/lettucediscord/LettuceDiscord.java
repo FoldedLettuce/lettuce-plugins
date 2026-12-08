@@ -529,6 +529,8 @@ public final class LettuceDiscord {
                 }, dataDir.resolve("sync.properties"), log);
             });
             Bridge b = new Bridge(api, chat.matches("\\d{15,22}") ? chat : "", status, this::toGame, bridgeQueue, log);
+            b.linked = n -> proxy.getPlayer(n).map(x -> whitelist.links().get(x.getUniqueId()))
+                    .filter(id -> id.matches("\\d{15,22}")).orElse(null);
             bridge = b;
             AuditLog audit = new AuditLog(api, guild, () -> Setup.saved(rolesFile).get("admin"), log);
             auditLog = audit;

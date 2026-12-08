@@ -31,6 +31,8 @@ Invite the same bot to the private Discord, then set `chat-channel-id` and `stat
 The bot needs View Channel, Send Messages, and Manage Channels on any channel whose description it sets.
 
 - Game chat from every server goes to the channel, and the channel goes to every server.
+- `@name` in game chat pings that person: a Discord username, nickname or display name (exact, any case), or an online
+  player's linked Minecraft name. Up to 3 per message, never `@everyone`, `@here` or roles.
 - Server online/offline notices come from the proxy pinging each server. A sleeping server counts as offline.
 - Channel descriptions update every 10 minutes. Unique players are counted from when this version was installed.
 - Lag and freeze alerts are in LettuceCore: put a webhook URL in `plugins/LettuceCore/alert-webhook.txt`
