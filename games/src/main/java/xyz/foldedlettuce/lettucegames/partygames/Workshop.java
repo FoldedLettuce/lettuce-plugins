@@ -134,7 +134,12 @@ class Workshop extends MiniGame {
         });
         for (int dy = 40; dy <= 48; dy += 2) {
             if (dy == 44) continue;
-            for (int dz = -15; dz <= -3; dz++) if (dz <= -11 || dz >= -7) s.shelves.add(at(s, -4, dy, dz));
+            // both side walls
+            for (int dz = -15; dz <= -3; dz++) {
+                if (dz > -11 && dz < -7) continue;
+                s.shelves.add(at(s, -4, dy, dz));
+                s.shelves.add(at(s, 12, dy, dz));
+            }
         }
         for (int dy = 46; dy <= 48; dy += 2)
             for (int dx = -2; dx <= 10; dx++) if (dx <= 2 || dx >= 6) s.shelves.add(at(s, dx, dy, -1));
@@ -232,7 +237,10 @@ class Workshop extends MiniGame {
             sound(p, "entity.villager.no", 1f, 1f);
             return;
         }
-        held.setAmount(held.getAmount() - 1);
+        // a clean start for the next order (armor stays on)
+        p.getInventory().setStorageContents(new ItemStack[p.getInventory().getStorageContents().length]);
+        p.getInventory().setItemInOffHand(null);
+        p.setItemOnCursor(null);
         s.done++;
         score.put(p.getUniqueId(), (double) s.done);
         particle(Particle.HAPPY_VILLAGER, s.foreman.getLocation().add(0, 1.5, 0), 15, 0.5);

@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A wooden sword and a minute of animals: chickens 1 point, pigs 3, cows 5. A -50% animal halves your score. Ties go to
+ * A wooden sword and a minute of animals: chickens 1 point (1 hit), pigs 3 (2 hits), cows 5 (3 hits). A -50% animal halves your score. Ties go to
  * whoever killed fewer.
  */
 class AnimalSlaughter extends MiniGame {
@@ -25,6 +25,8 @@ class AnimalSlaughter extends MiniGame {
     /** points per animal, 0 means it halves you */
     private final Map<UUID, Integer> value = new HashMap<>();
     private final Map<UUID, Animals> animals = new HashMap<>();
+    /** hits each animal can still take */
+    private final Map<UUID, Integer> hits = new HashMap<>();
 
     AnimalSlaughter(PartyGame g, int x, int y, int z) {
         super(g, x, y, z);
@@ -73,15 +75,13 @@ class AnimalSlaughter extends MiniGame {
         Animals animal = spawn(spot(x, ground(x, FLOOR + 2, z), z, rnd.nextFloat() * 360, 0f), cls, m -> {
             m.setAdult();
             m.setRemoveWhenFarAway(false);
-            if (half) {
-                m.setCustomName("§c§l-50%");
-                m.setCustomNameVisible(true);
-                m.setGlowing(true);
-                m.setHealth(1.0);
-            }
+            m.setCustomName(half ? "§c§l-50%" : "§a§l+" + points);
+            m.setCustomNameVisible(true);
+            if (half) m.setGlowing(true);
         });
         animals.put(animal.getUniqueId(), animal);
         value.put(animal.getUniqueId(), half ? 0 : points);
+        hits.put(animal.getUniqueId(), cls == Chicken.class ? 1 : cls == Pig.class ? 2 : 3);
     }
 
     @Override
@@ -89,8 +89,16 @@ class AnimalSlaughter extends MiniGame {
         Integer points = value.get(e.getEntity().getUniqueId());
         if (points == null || !(e.getEntity() instanceof Animals a) || !(e instanceof EntityDamageByEntityEvent be)
                 || !(be.getDamager() instanceof Player p) || !playing(p)) return;
+        // one animal per swing
+        if (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
         e.setCancelled(false);
-        if (e.getFinalDamage() < a.getHealth()) return;
+        // count hits, whatever damage the swing would have done
+        if (hits.merge(a.getUniqueId(), -1, Integer::sum) > 0) {
+            e.setDamage(0);
+            return;
+        }
+        e.setDamage(100);
+        hits.remove(a.getUniqueId());
         value.remove(a.getUniqueId());
         addTie(p.getUniqueId(), -1);
         if (points > 0) {
