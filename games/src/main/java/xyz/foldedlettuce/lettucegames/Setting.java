@@ -384,8 +384,8 @@ public enum Setting {
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
     CHAOS_JUNK(Cat.SETTINGS, "Junk Items", Material.POISONOUS_POTATO,
-            new String[]{"§fSome§7: dyes, slabs, decorations and other", "filler only turn up 1 drop in 10.",
-                    "§fAll§7: every item is equally likely."},
+            new String[]{"§fSome§7: a hand-picked list of useful items,", "with something silly 1 drop in 20.",
+                    "§fAll§7: every item in the game."},
             new String[]{"Some", "All"}, new int[]{0, 1}, 0),
 
     // ---------- twists ----------
@@ -560,7 +560,7 @@ public enum Setting {
         only(java.util.EnumSet.of(DSH), MORE_DEATHS);
         only(java.util.EnumSet.of(BS, DSH), VOTE_SKIP);
         // death shuffle has no world border
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), MAP_SIZE);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(DSH, CH, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), MAP_SIZE);
         only(java.util.EnumSet.of(Mode.COPSANDROBBERS), CR_MAP, CR_COPS, CR_TIME, CR_CAUGHT, CR_RESPAWN, CR_BOW, CR_OUTSIDE);
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
