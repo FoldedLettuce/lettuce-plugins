@@ -196,7 +196,8 @@ public class FootballManager implements Listener, TabExecutor {
             game.players.put(p.getUniqueId(), Team.WHIZZERS);
             p.sendMessage(FootballGame.TAG + (p.equals(starter) ? "Loading" : starter.getName() + " is starting a show. Loading")
                     + " a field for the §f" + act + " §7halftime show...");
-            pack.offer(p);
+            // everyone on the server gets pulled into a show, so don't kick anyone who skips the pack
+            pack.offer(p, false);
         }
         games.add(game);
         long wait = Math.max(0, plugin.getConfig().getInt("football.resource-pack.wait-seconds", 60));

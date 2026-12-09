@@ -47,14 +47,20 @@ class FootballPack {
         }
     }
 
+    /** Sent to everyone joining a game. Required unless football.resource-pack.required is turned off. */
     void offer(Player p) {
+        offer(p, plugin.getConfig().getBoolean("football.resource-pack.required", true));
+    }
+
+    /** required = the client is disconnected if it declines or can't load the pack */
+    void offer(Player p, boolean required) {
         if (hash == null || !plugin.getConfig().getBoolean("football.resource-pack.enabled", true)) return;
         if (loaded.contains(p.getUniqueId())) return;
         String url = plugin.getConfig().getString("football.resource-pack.url", "");
         if (url.isEmpty()) url = HOME + file;
         answered.remove(p.getUniqueId());
         // {file} lets a self-hosted address follow new versions
-        p.addResourcePack(ID, url.replace("{file}", file), hash, "§a§lFootball §funiforms, ball and sounds", false);
+        p.addResourcePack(ID, url.replace("{file}", file), hash, "§a§lFootball §funiforms, ball and sounds", required);
     }
 
     /** They left the server. The pack otherwise stays on, so later games don't ask again. */

@@ -785,6 +785,9 @@ football:
     enabled: true
     # longest the start waits for players to answer the prompt and download
     wait-seconds: 60
+    # players who decline or fail to load the pack are disconnected when they join a Football game
+    # (halftime show previews never require it)
+    required: true
     url: ""
   kick-power: 2.0
   # jersey colors (hex)
