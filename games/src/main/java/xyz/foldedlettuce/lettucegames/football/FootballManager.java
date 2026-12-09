@@ -163,6 +163,7 @@ public class FootballManager implements Listener, TabExecutor {
                 party.settings.get(Setting.FB_SPEED) == 1, party.settings.get(Setting.FB_CLOCK),
                 party.settings.get(Setting.FB_PI) == 1, party.settings.get(Setting.FB_SACK));
         game.practice = practice;
+        game.batDown = party.settings.get(Setting.FB_SWAT) == 1;
         game.starters = joining.size();
         if (practice) joining.forEach(p -> game.players.put(p.getUniqueId(), Team.WHIZZERS));
         else split(game, joining);
