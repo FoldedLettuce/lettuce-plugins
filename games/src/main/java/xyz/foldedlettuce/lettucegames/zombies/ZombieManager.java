@@ -41,9 +41,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -114,8 +116,11 @@ public class ZombieManager implements Listener {
     }
 
     public boolean isEditor(Player p) {
-        return inEditMap(p) && p.hasPermission("lettucegames.admin");
+        return inEditMap(p) && (p.hasPermission("lettucegames.admin") || invited.contains(p.getUniqueId()));
     }
+
+    /** non-admins an admin has let in to help, until they're uninvited, disconnect or the map is saved */
+    private final Set<UUID> invited = new HashSet<>();
 
     // ------------------------------------------------------------------ games
 
@@ -262,6 +267,7 @@ public class ZombieManager implements Listener {
         ZombieGame g = gameOf(p);
         if (g != null) g.remove(p);
         corners.remove(p.getUniqueId());
+        invited.remove(p.getUniqueId());
         PermissionAttachment a = editPerms.remove(p.getUniqueId());
         if (a != null) p.removeAttachment(a);
     }
@@ -388,10 +394,8 @@ public class ZombieManager implements Listener {
         PermissionAttachment held = editPerms.get(p.getUniqueId());
         if (should == (held != null)) return;
         if (should) {
-            PermissionAttachment a = p.addAttachment(plugin);
-            a.setPermission("worldedit.*", true);
-            editPerms.put(p.getUniqueId(), a);
-            p.sendMessage("§7WorldEdit enabled while you're in this map.");
+            editPerms.put(p.getUniqueId(), EditAccess.grant(plugin, p));
+            p.sendMessage(EditAccess.JOINED);
         } else {
             editPerms.remove(p.getUniqueId());
             p.removeAttachment(held);
@@ -404,6 +408,8 @@ public class ZombieManager implements Listener {
         s.sendMessage("§2§lZombies maps");
         s.sendMessage(c + "list §7- maps and what they're missing");
         s.sendMessage(c + "edit <map> §7- open a map (folder name starting with zm_), or join the open one");
+        s.sendMessage(c + "invite <player> §7- bring someone in to help edit (WorldEdit, game modes, these commands)");
+        s.sendMessage(c + "uninvite <player> §7- remove a helper");
         s.sendMessage(c + "set spawn §7- player spawn where you stand");
         s.sendMessage(c + "set spawner [zone] §7- zombie spawner where you stand");
         s.sendMessage(c + "set window [zone] §7- stand in the opening, facing outside");
@@ -437,7 +443,7 @@ public class ZombieManager implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         String third = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "set", "undo", "check", "save", "remove", "skip", "end", "help"));
+            out.addAll(List.of("list", "edit", "invite", "uninvite", "set", "undo", "check", "save", "remove", "skip", "end", "help"));
         } else if (args.length == 3) {
             switch (sub) {
                 case "edit" -> {
@@ -445,6 +451,12 @@ public class ZombieManager implements Listener {
                     for (String n : plugin.worldFolders("zm_")) if (!out.contains(n)) out.add(n);
                 }
                 case "check", "remove" -> out.addAll(maps.names());
+                case "invite" -> Bukkit.getOnlinePlayers().forEach(o -> {
+                    if (!isEditor(o)) out.add(o.getName());
+                });
+                case "uninvite" -> Bukkit.getOnlinePlayers().forEach(o -> {
+                    if (invited.contains(o.getUniqueId())) out.add(o.getName());
+                });
                 case "set" -> out.addAll(List.of("spawn", "spawner", "window", "door", "wallbuy"));
                 case "undo" -> out.addAll(List.of("spawn", "spawner", "window", "door", "wallbuy"));
                 case "skip" -> out.addAll(List.of("5", "10", "15", "20"));
@@ -503,6 +515,10 @@ public class ZombieManager implements Listener {
                 for (ZombieGame g : new ArrayList<>(games)) g.end("Ended by an admin.");
                 return;
             }
+            case "invite", "uninvite" -> {
+                invite(s, arg, sub.equals("invite"));
+                return;
+            }
             case "edit", "set", "undo", "save", "skip" -> {
             }
             default -> {
@@ -540,6 +556,7 @@ public class ZombieManager implements Listener {
             w.save();
             maps.data.set(ZombieMaps.key(map, "folder"), w.getWorldFolder().getAbsolutePath());
             maps.data.set("editing", null);
+            invited.clear();
             for (Player o : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(o);
             if (!Bukkit.unloadWorld(w, true)) {
                 maps.data.set("editing", map);
@@ -651,6 +668,49 @@ public class ZombieManager implements Listener {
         }
         add(p, map, "doors", lo[0] + "," + lo[1] + "," + lo[2] + "," + hi[0] + "," + hi[1] + "," + hi[2] + ";" + price + ";" + zone(args, 5));
         corners.remove(p.getUniqueId());
+    }
+
+    private void invite(CommandSender s, String name, boolean add) {
+        Player t = name.isEmpty() ? null : Bukkit.getPlayerExact(name);
+        String word = add ? "invite" : "uninvite";
+        if (t == null) {
+            s.sendMessage("§c" + CMD + word + " <player> §7(they need to be on this server)");
+            return;
+        }
+        World w = editing();
+        if (!add) {
+            if (!invited.remove(t.getUniqueId())) {
+                s.sendMessage("§e" + t.getName() + " isn't an invited helper.");
+                return;
+            }
+            if (inEditMap(t) && !t.hasPermission("lettucegames.admin")) {
+                plugin.sendToLobby(t);
+                t.sendMessage("§eYou're no longer editing the map.");
+            }
+            syncPerms(t);
+            s.sendMessage("§eRemoved " + t.getName() + " from the edit.");
+            return;
+        }
+        if (w == null) {
+            s.sendMessage("§cOpen a map first. §7" + CMD + "edit <map>");
+            return;
+        }
+        if (isEditor(t)) {
+            s.sendMessage("§e" + t.getName() + " is already editing.");
+            return;
+        }
+        if (busy(t) || plugin.matchFor(t.getWorld()) != null) {
+            s.sendMessage("§c" + t.getName() + " is in a game. They need to /leave first.");
+            return;
+        }
+        invited.add(t.getUniqueId());
+        plugin.parties().unready(t);
+        plugin.resetPlayer(t, GameMode.CREATIVE);
+        List<String> spawns = maps.list(w.getName(), "spawns");
+        t.teleport(spawns.isEmpty() ? w.getSpawnLocation() : ZombieMaps.read(w, spawns.get(0)));
+        syncPerms(t);
+        t.sendMessage("§a" + s.getName() + " invited you to edit " + w.getName() + ". §f/leave §ato head back.");
+        s.sendMessage("§aBrought " + t.getName() + " in to edit " + w.getName() + ".");
     }
 
     private void edit(Player p, String name) {

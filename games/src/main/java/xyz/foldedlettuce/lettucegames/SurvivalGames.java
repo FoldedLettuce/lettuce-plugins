@@ -107,10 +107,8 @@ public class SurvivalGames implements Listener {
         PermissionAttachment held = editPerms.get(p.getUniqueId());
         if (should == (held != null)) return;
         if (should) {
-            PermissionAttachment a = p.addAttachment(plugin);
-            a.setPermission("worldedit.*", true);
-            editPerms.put(p.getUniqueId(), a);
-            p.sendMessage("§7WorldEdit enabled while you're in this map.");
+            editPerms.put(p.getUniqueId(), EditAccess.grant(plugin, p));
+            p.sendMessage(EditAccess.JOINED);
         } else {
             dropEditPerms(p);
         }
@@ -1358,7 +1356,7 @@ public class SurvivalGames implements Listener {
         }
         invited.add(t.getUniqueId());
         enter(t, w);
-        t.sendMessage("§a" + s.getName() + " invited you to edit " + w.getName() + ". WorldEdit is on, §f/leave §ato head back.");
+        t.sendMessage("§a" + s.getName() + " invited you to edit " + w.getName() + ". WorldEdit and game modes are on, §f/leave §ato head back.");
         s.sendMessage("§aBrought " + t.getName() + " in to edit " + w.getName() + ".");
     }
 

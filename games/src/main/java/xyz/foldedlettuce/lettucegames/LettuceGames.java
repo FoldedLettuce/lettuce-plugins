@@ -669,7 +669,7 @@ public class LettuceGames extends JavaPlugin {
             out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(start));
             return out;
         }
-        if (!mayUseAdmin(s)) return List.of();
+        if (!mayUseAdmin(s, args)) return List.of();
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
@@ -707,8 +707,8 @@ public class LettuceGames extends JavaPlugin {
         options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
         if (limited(s)) {
             if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "hs", "zombies", "football", "partygames").contains(o));
-            else if (args.length == 2) options.removeIf(o -> !fair(new String[]{args[0], o}));
-            else if (!fair(args)) options.clear();
+            else if (args.length == 2) options.removeIf(o -> !fair(new String[]{args[0], o}) && !editorMayRun(s, new String[]{args[0], o}));
+            else if (!fair(args) && !editorMayRun(s, args)) options.clear();
         }
         return options;
     }
@@ -740,8 +740,27 @@ public class LettuceGames extends JavaPlugin {
         return !s.hasPermission("lettucegames.admin");
     }
 
-    private boolean mayUseAdmin(CommandSender s) {
-        return s.hasPermission("lettucegames.admin") || s instanceof Player p && AdminMenu.isAdmin(p);
+    private boolean mayUseAdmin(CommandSender s, String[] args) {
+        return s.hasPermission("lettucegames.admin") || s instanceof Player p && AdminMenu.isAdmin(p) || editorMayRun(s, args);
+    }
+
+    /** Map commands an invited helper can't run: they decide what's open, who's in, or what ends. */
+    private static final Set<String> EDITOR_BLOCKED = Set.of("edit", "join", "remove", "invite", "uninvite", "end", "skip");
+
+    /**
+     * Someone standing in the map that's open for editing (an admin, or a helper who was invited) can run that map's
+     * setup commands (/lg sg, cr, oitc, hs, zombies or football) and nothing else under /lg.
+     */
+    private boolean editorMayRun(CommandSender s, String[] args) {
+        if (!(s instanceof Player p)) return false;
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        boolean editing = switch (sub) {
+            case "sg", "cr", "oitc", "hs" -> sg.isEditor(p);
+            case "zombies" -> zombies.isEditor(p);
+            case "football" -> football.isEditor(p);
+            default -> false;
+        };
+        return editing && !EDITOR_BLOCKED.contains(args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help");
     }
 
     private static String boardNames() {
@@ -750,11 +769,11 @@ public class LettuceGames extends JavaPlugin {
     }
 
     private boolean admin(CommandSender s, String[] args) {
-        if (!mayUseAdmin(s)) {
+        if (!mayUseAdmin(s, args)) {
             s.sendMessage("§cNo permission.");
             return true;
         }
-        if (limited(s) && !fair(args)) {
+        if (limited(s) && !fair(args) && !editorMayRun(s, args)) {
             s.sendMessage("§cThat one needs /duty. §7/lg help");
             return true;
         }
