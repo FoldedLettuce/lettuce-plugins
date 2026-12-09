@@ -47,9 +47,9 @@ class Field {
         this.ground = fifty.getY();
         if (hashes != null) {
             double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
-            for (double x : new double[]{hashes.getMinX(), hashes.getMaxX()}) {
-                for (double z : new double[]{hashes.getMinZ(), hashes.getMaxZ()}) {
-                    double across = (x - mid.getX()) * side.getX() + (z - mid.getZ()) * side.getZ();
+            for (double cornerX : new double[]{hashes.getMinX(), hashes.getMaxX()}) {
+                for (double cornerZ : new double[]{hashes.getMinZ(), hashes.getMaxZ()}) {
+                    double across = (cornerX - mid.getX()) * this.side.getX() + (cornerZ - mid.getZ()) * this.side.getZ();
                     lo = Math.min(lo, across);
                     hi = Math.max(hi, across);
                 }
