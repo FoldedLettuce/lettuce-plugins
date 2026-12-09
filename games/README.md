@@ -217,7 +217,7 @@ Halftime shows (`HalftimeShow` plus one `*Act` per show): everyone is lifted int
 
 Teams: sides are picked by `TeamPicker`, which remembers recent games (`teams.yml`) and favors new teammate combos, and gives the all-time offense spot to whoever has had it least lately. Cops and Robbers cops and the Manhunt runner rotate the same way. `/football team` picks still win.
 
-Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it.
+Resource pack: `python3 resourcepack/build.py` draws it into `resourcepack/dist/` (commit the new zip and keep old ones, so older jars can still download theirs). It's offered when a football game starts, which waits up to `football.resource-pack.wait-seconds` (60) for everyone to answer, and used only once everyone in the game has it. The pack is required (`football.resource-pack.required`, default true): anyone who declines or fails to load it is disconnected, so set it to false to make it optional. Halftime show previews never require it.
 
 ## Party Games
 
