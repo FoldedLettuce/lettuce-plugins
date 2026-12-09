@@ -306,7 +306,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 String star = party.isLeader(id) ? "§6★ " : "§7- ";
                 String ready = party.ready.contains(id) ? " §a✔ Ready" : " §c✖ Not ready";
                 TeamColor t = party.mode.isHunt() || party.mode == Mode.ZOMBIES || party.mode == Mode.FOOTBALL || party.mode == Mode.PARTYGAMES
-                        ? null : TeamColor.picked(party, id);
+                        || party.mode == Mode.BASEBALL ? null : TeamColor.picked(party, id);
                 p.sendMessage("  " + star + "§f" + n + ready + (t == null ? "" : " " + t.code + "[" + t.label(party.mode) + "]"));
             }
         }
@@ -350,6 +350,10 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             Msg.send(p, Msg.PARTY, "§cYou're in a Football game. §e/leave §cfirst.");
             return;
         }
+        if (plugin.baseball().busy(p)) {
+            Msg.send(p, Msg.PARTY, "§cYou're in a Baseball game. §e/leave §cfirst.");
+            return;
+        }
         if (plugin.zombies().busy(p)) {
             Msg.send(p, Msg.PARTY, "§cYou're in a Zombies game. §e/leave §cfirst.");
             return;
@@ -358,7 +362,8 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             Msg.send(p, Msg.PARTY, "§cYou're in a Party Games game. §e/leave §cfirst.");
             return;
         }
-        if (plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p) || plugin.football().inEditMap(p)) {
+        if (plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p) || plugin.football().inEditMap(p)
+                || plugin.baseball().inEditMap(p)) {
             Msg.send(p, Msg.PARTY, "§cYou're editing a map. §e/leave §cfirst.");
             return;
         }
@@ -569,6 +574,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         for (Player m : party.online()) if (!Party.sittingOut(m.getUniqueId()) && !plugin.sg().inEditMap(m)
                 && !plugin.zombies().inEditMap(m) && !plugin.zombies().busy(m)
                 && !plugin.football().inEditMap(m) && !plugin.football().busy(m)
+                && !plugin.baseball().inEditMap(m) && !plugin.baseball().busy(m)
                 && !plugin.partyGames().busy(m)) party.ready.add(m.getUniqueId());
         if (party.ready.isEmpty()) return false;
         party.forced = party.ready.size() < plugin.minPlayers();
@@ -622,7 +628,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             }
             int left = party.countdownLeft;
             for (Player m : party.online()) {
-                if (plugin.zombies().busy(m) || plugin.football().busy(m)) continue;
+                if (plugin.zombies().busy(m) || plugin.football().busy(m) || plugin.baseball().busy(m)) continue;
                 if (plugin.partyGames().busy(m)) continue;
                 boolean in = !party.everyone || party.ready.contains(m.getUniqueId());
                 // AFK players keep their AFK title instead of the countdown

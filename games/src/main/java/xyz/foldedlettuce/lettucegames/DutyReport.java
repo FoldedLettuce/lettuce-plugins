@@ -34,7 +34,7 @@ public class DutyReport implements Listener {
     /** Anyone in a game world counts, spectators included. */
     private void report(Player p) {
         boolean in = plugin.matchFor(p.getWorld()) != null || plugin.zombies().isGameWorld(p.getWorld())
-                || plugin.football().isGameWorld(p.getWorld())
+                || plugin.football().isGameWorld(p.getWorld()) || plugin.baseball().isGameWorld(p.getWorld())
                 || plugin.partyGames().isGameWorld(p.getWorld());
         p.sendPluginMessage(plugin, CHANNEL, new byte[]{(byte) (in ? 1 : 0), 0});
     }

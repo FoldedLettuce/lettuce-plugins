@@ -15,6 +15,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
+import xyz.foldedlettuce.lettucegames.baseball.BaseballManager;
 import xyz.foldedlettuce.lettucegames.football.FootballManager;
 import xyz.foldedlettuce.lettucegames.partygames.PartyGamesManager;
 import xyz.foldedlettuce.lettucegames.zombies.ZombieManager;
@@ -67,6 +68,8 @@ public class LettuceGames extends JavaPlugin {
             fb.setExecutor(football);
             fb.setTabCompleter(football);
         }
+        baseball = new BaseballManager(this);
+        Bukkit.getPluginManager().registerEvents(baseball, this);
         partyGames = new PartyGamesManager(this);
         Bukkit.getPluginManager().registerEvents(partyGames, this);
         modePacks = new ModePacks(this);
@@ -146,6 +149,7 @@ public class LettuceGames extends JavaPlugin {
         Match.clearNoPushTeam();
         if (zombies != null) zombies.shutdown();
         if (football != null) football.shutdown();
+        if (baseball != null) baseball.shutdown();
         if (partyGames != null) partyGames.shutdown();
         for (Match m : new ArrayList<>(matches)) {
             for (Player p : m.viewers()) p.teleport(lobby());
@@ -189,6 +193,8 @@ public class LettuceGames extends JavaPlugin {
     public TeamPicker teamPicker() { return teamPicker; }
     private FootballManager football;
     public FootballManager football() { return football; }
+    private BaseballManager baseball;
+    public BaseballManager baseball() { return baseball; }
     private PartyGamesManager partyGames;
     public PartyGamesManager partyGames() { return partyGames; }
 
@@ -231,8 +237,8 @@ public class LettuceGames extends JavaPlugin {
     }
 
     public boolean canStartMatch() {
-        return matches.size() + zombies.activeGames() + football.activeGames() + partyGames.activeGames()
-                < getConfig().getInt("max-games", 4);
+        return matches.size() + zombies.activeGames() + football.activeGames() + baseball.activeGames()
+                + partyGames.activeGames() < getConfig().getInt("max-games", 4);
     }
 
     public void startMatch(Party party) {
@@ -243,6 +249,10 @@ public class LettuceGames extends JavaPlugin {
         }
         if (party.mode == Mode.FOOTBALL) {
             football.start(party);
+            return;
+        }
+        if (party.mode == Mode.BASEBALL) {
+            baseball.start(party);
             return;
         }
         if (party.mode == Mode.PARTYGAMES) {
@@ -290,6 +300,7 @@ public class LettuceGames extends JavaPlugin {
         if (m != null) return m.tag();
         if (zombies.isGameWorld(p.getWorld()) || zombies.inEditMap(p)) return Mode.ZOMBIES.tag();
         if (football.isGameWorld(p.getWorld()) || football.inEditMap(p)) return Mode.FOOTBALL.tag();
+        if (baseball.isGameWorld(p.getWorld()) || baseball.inEditMap(p)) return Mode.BASEBALL.tag();
         if (partyGames.isGameWorld(p.getWorld())) return Mode.PARTYGAMES.tag();
         return Msg.SYS;
     }
@@ -322,6 +333,11 @@ public class LettuceGames extends JavaPlugin {
         boolean fieldEditor = football.inEditMap(p) && !football.busy(p);
         if (football.leave(p)) {
             Msg.send(p, Mode.FOOTBALL.tag(), fieldEditor ? "You left the field editor." : "You left Football.");
+            return;
+        }
+        boolean ballEditor = baseball.inEditMap(p) && !baseball.busy(p);
+        if (baseball.leave(p)) {
+            Msg.send(p, Mode.BASEBALL.tag(), ballEditor ? "You left the field editor." : "You left Baseball.");
             return;
         }
         if (partyGames.leave(p)) {
@@ -429,8 +445,9 @@ public class LettuceGames extends JavaPlugin {
         // the parkour items are in the hotbar, it gets redrawn when the run ends
         if (p.hasMetadata("lettuce-parkour")) return;
         if (matchFor(p.getWorld()) != null || sg.inEditMap(p) || zombies.busy(p) && zombies.isGameWorld(p.getWorld())
-                || zombies.inEditMap(p) || football.inEditMap(p)
+                || zombies.inEditMap(p) || football.inEditMap(p) || baseball.inEditMap(p)
                 || football.busy(p) && football.isGameWorld(p.getWorld())
+                || baseball.busy(p) && baseball.isGameWorld(p.getWorld())
                 || partyGames.isGameWorld(p.getWorld())) return;
         // creative means building or editing: never wipe what they're holding when someone readies up
         if (p.getGameMode() == GameMode.CREATIVE) return;
@@ -548,9 +565,10 @@ public class LettuceGames extends JavaPlugin {
         // Zombies, Football and Party Games run outside Match, so say so instead of "you're not in a game"
         if (Set.of("spec", "bingocard", "skip", "pick", "specmode", "track").contains(name)
                 && (zombies.isGameWorld(p.getWorld()) || football.isGameWorld(p.getWorld())
-                || partyGames.isGameWorld(p.getWorld()))) {
+                || baseball.isGameWorld(p.getWorld()) || partyGames.isGameWorld(p.getWorld()))) {
             String game = zombies.isGameWorld(p.getWorld()) ? Mode.ZOMBIES.display
-                    : partyGames.isGameWorld(p.getWorld()) ? Mode.PARTYGAMES.display : Mode.FOOTBALL.display;
+                    : partyGames.isGameWorld(p.getWorld()) ? Mode.PARTYGAMES.display
+                    : baseball.isGameWorld(p.getWorld()) ? Mode.BASEBALL.display : Mode.FOOTBALL.display;
             Msg.send(p, tag(p), "§c/" + label + " doesn't work in " + game + ".");
             return true;
         }
@@ -673,20 +691,22 @@ public class LettuceGames extends JavaPlugin {
         List<String> options = new ArrayList<>();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "hs", "zombies", "football", "partygames", "memory", "hologram", "dropface", "pack", "help"));
+            options.addAll(List.of("setlobby", "list", "end", "sitout", "reload", "pool", "maps", "sg", "cr", "oitc", "hs", "zombies", "football", "baseball", "partygames", "memory", "hologram", "dropface", "pack", "help"));
         } else if (sub.equals("sg") || sub.equals("cr") || sub.equals("oitc") || sub.equals("hs")) {
             options.addAll(sg.complete(args));
         } else if (sub.equals("zombies")) {
             options.addAll(zombies.complete(args));
         } else if (sub.equals("football")) {
             options.addAll(football.complete(args));
+        } else if (sub.equals("baseball")) {
+            options.addAll(baseball.complete(args));
         } else if (sub.equals("partygames")) {
             options.addAll(partyGames.complete(args));
         } else if (args.length == 2) {
             switch (sub) {
                 case "sitout" -> Bukkit.getOnlinePlayers().forEach(p -> options.add(p.getName()));
                 case "end" -> {
-                    options.addAll(List.of("all", "football", "zombies", "partygames"));
+                    options.addAll(List.of("all", "football", "baseball", "zombies", "partygames"));
                     matches.forEach(m -> {
                         options.add(m.id);
                         options.add(m.party.leaderName());
@@ -706,7 +726,7 @@ public class LettuceGames extends JavaPlugin {
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(typed));
         if (limited(s)) {
-            if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "hs", "zombies", "football", "partygames").contains(o));
+            if (args.length == 1) options.removeIf(o -> !FAIR.contains(o) && !List.of("sg", "cr", "oitc", "hs", "zombies", "football", "baseball", "partygames").contains(o));
             else if (args.length == 2) options.removeIf(o -> !fair(new String[]{args[0], o}) && !editorMayRun(s, new String[]{args[0], o}));
             else if (!fair(args) && !editorMayRun(s, args)) options.clear();
         }
@@ -716,7 +736,7 @@ public class LettuceGames extends JavaPlugin {
     /** Playing or spectating in any game. */
     public boolean inGameWorld(Player p) {
         return matchFor(p.getWorld()) != null || zombies.isGameWorld(p.getWorld()) || football.isGameWorld(p.getWorld())
-                || partyGames.isGameWorld(p.getWorld());
+                || baseball.isGameWorld(p.getWorld()) || partyGames.isGameWorld(p.getWorld());
     }
 
     /** /lg commands that only look at things or stop them, so they can't give anyone an edge. */
@@ -729,7 +749,7 @@ public class LettuceGames extends JavaPlugin {
         String next = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help";
         return switch (sub) {
             case "sg", "cr", "oitc", "hs" -> FAIR_MAPS.contains(next);
-            case "zombies", "football" -> FAIR_MAPS.contains(next) || next.equals("end");
+            case "zombies", "football", "baseball" -> FAIR_MAPS.contains(next) || next.equals("end");
             case "partygames" -> Set.of("help", "list", "end").contains(next);
             default -> false;
         };
@@ -749,7 +769,7 @@ public class LettuceGames extends JavaPlugin {
 
     /**
      * Someone standing in the map that's open for editing (an admin, or a helper who was invited) can run that map's
-     * setup commands (/lg sg, cr, oitc, hs, zombies or football) and nothing else under /lg.
+     * setup commands (/lg sg, cr, oitc, hs, zombies, football or baseball) and nothing else under /lg.
      */
     private boolean editorMayRun(CommandSender s, String[] args) {
         if (!(s instanceof Player p)) return false;
@@ -758,6 +778,7 @@ public class LettuceGames extends JavaPlugin {
             case "sg", "cr", "oitc", "hs" -> sg.isEditor(p);
             case "zombies" -> zombies.isEditor(p);
             case "football" -> football.isEditor(p);
+            case "baseball" -> baseball.isEditor(p);
             default -> false;
         };
         return editing && !EDITOR_BLOCKED.contains(args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "help");
@@ -826,6 +847,7 @@ public class LettuceGames extends JavaPlugin {
                 if (forced && m != null) m.benchPlayer(t, "was sat out by an admin");
                 if (forced && zombies.busy(t)) zombies.leave(t);
                 if (forced && football.busy(t)) football.leave(t);
+                if (forced && baseball.busy(t)) baseball.leave(t);
                 if (forced && partyGames.busy(t)) partyGames.leave(t);
                 parties.toggleForcedSitOut(t);
                 s.sendMessage(forced ? "§e" + t.getName() + " is now sitting out until you run this again."
@@ -834,15 +856,18 @@ public class LettuceGames extends JavaPlugin {
             case "sg", "cr", "oitc", "hs" -> sg.command(s, args);
             case "zombies" -> zombies.command(s, args);
             case "football" -> football.command(s, args);
+            case "baseball" -> baseball.command(s, args);
             case "partygames" -> partyGames.command(s, args);
             case "memory" -> worldWatch.report(s, args.length > 1 && args[1].equalsIgnoreCase("gc"));
             case "maps" -> s.sendMessage("§7Ready maps: §f" + maps.readyCount() + "/" + maps.target()
                     + (maps.isGenerating() ? " §e(making one now)" : ""));
             case "list" -> {
-                if (matches.isEmpty() && zombies.activeGames() + football.activeGames() + partyGames.activeGames() == 0) {
+                if (matches.isEmpty() && zombies.activeGames() + football.activeGames() + baseball.activeGames()
+                        + partyGames.activeGames() == 0) {
                     s.sendMessage("§7No games running.");
                 }
                 football.summaries().forEach(s::sendMessage);
+                baseball.summaries().forEach(s::sendMessage);
                 partyGames.summaries().forEach(l -> s.sendMessage("§dParty Games " + l + " §7(/lg end partygames)"));
                 if (zombies.activeGames() > 0) s.sendMessage("§2Zombies games: §f" + zombies.activeGames() + " §7(/lg end zombies)");
                 for (Match m : matches) {
@@ -851,10 +876,11 @@ public class LettuceGames extends JavaPlugin {
                 }
             }
             case "end" -> {
-                if (args.length < 2) { s.sendMessage("§c/lg end <all|football|zombies|partygames|game id|leader name>"); return true; }
+                if (args.length < 2) { s.sendMessage("§c/lg end <all|football|baseball|zombies|partygames|game id|leader name>"); return true; }
                 String which = args[1].toLowerCase(Locale.ROOT);
                 boolean all = which.equals("all");
                 if (all || which.equals("football")) football.command(s, new String[]{"football", "end"});
+                if (all || which.equals("baseball")) baseball.command(s, new String[]{"baseball", "end"});
                 if (all || which.equals("zombies")) zombies.command(s, new String[]{"zombies", "end"});
                 if (all || which.equals("partygames")) partyGames.command(s, new String[]{"partygames", "end"});
                 if (all) {
@@ -866,7 +892,8 @@ public class LettuceGames extends JavaPlugin {
                     }
                     s.sendMessage("§aEnded " + n + " other game(s).");
                 }
-                if (all || which.equals("football") || which.equals("zombies") || which.equals("partygames")) return true;
+                if (all || which.equals("football") || which.equals("baseball") || which.equals("zombies")
+                        || which.equals("partygames")) return true;
                 for (Match m : new ArrayList<>(matches)) {
                     if (m.id.equalsIgnoreCase(args[1]) || m.party.leaderName().equalsIgnoreCase(args[1])) {
                         m.end(null, "Ended by an admin.");
@@ -893,14 +920,14 @@ public class LettuceGames extends JavaPlugin {
             default -> {
                 s.sendMessage("§a§lLettuceGames admin");
                 s.sendMessage("§f/lg list §7- running games");
-                s.sendMessage("§f/lg end <all|football|zombies|partygames|id|leader> §7- force end games");
+                s.sendMessage("§f/lg end <all|football|baseball|zombies|partygames|id|leader> §7- force end games");
                 s.sendMessage("§f/lg sitout <player> §7- make someone sit out (again to undo)");
                 s.sendMessage("§f/lg pool §7- item pool sizes");
                 s.sendMessage("§f/lg maps §7- how many maps are ready");
                 s.sendMessage("§f/lg pack <mode|off> §7- try a mode's resource pack on yourself");
                 s.sendMessage("§f/lg memory [gc] §7- unloaded worlds still in memory (gc = clean up first, brief freeze)");
                 if (limited(s)) {
-                    s.sendMessage("§f/lg <sg|cr|oitc|hs|zombies|football> <list|check> §7- map status");
+                    s.sendMessage("§f/lg <sg|cr|oitc|hs|zombies|football|baseball> <list|check> §7- map status");
                     s.sendMessage("§f/lg partygames list §7- the Party Games minigames");
                     s.sendMessage("§7Setup commands need /duty.");
                     return true;
@@ -914,6 +941,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg hs §7- set up a Hide and Seek map (hider spawns, seeker spots, blocks)");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
+                s.sendMessage("§f/lg baseball §7- set up baseball fields (spots, scoreboard, preset)");
                 s.sendMessage("§f/lg partygames §7- Party Games: list, play (test minigames), skip, end");
                 s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");

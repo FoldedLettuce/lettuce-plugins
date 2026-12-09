@@ -2,7 +2,7 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Chaos Survival, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek, Party Games
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Chaos Survival, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Baseball, Hide and Seek, Party Games
 
 **Current version:** 2.66.0
 
@@ -54,7 +54,7 @@ hider and taunts. Football practice and Zombies games where a round was skipped 
 
 `/p` (ready up, settings and parties, `/p help`), `/pc`, `/track`, `/spec`, `/specmode`, `/leave`, `/blacklist`, `/pick`, `/skip`, `/bingocard`, `/football` (`/fb`), `/stats`, `/leaderboard`, `/voteafk`, `/votelock`, `/gadmin`
 
-`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty, which in a game takes `/duty override`): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `partygames`, `memory`, `hologram`, `dropface`
+`/lg help` (admin; `lettucegames.superadmin` can use the view and stop commands without duty, everything else needs /duty, which in a game takes `/duty override`): `setlobby`, `list`, `end`, `sitout`, `reload`, `pool`, `maps`, `sg`, `cr`, `oitc`, `hs`, `zombies`, `football`, `baseball`, `partygames`, `memory`, `hologram`, `dropface`
 
 ## Permissions
 
@@ -65,10 +65,10 @@ hider and taunts. Football practice and Zombies games where a round was skipped 
 | `lettucegames.build` | op | Building in creative outside games (waiting area, map editing) |
 
 Admins (`admin` or `superadmin`) and invited helpers can build while inside a map open for editing (Survival Games, Cops
-and Robbers, One in the Chamber, Hide and Seek, Zombies, Football). Only while they're in that map they also get
+and Robbers, One in the Chamber, Hide and Seek, Zombies, Football, Baseball). Only while they're in that map they also get
 `worldedit.*`, `/gms` `/gmc` `/gma` `/gmsp` (the `essentials.gamemode` nodes) and that map's `/lg` setup commands (held as
 `lettucegames.edit`, never grant it by hand). Helpers can't open, join, remove, invite or end anything. Invite with
-`/lg sg|cr|oitc|hs|zombies|football invite <player>`. An invite lasts until they're uninvited, disconnect or the map is
+`/lg sg|cr|oitc|hs|zombies|football|baseball invite <player>`. An invite lasts until they're uninvited, disconnect or the map is
 saved. `/leave` exits the map.
 
 ## Cops and Robbers
@@ -217,6 +217,24 @@ takes the door, wall buy or box you're looking at), `tp <type> <number>` takes y
 one (door: `<price> [zone]`, wall buy: `<gun>`, spawner or window: `<zone>`). Types are spawn, spawner, window, door, wallbuy and box.
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
+
+## Baseball
+
+Red against Blue on a stadium map, at least 2 players (an admin can test alone against the pitching machine). Base framework only, the detailed rules are still coming, so everything below is a simple placeholder that is meant to be replaced. Code is in the `baseball` package and it's off the usual `/lg baseball` setup command.
+
+Rules for now: teams take turns batting for the number of innings in the Innings setting (3 outs ends a half). The pitcher right-clicks to throw, left-click swings the bat, the fielders catch the ball by standing near it. Balls, strikes, walks, hits by distance and home runs all count. Ties go to extra innings (`baseball.extra-innings`). Every number is in the `baseball:` section of config.yml. The stadium scoreboard is two text displays on the map's back wall, and everyone also gets a normal sidebar.
+
+Setup (fields are world folders starting with `bb_`):
+
+1. Put the stadium's world folder on the Games server, named `bb_stadium`
+2. `/lg baseball edit bb_stadium`
+3. `/lg baseball preset stadium` fills in the bases, mound and scoreboard for the Optimistic Gamer stadium. For another map use `/lg baseball set home|first|second|third|mound|bench` and `/lg baseball set board`
+4. `/lg baseball board test` shows sample text, tune it with `board size` and `board scale`
+5. `/lg baseball save`
+
+The scoreboard is far from home plate, so raise `entity-tracking-range.display` in spigot.yml or it won't show from the field. There's no resource pack yet.
+
+The map is licensed for private use only (The Optimistic Gamer), so the map itself never goes in this repo.
 
 ## Football
 

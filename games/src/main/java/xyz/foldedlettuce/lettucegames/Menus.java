@@ -357,7 +357,7 @@ public class Menus implements Listener {
             if (party.mode == Mode.FOOTBALL) {
                 String fb = plugin.football().pickName(id);
                 lore.add("§7Team: " + (fb == null ? "§fRandom" : fb));
-            } else if (party.mode != Mode.ZOMBIES && !party.mode.isHunt()) {
+            } else if (party.mode != Mode.ZOMBIES && party.mode != Mode.BASEBALL && !party.mode.isHunt()) {
                 TeamColor t = TeamColor.picked(party, id);
                 lore.add("§7Team: " + (t == null ? "§fNone" : t.code + t.label(party.mode)));
             }
@@ -423,6 +423,7 @@ public class Menus implements Listener {
             case FOOTBALL -> "§7Field, clocks, penalties, speed.";
             case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
             case PARTYGAMES -> "§7Number of games, game length.";
+            case BASEBALL -> "§7Field, number of innings.";
         };
         String twistLore = switch (party.mode) {
             case RIC -> "§7Random effects, enchants, blacklists.";
@@ -436,6 +437,7 @@ public class Menus implements Listener {
             case FOOTBALL -> "§7Nothing here. Teams: /football team";
             case HIDEANDSEEK -> "§7Nothing here yet.";
             case PARTYGAMES -> "§7Nothing here, the minigames are the twist.";
+            case BASEBALL -> "§7Nothing here yet.";
         };
         boolean hunt = party.mode.isHunt();
         String teamLore = switch (party.mode) {
@@ -445,6 +447,7 @@ public class Menus implements Listener {
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
             case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
             case PARTYGAMES -> "§7Everyone for themselves.";
+            case BASEBALL -> "§7Red and Blue, mixed up for you.";
             default -> "§7Pick a team or play solo.";
         };
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",
@@ -461,7 +464,7 @@ public class Menus implements Listener {
             case TEAMS -> {
                 if (hunt) renderRoles(m, v);
                 else if (party.mode == Mode.FOOTBALL) renderFootballTeams(m, v);
-                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.PARTYGAMES) {
+                else if (party.mode == Mode.ZOMBIES || party.mode == Mode.PARTYGAMES || party.mode == Mode.BASEBALL) {
                     set(m, 22, item(party.mode.icon, "§f§lNo team colors here", teamLore), null);
                 } else renderTeams(m, v);
             }

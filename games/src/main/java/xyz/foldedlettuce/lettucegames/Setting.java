@@ -259,6 +259,14 @@ public enum Setting {
                     "hit the defender's body."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
+    // ---------- baseball ----------
+    BB_MAP(Cat.SETTINGS, "Baseball Field", Material.FILLED_MAP,
+            new String[]{"Which field to play on."},
+            new String[]{"Random"}, new int[]{0}, 0),
+    BB_INNINGS(Cat.SETTINGS, "Innings", Material.CLOCK,
+            new String[]{"How many innings before the", "game can end. Ties go to extra innings."},
+            new String[]{"1", "2", "3", "5", "7", "9"}, new int[]{1, 2, 3, 5, 7, 9}, 2),
+
     // ---------- party games ----------
     PG_GAMES(Cat.SETTINGS, "Minigames", Material.CAKE,
             new String[]{"How many minigames in a match.", "No repeats until all 26 have been played."},
@@ -614,6 +622,9 @@ public enum Setting {
         // football only has its own settings
         boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK || this == FB_SWAT;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
+        // baseball only has its own settings
+        boolean baseball = this == BB_MAP || this == BB_INNINGS;
+        if (m == Mode.BASEBALL || baseball) return m == Mode.BASEBALL && baseball;
         // hide and seek only has its own settings
         boolean hs = this == HS_MAP || this == HS_SEEKERS || this == HS_HIDE || this == HS_TIME || this == HS_HITS || this == HS_FOUND;
         if (m == Mode.HIDEANDSEEK || hs) return m == Mode.HIDEANDSEEK && hs;

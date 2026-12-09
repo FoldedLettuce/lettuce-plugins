@@ -625,7 +625,7 @@ public class Match {
         for (UUID id : roster) {
             Player p = Bukkit.getPlayer(id);
             if (p != null && !Party.sittingOut(id) && plugin.matchFor(p.getWorld()) == null
-                    && !plugin.zombies().busy(p) && !plugin.football().busy(p)
+                    && !plugin.zombies().busy(p) && !plugin.football().busy(p) && !plugin.baseball().busy(p)
                     && !plugin.partyGames().busy(p)) players.add(p);
         }
         if (players.isEmpty()) {
@@ -758,6 +758,7 @@ public class Match {
                     && plugin.matchFor(p.getWorld()) == null && !plugin.sg().inEditMap(p)
                     && !plugin.zombies().busy(p) && !plugin.zombies().inEditMap(p)
                     && !plugin.football().busy(p) && !plugin.football().inEditMap(p)
+                    && !plugin.baseball().busy(p) && !plugin.baseball().inEditMap(p)
                     && !plugin.partyGames().busy(p)) addSpectator(p);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -850,6 +851,7 @@ public class Match {
             case FOOTBALL -> "§7 /leave to quit.";
             case HIDEANDSEEK -> "§7 Hiders are blocks, standing still makes them solid. Seekers hit blocks to find them. §c/leave §7to quit.";
             case PARTYGAMES -> "§7 /leave to quit.";
+            case BASEBALL -> "§7 /leave to quit.";
         });
         broadcast(" ");
 

@@ -143,7 +143,7 @@ public class FootballManager implements Listener, TabExecutor {
             if (Party.sittingOut(p.getUniqueId()) || (party.everyone && !party.ready.contains(p.getUniqueId()))) continue;
             if (busy(p) || inEditMap(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
                     || plugin.zombies().busy(p) || plugin.matchFor(p.getWorld()) != null) continue;
-            if (plugin.partyGames().busy(p)) continue;
+            if (plugin.partyGames().busy(p) || plugin.baseball().busy(p) || plugin.baseball().inEditMap(p)) continue;
             joining.add(p);
         }
         party.ready.clear();
