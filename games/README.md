@@ -237,17 +237,31 @@ The `start` zone is open from the beginning. Buying a door opens its zone. `/lg 
 
 ## Baseball
 
-Red against Blue on a stadium map, at least 2 players (an admin can test alone against the pitching machine). Base framework only, the detailed rules are still coming, so everything below is a simple placeholder that is meant to be replaced. Code is in the `baseball` package and it's off the usual `/lg baseball` setup command.
+Red against Blue on a stadium map, at least 3 players (an admin can test with fewer, a machine pitches to a side with nobody on it). With an odd number of players one plays for both teams: they field for whoever is in the field (`baseball.shared-player: offense` makes them bat for both instead). Code is in the `baseball` package and it's off the usual `/lg baseball` setup command.
 
-Rules for now: teams take turns batting for the number of innings in the Innings setting (3 outs ends a half). The pitcher right-clicks to throw, left-click swings the bat, the fielders catch the ball by standing near it. Balls, strikes, walks, hits by distance and home runs all count. Ties go to extra innings (`baseball.extra-innings`). Every number is in the `baseball:` section of config.yml. The stadium scoreboard is two text displays on the map's back wall, and everyone also gets a normal sidebar.
+**Play.** Normal baseball, arcade style. Red bats in the top of an inning, Blue in the bottom, 3 outs ends a half, ties go to extra innings (`baseball.extra-innings`).
+
+- **Pitching:** the pitcher picks a pitch with hotbar 1-5 (4-seam fastball, 2-seam fastball, curveball, slider, changeup) and right-clicks to throw a snowball where they're looking. Each throw varies a little. Aim at the glass strike zone hologram over home plate. If nobody is pitching (or the pitch clock runs out) the machine throws.
+- **Batting:** the batter has a bow. A drawn arrow that meets the ball hits it. A full draw hits hard, a weak one is a bunt, the angle of the arrow, where on the ball it met and the pitch itself decide where it goes. It rolls and bounces on the ground. Letting an arrow go while a pitch is coming counts as a swing.
+- **Calls:** strike zone pitches that aren't hit are strikes, anything else is a ball unless it was swung at. 3 strikes is out, 4 balls is a walk, a foul ball is a strike but never the third.
+- **Home runs:** a fair ball that goes over the outfield wall higher than the wall height is a home run, anything lower bounces back in play. The farther the wall, the harder it is.
+- **Fielding:** left-click the ball to catch it (in the air that's an out) or pick it up off the ground. Right-click throws it to the teammate you're looking at. Offense can't touch the ball after it's hit. A yellow ring shows where a fly ball will land.
+- **Outs:** a fielder holding the ball who punches a runner that's off a base tags them out. Holding the ball on the base a forced runner is heading to is a force out (the Force Outs setting turns that off).
+- **Zombies:** if too many of a team are on base for anyone to bat, the runner closest to home turns into a zombie that runs the bases for them, at the infield swiftness speed.
+
+Game settings (party menu): field, innings (3, 6, 9), infield swiftness (1-5, default 3), outfield swiftness (1-20 in steps of 5, default 15), pitch speed, strike zone size, hit power, pitch clock and force outs. Every other number is in the `baseball:` section of config.yml. The stadium scoreboard is two text displays on the map's back wall, and everyone also gets a normal sidebar. Finished games count in `/stats` (games, wins, runs, hits, home runs, strikeouts) and so do games a player leaves early.
 
 Setup (fields are world folders starting with `bb_`):
 
 1. Put the stadium's world folder on the Games server, named `bb_stadium`
 2. `/lg baseball edit bb_stadium`
-3. `/lg baseball preset stadium` fills in the bases, mound and scoreboard for the Optimistic Gamer stadium. For another map use `/lg baseball set home|first|second|third|mound|bench` and `/lg baseball set board`
+3. `/lg baseball preset stadium` fills in the bases, mound, scoreboard and wall for the Optimistic Gamer stadium. For another map use `/lg baseball set home|first|second|third|mound|bench` and `/lg baseball set board`
 4. `/lg baseball board test` shows sample text, tune it with `board size` and `board scale`
-5. `/lg baseball save`
+5. Spawns are worked out from the bases, override any with `/lg baseball spawn <batter|bench|catcher|first-base|second-base|shortstop|third-base|left-field|center-field|right-field> [x y z]` (`spawn clear <name>`, `spawn list`)
+6. The outfield wall is an arc: `/lg baseball wall radius <blocks>` and `wall height <blocks>`. For a real fence walk it from foul pole to foul pole with `wall add` (`wall undo`, `wall clear`, `wall info`)
+7. `/lg baseball zone <width> <low> <high>` changes the strike zone (`zone reset`)
+8. `/lg baseball show` draws the foul lines, wall and strike zone with particles so you can check them
+9. `/lg baseball save`
 
 The scoreboard is far from home plate, so raise `entity-tracking-range.display` in spigot.yml or it won't show from the field. There's no resource pack yet.
 

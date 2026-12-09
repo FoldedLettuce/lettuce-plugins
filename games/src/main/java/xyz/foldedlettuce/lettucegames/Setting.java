@@ -265,7 +265,28 @@ public enum Setting {
             new String[]{"Random"}, new int[]{0}, 0),
     BB_INNINGS(Cat.SETTINGS, "Innings", Material.CLOCK,
             new String[]{"How many innings before the", "game can end. Ties go to extra innings."},
-            new String[]{"1", "2", "3", "5", "7", "9"}, new int[]{1, 2, 3, 5, 7, 9}, 2),
+            new String[]{"3", "6", "9"}, new int[]{3, 6, 9}, 0),
+    BB_INFIELD(Cat.SETTINGS, "Infield Swiftness", Material.SUGAR,
+            new String[]{"Speed effect level for everyone but", "outfielders, and for runner zombies."},
+            new String[]{"1", "2", "3", "4", "5"}, new int[]{1, 2, 3, 4, 5}, 2),
+    BB_OUTFIELD(Cat.SETTINGS, "Outfield Swiftness", Material.FEATHER,
+            new String[]{"Speed effect level for the outfielders,", "they have a lot of ground to cover."},
+            new String[]{"1", "5", "10", "15", "20"}, new int[]{1, 5, 10, 15, 20}, 3),
+    BB_PITCHSPEED(Cat.SETTINGS, "Pitch Speed", Material.SNOWBALL,
+            new String[]{"How fast the pitcher throws.", "Faster is harder to hit."},
+            new String[]{"Slow", "Normal", "Fast"}, new int[]{0, 1, 2}, 1),
+    BB_ZONE(Cat.SETTINGS, "Strike Zone", Material.LIGHT_BLUE_STAINED_GLASS,
+            new String[]{"How big the strike zone is.", "Bigger makes it easier on the pitcher."},
+            new String[]{"Small", "Normal", "Large"}, new int[]{0, 1, 2}, 1),
+    BB_POWER(Cat.SETTINGS, "Hit Power", Material.BOW,
+            new String[]{"How far the ball flies when it's hit."},
+            new String[]{"Weak", "Normal", "Strong"}, new int[]{0, 1, 2}, 1),
+    BB_CLOCK(Cat.SETTINGS, "Pitch Clock", Material.COMPASS,
+            new String[]{"Seconds the pitcher gets to throw", "before the machine does it for them."},
+            new String[]{"Off", "10s", "15s", "20s", "30s"}, new int[]{0, 10, 15, 20, 30}, 3),
+    BB_FORCE(Cat.SETTINGS, "Force Outs", Material.IRON_DOOR,
+            new String[]{"On: holding the ball on a base a forced", "runner is heading to gets them out.", "Off: only tags (punches) get outs."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 1),
 
     // ---------- party games ----------
     PG_GAMES(Cat.SETTINGS, "Minigames", Material.CAKE,
@@ -623,7 +644,8 @@ public enum Setting {
         boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK || this == FB_SWAT;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         // baseball only has its own settings
-        boolean baseball = this == BB_MAP || this == BB_INNINGS;
+        boolean baseball = this == BB_MAP || this == BB_INNINGS || this == BB_INFIELD || this == BB_OUTFIELD || this == BB_PITCHSPEED
+                || this == BB_ZONE || this == BB_POWER || this == BB_CLOCK || this == BB_FORCE;
         if (m == Mode.BASEBALL || baseball) return m == Mode.BASEBALL && baseball;
         // hide and seek only has its own settings
         boolean hs = this == HS_MAP || this == HS_SEEKERS || this == HS_HIDE || this == HS_TIME || this == HS_HITS || this == HS_FOUND;

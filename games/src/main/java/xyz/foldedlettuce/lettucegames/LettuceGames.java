@@ -947,7 +947,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg hs §7- set up a Hide and Seek map (hider spawns, seeker spots, blocks)");
                 s.sendMessage("§f/lg zombies §7- set up Zombies maps");
                 s.sendMessage("§f/lg football §7- set up football fields");
-                s.sendMessage("§f/lg baseball §7- set up baseball fields (spots, scoreboard, preset)");
+                s.sendMessage("§f/lg baseball §7- set up baseball fields (spots, spawns, wall, strike zone, scoreboard, preset)");
                 s.sendMessage("§f/lg partygames §7- Party Games: list, play (test minigames), skip, end");
                 s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand (wins, win %, best_streak, kills and best_kills change to fit the picked game)");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");

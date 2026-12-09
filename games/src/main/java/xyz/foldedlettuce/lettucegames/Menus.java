@@ -522,7 +522,7 @@ public class Menus implements Listener {
             case FOOTBALL -> "§7Field, clocks, penalties, speed.";
             case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
             case PARTYGAMES -> "§7Number of games, game length.";
-            case BASEBALL -> "§7Field, number of innings.";
+            case BASEBALL -> "§7Field, innings, speed, pitching, strike zone.";
         };
     }
 
