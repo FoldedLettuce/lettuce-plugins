@@ -44,6 +44,7 @@ final class MapsMenu implements Listener, TabExecutor {
     private final NamespacedKey itemKey;
 
     private static final String GUIDE = "?"; // slot marker, not a valid world name
+    private static final String SERVERS = "!"; // slot marker for the server selector, far right of the bottom row
 
     private final BuildGuide guide;
 
@@ -137,9 +138,12 @@ final class MapsMenu implements Listener, TabExecutor {
             if (plugin.getConfig().getBoolean(path(w.getName(), "hidden"))) continue;
             if (p.hasPermission("multiverse.access." + w.getName())) entries.add(w.getName());
         }
-        int size = Math.min(54, ((entries.size() + 8) / 9) * 9);
+        // the last slot (far right, bottom row) is always the server selector, so leave it free
+        int size = Math.min(54, ((entries.size() + 1 + 8) / 9) * 9);
         holder.inventory = plugin.getServer().createInventory(holder, size, Component.text("Maps"));
-        for (int i = 0; i < Math.min(size, entries.size()); i++) {
+        holder.slots.put(size - 1, SERVERS);
+        holder.inventory.setItem(size - 1, item(Material.COMPASS, "Switch Server", "Go to the Lobby, Games, Skyblock and more"));
+        for (int i = 0; i < Math.min(size - 1, entries.size()); i++) {
             String world = entries.get(i);
             holder.slots.put(i, world);
             if (GUIDE.equals(world)) {
@@ -208,7 +212,8 @@ final class MapsMenu implements Listener, TabExecutor {
         // run next tick, closing an inventory inside its own click event isn't safe
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             p.closeInventory();
-            if (GUIDE.equals(world)) guide.open(p);
+            if (SERVERS.equals(world)) p.performCommand("servers");
+            else if (GUIDE.equals(world)) guide.open(p);
             else if (PLOTS_SPAWN.equals(world)) p.teleportAsync(plotWorld().getSpawnLocation());
             else p.performCommand(world == null ? "plot home" : "mv tp " + world);
         });

@@ -101,6 +101,11 @@ public class AdminMenu implements Listener, CommandExecutor {
                 parties ? "§a§lParties: On" : "§c§lParties: Off",
                 parties ? "§7Players make their own parties." : "§7Everyone plays together.",
                 "§7Only while no games are running.", "§eClick to switch"));
+        boolean modern = plugin.menus().modern();
+        h.inv.setItem(3, Menus.item(modern ? Material.LIME_DYE : Material.GRAY_DYE,
+                "§b§lMenu Style: " + (modern ? "§aNew" : "§eClassic"),
+                modern ? "§7Game hub with a game picker grid." : "§7The original settings menu with tabs.",
+                "§7Switches the menus for everyone here.", "§eClick to switch to " + (modern ? "Classic" : "New")));
         h.inv.setItem(7, Menus.item(Material.COMPARATOR, "§6§lGame Settings", "§7You can always change them."));
         h.inv.setItem(8, Menus.item(Material.GRASS_BLOCK, "§b§lToggle Build Mode", "§7Creative in the waiting area."));
         int slot = 18;
@@ -177,9 +182,22 @@ public class AdminMenu implements Listener, CommandExecutor {
                     for (Player t : Bukkit.getOnlinePlayers()) if (!isAdmin(t)) setLocked(t, lock);
                     say(p, lock ? "§eSettings locked for everyone here." : "§aSettings unlocked for everyone.");
                 }
+                case 3 -> {
+                    boolean on = !plugin.menus().modern();
+                    plugin.menus().setModern(on);
+                    for (Player t : Bukkit.getOnlinePlayers()) {
+                        // anything open is the old layout, close it so nobody clicks a stale menu
+                        if (t.getOpenInventory().getTopInventory().getHolder() instanceof Menus.Menu) t.closeInventory();
+                        plugin.lobbyItems(t);
+                        if (!plugin.inGameWorld(t)) {
+                            say(t, on ? "§aNew menus are on! §7Use the §6Game Hub §7in your hotbar. §8(admins can switch back)"
+                                    : "§eBack to the classic menus.");
+                        }
+                    }
+                }
                 case 7 -> {
                     p.closeInventory();
-                    plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+                    plugin.menus().openMain(p);
                     return;
                 }
                 case 8 -> {

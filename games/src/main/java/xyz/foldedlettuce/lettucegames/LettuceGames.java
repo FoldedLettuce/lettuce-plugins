@@ -492,9 +492,15 @@ public class LettuceGames extends JavaPlugin {
                 "§7Game and player controls.", "§e/gadmin §7works anywhere") : null);
         inv.setItem(lbSlot, Menus.item(Material.GOLD_INGOT, "§6§lLeaderboards §7(Right-click)",
                 "§7Top players by wins, kills and more.", "§e/stats §7for your own."));
-        inv.setItem(8, Menus.item(Material.COMPARATOR, "§6§lGame Settings §7(Right-click)",
-                "§7Map, settings, twists, teams, presets.",
-                parties.enabled() ? "§7The party leader makes the changes." : "§7Anyone can change them."));
+        if (menus.modern()) {
+            inv.setItem(8, Menus.item(Material.COMPARATOR, "§a§lGame Hub §7(Right-click)",
+                    "§7Pick a game, tweak it, ready up.",
+                    parties.enabled() ? "§7The party leader makes the changes." : "§7Anyone can change them."));
+        } else {
+            inv.setItem(8, Menus.item(Material.COMPARATOR, "§6§lGame Settings §7(Right-click)",
+                    "§7Map, settings, twists, teams, presets.",
+                    parties.enabled() ? "§7The party leader makes the changes." : "§7Anyone can change them."));
+        }
     }
 
     /** Admins can start any game short handed, even alone, to test it. */
@@ -943,7 +949,7 @@ public class LettuceGames extends JavaPlugin {
                 s.sendMessage("§f/lg football §7- set up football fields");
                 s.sendMessage("§f/lg baseball §7- set up baseball fields (spots, scoreboard, preset)");
                 s.sendMessage("§f/lg partygames §7- Party Games: list, play (test minigames), skip, end");
-                s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand");
+                s.sendMessage("§f/lg hologram <" + boardNames() + "> §7- floating leaderboard where you stand (wins, win %, best_streak, kills and best_kills change to fit the picked game)");
                 s.sendMessage("§f/lg hologram remove §7- remove ones near you");
             }
         }

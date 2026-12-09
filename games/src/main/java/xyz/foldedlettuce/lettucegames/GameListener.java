@@ -263,15 +263,18 @@ public class GameListener implements Listener {
         switch (tag) {
             case "party" -> {
                 if (plugin.parties().enabled()) plugin.menus().openParty(p);
-                else plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+                else plugin.menus().openMain(p);
             }
             case "ready" -> plugin.parties().toggleReady(p);
             case "admin" -> plugin.adminMenu().open(p);
             case "servers" -> p.performCommand("servers");
-            case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+            case "settings" -> plugin.menus().openMain(p);
             case "spectate" -> plugin.spectate(p);
             case "sitout" -> plugin.parties().toggleSitOut(p);
-            case "leaderboard" -> plugin.menus().openLeaderboard(p, Stats.Board.WINS, plugin.stats().menuMode(p));
+            case "leaderboard" -> {
+                String lbMode = plugin.stats().menuMode(p);
+                plugin.menus().openLeaderboard(p, Stats.boardsFor(lbMode).get(0), lbMode);
+            }
             default -> {
             }
         }

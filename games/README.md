@@ -42,6 +42,18 @@ Tune or turn it off under `victory-dragon` in `config.yml`.
 ## Game modes
 
 Right-click the mode button to go down the list, left-click to go up (same on the leaderboard book).
+
+**Menu style.** The admin menu (`/gadmin`, slot 3) switches everyone between two layouts, saved as `menu-style` in config.yml.
+`classic` is the original settings menu with Settings/Twists/Teams tabs. `new` adds a Game Hub (the hotbar comparator opens it)
+with the current game, Settings, Twists, Teams, Map Size, Presets, Leaderboards, Randomize, Sit Out, Ready and Party in one
+screen, and a Game Picker grid sorted by type (click the game card in the hub) with a Surprise Me button. The old tabs are still
+what Settings/Twists/Teams open, with a back button to the hub.
+
+**Floating leaderboards.** With `leaderboard-dynamic: true` (default) each hologram in `leaderboard-holograms` keeps its place
+but shows the stat that fits the picked game. Wins, win %, best streak, kills and best kills become, for example, Fastest Run
+(Speedrun), Fastest Dragon and Blocks Broken (Chaos), Touchdowns and Passing Yards (Football), Runs and Home Runs (Baseball),
+Hiders Found and Survived (Hide and Seek), Stars (Party Games), and Highest Round and Headshots (Zombies). The `/lb` menu tabs
+follow the same lists.
 Bingo, Hitman and Death Shuffle are archived via `disabled-modes` in `config.yml`.
 
 ## Stats
