@@ -37,6 +37,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.BoundingBox;
+import xyz.foldedlettuce.lettucegames.EditAccess;
 import xyz.foldedlettuce.lettucegames.LettuceGames;
 import xyz.foldedlettuce.lettucegames.Party;
 import xyz.foldedlettuce.lettucegames.Setting;
@@ -128,8 +129,11 @@ public class FootballManager implements Listener, TabExecutor {
     }
 
     public boolean isEditor(Player p) {
-        return inEditMap(p) && p.hasPermission("lettucegames.admin");
+        return inEditMap(p) && (p.hasPermission("lettucegames.admin") || invited.contains(p.getUniqueId()));
     }
+
+    /** non-admins an admin has let in to help, until they're uninvited, disconnect or the field is saved */
+    private final Set<UUID> invited = new java.util.HashSet<>();
 
     // ------------------------------------------------------------------ games
 
@@ -377,6 +381,7 @@ public class FootballManager implements Listener, TabExecutor {
         pack.forget(p);
         picks.remove(p.getUniqueId());
         clicked.remove(p.getUniqueId());
+        invited.remove(p.getUniqueId());
         PermissionAttachment a = editPerms.remove(p.getUniqueId());
         if (a != null) p.removeAttachment(a);
     }
@@ -626,10 +631,8 @@ public class FootballManager implements Listener, TabExecutor {
         PermissionAttachment held = editPerms.get(p.getUniqueId());
         if (should == (held != null)) return;
         if (should) {
-            PermissionAttachment a = p.addAttachment(plugin);
-            a.setPermission("worldedit.*", true);
-            editPerms.put(p.getUniqueId(), a);
-            p.sendMessage("§7WorldEdit enabled while you're in this map.");
+            editPerms.put(p.getUniqueId(), EditAccess.grant(plugin, p));
+            p.sendMessage(EditAccess.JOINED);
         } else {
             editPerms.remove(p.getUniqueId());
             p.removeAttachment(held);
@@ -641,6 +644,8 @@ public class FootballManager implements Listener, TabExecutor {
         String c = "§f" + CMD;
         s.sendMessage("§a§lFootball field setup");
         s.sendMessage(c + "edit <map> §7- open a field (folder name starting with fb_)");
+        s.sendMessage(c + "invite <player> §7- bring someone in to help edit (WorldEdit, game modes, these commands)");
+        s.sendMessage(c + "uninvite <player> §7- remove a helper");
         s.sendMessage(c + "set field §7- WorldEdit selection: goal line to goal line, sideline to sideline");
         s.sendMessage(c + "set endzone <1|2> §7- WorldEdit selection of that end zone");
         s.sendMessage(c + "set goal <1|2> §7- WorldEdit selection of the opening between that end's uprights");
@@ -659,10 +664,16 @@ public class FootballManager implements Listener, TabExecutor {
         List<String> out = new ArrayList<>();
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         if (args.length == 2) {
-            out.addAll(List.of("edit", "set", "check", "list", "save", "remove", "end", "halftime", "help"));
+            out.addAll(List.of("edit", "invite", "uninvite", "set", "check", "list", "save", "remove", "end", "halftime", "help"));
         } else if (args.length == 3) {
             if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "ten", "fifty"));
             if (sub.equals("halftime")) out.addAll(HalftimeShow.ACTS);
+            if (sub.equals("invite")) Bukkit.getOnlinePlayers().forEach(o -> {
+                if (!isEditor(o)) out.add(o.getName());
+            });
+            if (sub.equals("uninvite")) Bukkit.getOnlinePlayers().forEach(o -> {
+                if (invited.contains(o.getUniqueId())) out.add(o.getName());
+            });
             if (sub.equals("check") || sub.equals("remove") || sub.equals("edit")) out.addAll(maps.names());
             if (sub.equals("edit")) {
                 for (String n : plugin.worldFolders("fb_")) if (!out.contains(n)) out.add(n);
@@ -746,6 +757,10 @@ public class FootballManager implements Listener, TabExecutor {
                 p.sendMessage(why == null ? "§aHalftime show starting." : "§c" + why);
                 return;
             }
+            case "invite", "uninvite" -> {
+                invite(s, arg, sub.equals("invite"));
+                return;
+            }
             case "edit", "set", "save" -> {
             }
             default -> {
@@ -771,6 +786,7 @@ public class FootballManager implements Listener, TabExecutor {
             w.save();
             maps.data.set(FootballMaps.key(map, "folder"), w.getWorldFolder().getAbsolutePath());
             maps.data.set("editing", null);
+            invited.clear();
             for (Player o : new ArrayList<>(w.getPlayers())) plugin.sendToLobby(o);
             if (!Bukkit.unloadWorld(w, true)) {
                 maps.data.set("editing", map);
@@ -808,6 +824,48 @@ public class FootballManager implements Listener, TabExecutor {
         maps.save();
         p.sendMessage("§aSet " + key + ".");
         describe(p, map);
+    }
+
+    private void invite(CommandSender s, String name, boolean add) {
+        Player t = name.isEmpty() ? null : Bukkit.getPlayerExact(name);
+        String word = add ? "invite" : "uninvite";
+        if (t == null) {
+            s.sendMessage("§c" + CMD + word + " <player> §7(they need to be on this server)");
+            return;
+        }
+        World w = editing();
+        if (!add) {
+            if (!invited.remove(t.getUniqueId())) {
+                s.sendMessage("§e" + t.getName() + " isn't an invited helper.");
+                return;
+            }
+            if (inEditMap(t) && !t.hasPermission("lettucegames.admin")) {
+                plugin.sendToLobby(t);
+                t.sendMessage("§eYou're no longer editing the field.");
+            }
+            syncPerms(t);
+            s.sendMessage("§eRemoved " + t.getName() + " from the edit.");
+            return;
+        }
+        if (w == null) {
+            s.sendMessage("§cOpen a field first. §7" + CMD + "edit <map>");
+            return;
+        }
+        if (isEditor(t)) {
+            s.sendMessage("§e" + t.getName() + " is already editing.");
+            return;
+        }
+        if (busy(t) || plugin.zombies().busy(t) || plugin.matchFor(t.getWorld()) != null) {
+            s.sendMessage("§c" + t.getName() + " is in a game. They need to /leave first.");
+            return;
+        }
+        invited.add(t.getUniqueId());
+        plugin.parties().unready(t);
+        plugin.resetPlayer(t, GameMode.CREATIVE);
+        t.teleport(w.getSpawnLocation());
+        syncPerms(t);
+        t.sendMessage("§a" + s.getName() + " invited you to edit " + w.getName() + ". §f/leave §ato head back.");
+        s.sendMessage("§aBrought " + t.getName() + " in to edit " + w.getName() + ".");
     }
 
     private void edit(Player p, String name) {
