@@ -11,11 +11,11 @@ import java.util.List;
  * only for as long as they're in it: WorldEdit, switching game modes, and the /lg commands for setting that map up.
  * The map managers hold the attachment and drop it when the player leaves the map, quits or the map is saved.
  */
-final class EditAccess {
+public final class EditAccess {
     /** Lets /lg through for the map commands only, see LettuceGames.editorMayRun. */
-    static final String EDIT_NODE = "lettucegames.edit";
+    public static final String EDIT_NODE = "lettucegames.edit";
 
-    static final List<String> NODES = List.of(
+    public static final List<String> NODES = List.of(
             "worldedit.*",
             EDIT_NODE,
             "essentials.gamemode",
@@ -24,12 +24,12 @@ final class EditAccess {
             "essentials.gamemode.adventure",
             "essentials.gamemode.spectator");
 
-    static final String JOINED = "§7WorldEdit, /gmc /gms /gma /gmsp and the map commands are on while you're in this map.";
+    public static final String JOINED = "§7WorldEdit, /gmc /gms /gma /gmsp and the map commands are on while you're in this map.";
 
     private EditAccess() {
     }
 
-    static PermissionAttachment grant(Plugin plugin, Player p) {
+    public static PermissionAttachment grant(Plugin plugin, Player p) {
         PermissionAttachment a = p.addAttachment(plugin);
         for (String node : NODES) a.setPermission(node, true);
         return a;

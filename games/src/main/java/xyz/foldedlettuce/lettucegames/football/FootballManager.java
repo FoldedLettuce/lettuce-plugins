@@ -37,6 +37,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.BoundingBox;
+import xyz.foldedlettuce.lettucegames.EditAccess;
 import xyz.foldedlettuce.lettucegames.LettuceGames;
 import xyz.foldedlettuce.lettucegames.Party;
 import xyz.foldedlettuce.lettucegames.Setting;

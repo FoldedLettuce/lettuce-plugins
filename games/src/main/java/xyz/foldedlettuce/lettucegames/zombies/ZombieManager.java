@@ -30,6 +30,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.permissions.PermissionAttachment;
+import xyz.foldedlettuce.lettucegames.EditAccess;
 import xyz.foldedlettuce.lettucegames.LettuceGames;
 import xyz.foldedlettuce.lettucegames.Party;
 import xyz.foldedlettuce.lettucegames.Setting;
