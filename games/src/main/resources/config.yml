@@ -66,6 +66,9 @@ dropper-facings: []
 
 party:
   invite-expire-seconds: 60
+  # Parties on: whoever arrives first leads a public party and everyone who arrives after joins it automatically.
+  # Invite only (private) parties are never joined automatically. false = everyone starts without a party.
+  auto-join: true
 
 # Sit out players who aren't doing anything (looking, moving keys, clicking, chatting). Moving again undoes it.
 afk:
