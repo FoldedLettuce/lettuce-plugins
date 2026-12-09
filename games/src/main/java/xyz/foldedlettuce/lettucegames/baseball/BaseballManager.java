@@ -231,6 +231,8 @@ public class BaseballManager implements Listener {
             return;
         }
         w.setAutoSave(false);
+        // Peaceful would despawn the base-runner zombies the instant they spawn (they have no AI goals, so Normal is harmless)
+        w.setDifficulty(org.bukkit.Difficulty.NORMAL);
         w.setTime(6000);
         w.setStorm(false);
         hold(w, spot);
