@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * Chaos Survival: every block broken drops a random item (freshly rolled each time, or fixed per
@@ -32,6 +33,17 @@ final class ChaosSurvival {
     private final LettuceGames plugin;
     private final Match m;
     private final List<Material> pool = new ArrayList<>();
+    private final List<Material> junk = new ArrayList<>();
+    /** the filler: decorations, dyes, building block shapes and the like */
+    private static final Pattern JUNK = Pattern.compile(
+            "_(DYE|POTTERY_SHERD|BANNER_PATTERN|BANNER|CARPET|CANDLE|SLAB|STAIRS|WALL|FENCE|FENCE_GATE|BUTTON"
+            + "|PRESSURE_PLATE|SIGN|TRAPDOOR|PANE|STAINED_GLASS|TERRACOTTA|CONCRETE_POWDER|CORAL|CORAL_FAN"
+            + "|CORAL_BLOCK|SAPLING|TULIP|HEAD|SKULL|ARMOR_TRIM_SMITHING_TEMPLATE)$"
+            + "|^(MUSIC_DISC|DISC_FRAGMENT|INFESTED|DEAD)_"
+            + "|^(STICK|STRING|DANDELION|POPPY|BLUE_ORCHID|ALLIUM|AZURE_BLUET|OXEYE_DAISY|CORNFLOWER"
+            + "|LILY_OF_THE_VALLEY|SHORT_GRASS|TALL_GRASS|FERN|LARGE_FERN|SEAGRASS|POISONOUS_POTATO)$");
+    /** how often a roll comes from the junk list when Junk Items is on Some */
+    private static final double JUNK_CHANCE = 0.1;
     /** Consistent Drops: what each block type gives this game */
     private final Map<Material, ItemStack> fixed = new EnumMap<>(Material.class);
     private BossBar bar;
@@ -45,6 +57,10 @@ final class ChaosSurvival {
         for (Material t : Material.values()) {
             if (!t.isLegacy() && t.name().endsWith("_SPAWN_EGG")
                     && !t.name().startsWith("ENDER_DRAGON") && !t.name().startsWith("WITHER_SPAWN")) pool.add(t);
+        }
+        if (m.s.get(Setting.CHAOS_JUNK) == 0) {
+            for (Material t : pool) if (JUNK.matcher(t.name()).find()) junk.add(t);
+            pool.removeAll(junk);
         }
     }
 
@@ -64,7 +80,8 @@ final class ChaosSurvival {
 
     private ItemStack roll() {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        ItemStack it = new ItemStack(pool.get(r.nextInt(pool.size())));
+        List<Material> from = !junk.isEmpty() && r.nextDouble() < JUNK_CHANCE ? junk : pool;
+        ItemStack it = new ItemStack(from.get(r.nextInt(from.size())));
         // otherwise every potion is a water bottle and every book is blank
         if (it.getItemMeta() instanceof PotionMeta pm) {
             PotionType[] types = PotionType.values();

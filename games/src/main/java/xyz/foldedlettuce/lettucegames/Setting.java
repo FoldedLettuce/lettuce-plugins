@@ -383,6 +383,11 @@ public enum Setting {
                     "§fOff§7: every single break is a new roll."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
+    CHAOS_JUNK(Cat.SETTINGS, "Junk Items", Material.POISONOUS_POTATO,
+            new String[]{"§fSome§7: dyes, slabs, decorations and other", "filler only turn up 1 drop in 10.",
+                    "§fAll§7: every item is equally likely."},
+            new String[]{"Some", "All"}, new int[]{0, 1}, 0),
+
     // ---------- twists ----------
     BS_FORMAT(Cat.TWISTS, "Format", Material.NAME_TAG,
             new String[]{"§fClassic§7: find your block or you're out.",
@@ -547,7 +552,7 @@ public enum Setting {
         only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP, OITC_ARROWS, OITC_REWARD);
         only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP);
         only(java.util.EnumSet.of(DS, BS, SR, CH, BG, DSH), KEEP_INVENTORY);
-        only(java.util.EnumSet.of(CH), CHAOS_EVERY, CHAOS_FIXED);
+        only(java.util.EnumSet.of(CH), CHAOS_EVERY, CHAOS_FIXED, CHAOS_JUNK);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, CH, BG, DSH), AUTO_COOK);
         only(java.util.EnumSet.of(BS, DSH), ROUND_TIME, ELIMINATION_MODE, SAME_BLOCK);
