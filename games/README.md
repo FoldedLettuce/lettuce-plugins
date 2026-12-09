@@ -189,6 +189,18 @@ Map setup: put a world folder starting with `zm_` in the server's main directory
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
 
+Builders in the map world: give the `builder` group `/gms`, `/gmc` and `/gma` only in `zm_der_eisendrache` by running these
+on the proxy console (LuckPerms checks the world context on the Games server, so it stays off everywhere else):
+
+```
+lpv group builder permission set essentials.gamemode true server=games world=zm_der_eisendrache
+lpv group builder permission set essentials.gamemode.survival true server=games world=zm_der_eisendrache
+lpv group builder permission set essentials.gamemode.creative true server=games world=zm_der_eisendrache
+lpv group builder permission set essentials.gamemode.adventure true server=games world=zm_der_eisendrache
+```
+
+Undo with `lpv group builder permission unset <node> server=games world=zm_der_eisendrache`. Swap the world name for another map.
+
 ## Football
 
 Admins (`lettucegames.admin` or `lettucegames.superadmin`) can start any mode below the player minimum, even alone.
