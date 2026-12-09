@@ -18,18 +18,22 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Chaos Survival: every block broken drops a freshly rolled item, and the whole group's mining
- * fills one bar. A full bar sets off a random event on everybody.
+ * Chaos Survival: every block broken drops a random item (freshly rolled each time, or fixed per
+ * block type for the game with Consistent Drops), and the whole group's mining fills one bar. A full bar sets off a random event on everybody.
  */
 final class ChaosSurvival {
     private final LettuceGames plugin;
     private final Match m;
     private final List<Material> pool = new ArrayList<>();
+    /** Consistent Drops: what each block type gives this game */
+    private final Map<Material, ItemStack> fixed = new EnumMap<>(Material.class);
     private BossBar bar;
     private int progress;
     private int lastEvent = -1;
@@ -44,10 +48,11 @@ final class ChaosSurvival {
         }
     }
 
-    /** One new roll per broken block. */
-    void broke(Player p, Location at) {
+    void broke(Player p, Material block, Location at) {
         if (m.counted()) plugin.stats().add(p.getUniqueId(), p.getName(), m.mode.key, Stats.Stat.BLOCKS, 1);
-        ItemStack drop = roll();
+        ItemStack drop = m.s.on(Setting.CHAOS_FIXED)
+                ? fixed.computeIfAbsent(block, k -> roll()).clone()
+                : roll();
         Bukkit.getScheduler().runTask(plugin, () -> drop(at, drop));
         int goal = m.s.get(Setting.CHAOS_EVERY);
         if (goal > 0 && ++progress >= goal) {

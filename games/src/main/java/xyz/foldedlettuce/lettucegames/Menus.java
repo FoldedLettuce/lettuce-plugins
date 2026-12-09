@@ -413,7 +413,7 @@ public class Menus implements Listener {
             case BLOCKSHUFFLE -> "§7Rounds, lives, PvP, QoL, border.";
             case MANHUNT, HITMAN -> party.mode.words("§7Head start, compass, respawns, nether, QoL.");
             case SPEEDRUN -> "§7Timer, keep inventory, nether luck, QoL.";
-            case CHAOS -> "§7Chaos events, keep inventory, nether.";
+            case CHAOS -> "§7Drops, chaos events, keep inventory.";
             case BINGO -> "§7Card size, mode, timers, drop-ins, kits.";
             case DEATHSHUFFLE -> "§7Death timer, lives, PvP, extra deaths, QoL.";
             case SURVIVALGAMES -> "§7Chest refill, deathmatch, combat.";
