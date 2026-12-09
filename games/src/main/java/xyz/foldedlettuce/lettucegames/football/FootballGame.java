@@ -118,8 +118,6 @@ class FootballGame {
     private Snowball ball;
     /** setting: a defender's left click bats the ball down (incomplete) */
     boolean batDown;
-    /** where the quarterback stood and which way they faced when the pass left their hand */
-    private Vector throwerAt, throwerFacing;
     private HalftimeShow halftime;
     /** tick until which the hud leaves a player's action bar alone, so short notices stay readable */
     private final Map<UUID, Long> quietUntil = new java.util.HashMap<>();
@@ -914,33 +912,31 @@ class FootballGame {
     }
 
     /**
-     * A left click aimed at the ball. The offense still catches by clicking. The defense can't intercept that way:
-     * only the ball hitting their body does that, unless the thrower has their back to them. With the bat down
-     * setting a click knocks the pass down instead.
+     * A left click aimed at the ball. The offense still catches by clicking. The defense never intercepts by
+     * clicking, only the ball hitting their body does that. With the bat down setting a click knocks the pass
+     * down, but only while the ball is headed at them.
      */
     private void click(Player p) {
         if (players.get(p.getUniqueId()) == offense) {
             ballHit(ball, p, p.getLocation());
             return;
         }
-        if (backTurned(p)) {
-            ballHit(ball, p, p.getLocation());
-            return;
-        }
-        if (!batDown) return;
-        String name = p.getName();
+        if (!batDown || !inLine(p)) return;
         soundAt(ball.getLocation(), "entity.player.attack.sweep", 1.2f, 1.2f);
-        if (call != Call.FIELD_GOAL) broadcast("§7Batted down by §f" + name + "§7!");
+        if (call != Call.FIELD_GOAL) broadcast("§7Batted down by §f" + p.getName() + "§7!");
         incomplete();
     }
 
-    /** The quarterback faced away from this defender when they threw. */
-    private boolean backTurned(Player defender) {
-        if (throwerAt == null || throwerFacing == null) return false;
-        Vector to = defender.getLocation().toVector().subtract(throwerAt);
-        to.setY(0);
-        if (to.lengthSquared() < 0.0001) return false;
-        return throwerFacing.dot(to) < 0;
+    /** The ball is flying toward this player (not away from them) and would pass close to their body. */
+    private boolean inLine(Player p) {
+        Vector v = ball.getVelocity();
+        if (v.lengthSquared() < 0.0001) return false;
+        Vector dir = v.clone().normalize();
+        Vector to = p.getLocation().toVector().add(new Vector(0, 1, 0)).subtract(ball.getLocation().toVector());
+        double ahead = to.dot(dir);
+        if (ahead <= 0) return false;
+        double radius = plugin.getConfig().getDouble("football.line-radius", 1.5);
+        return to.subtract(dir.multiply(ahead)).length() <= radius;
     }
 
     /** Before the snap nobody crosses the line of scrimmage. Returns where they should be instead, or null. */
@@ -1047,8 +1043,6 @@ class FootballGame {
                 call == Call.FIELD_GOAL ? 2.0 : 1.6);
         thrown = true;
         carrier = null;
-        throwerAt = p.getLocation().toVector();
-        throwerFacing = p.getEyeLocation().getDirection().setY(0);
         ball = p.launchProjectile(Snowball.class, p.getEyeLocation().getDirection().multiply(power));
         if (dressed) ball.setItem(FootballPack.model(new ItemStack(Material.SNOWBALL), "football"));
         ballWas = ball.getLocation().toVector();

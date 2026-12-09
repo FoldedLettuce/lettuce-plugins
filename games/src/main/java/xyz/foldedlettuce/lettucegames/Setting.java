@@ -255,8 +255,8 @@ public enum Setting {
             new String[]{"On: whoever is on defense", "runs a little faster."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
     FB_SWAT(Cat.SETTINGS, "Click to Bat Down", Material.IRON_SWORD,
-            new String[]{"On: a defender left-clicking the ball", "bats it down, an incomplete pass.", "Off: defenders only intercept when the",
-                    "ball hits their body."},
+            new String[]{"On: a defender left-clicking a ball that's", "headed at them bats it down (incomplete).", "Interceptions always need the ball to",
+                    "hit the defender's body."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
     // ---------- party games ----------

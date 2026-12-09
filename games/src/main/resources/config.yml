@@ -779,6 +779,8 @@ football:
   # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
   punch-reach: 4.5
   punch-radius: 1.0
+  # bat down setting: how close to a defender's body the ball's path must pass for their click to count (blocks)
+  line-radius: 1.5
   # yellow ring on the turf where a thrown ball is headed
   landing-marker: true
   # custom uniforms, ball, icons and sounds. A blank url downloads from GitHub, which needs the repo to be public.
