@@ -312,7 +312,7 @@ public class HuntListener implements Listener {
             Player k = ent.getKiller();
             String who = k != null ? " §7(" + m.colored(k.getUniqueId()) + " §7got the kill)" : "";
             m.broadcast(m.tag() + "§5§lThe Ender Dragon is dead!" + who);
-            String side = m.mode == Mode.SPEEDRUN ? "ALL" : Role.RUNNER.team.name();
+            String side = m.mode.coop() ? "ALL" : Role.RUNNER.team.name();
             Bukkit.getScheduler().runTask(plugin, () -> m.end(side, "The Ender Dragon is dead!"));
             return;
         }
@@ -375,7 +375,7 @@ public class HuntListener implements Listener {
         if (m == null || !m.alive.contains(p.getUniqueId())) return;
         World.Environment env = p.getWorld().getEnvironment();
         // milestones: first time into the nether or the end
-        if ((m.mode.isHunt() || m.mode == Mode.SPEEDRUN) && env != World.Environment.NORMAL
+        if ((m.mode.isHunt() || m.mode.coop()) && env != World.Environment.NORMAL
                 && m.milestones.add(p.getUniqueId() + ":" + env.name())) {
             String where = env == World.Environment.NETHER ? "§cthe Nether" : "§5the End";
             m.broadcast(m.tag() + m.colored(p.getUniqueId()) + " §7entered " + where + "§7!");

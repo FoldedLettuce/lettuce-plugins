@@ -155,6 +155,11 @@ public class DeathSwapListener implements Listener {
         Block b = e.getBlock();
         Material type = b.getType();
 
+        if (m.chaos != null) {
+            e.setDropItems(false);
+            m.chaos.broke(p, b.getLocation().add(0.5, 0.5, 0.5));
+            return;
+        }
         if (m.s.on(Setting.RANDOM_DROPS) && !type.name().endsWith("SHULKER_BOX") && type.isItem()) {
             e.setDropItems(false);
             Location l = b.getLocation().add(0.5, 0.5, 0.5);

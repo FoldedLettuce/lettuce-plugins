@@ -374,6 +374,10 @@ public enum Setting {
                     "Up to 3 per card. Needs PvP for the", "fighting ones."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
 
+    CHAOS_EVERY(Cat.SETTINGS, "Chaos Events", Material.TNT,
+            new String[]{"How many blocks the group breaks", "between random events."},
+            new String[]{"Off", "50", "100", "200", "400"}, new int[]{0, 50, 100, 200, 400}, 2),
+
     // ---------- twists ----------
     BS_FORMAT(Cat.TWISTS, "Format", Material.NAME_TAG,
             new String[]{"§fClassic§7: find your block or you're out.",
@@ -527,7 +531,7 @@ public enum Setting {
         java.util.Set<Mode> notMh = java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.MANHUNT));
         java.util.Set<Mode> notHunt = java.util.EnumSet.of(Mode.RIC, Mode.DEATHSWAP, Mode.BLOCKSHUFFLE);
         Mode RIC = Mode.RIC, DS = Mode.DEATHSWAP, BS = Mode.BLOCKSHUFFLE, MH = Mode.MANHUNT, HM = Mode.HITMAN,
-                SR = Mode.SPEEDRUN, BG = Mode.BINGO, DSH = Mode.DEATHSHUFFLE;
+                SR = Mode.SPEEDRUN, CH = Mode.CHAOS, BG = Mode.BINGO, DSH = Mode.DEATHSHUFFLE;
         only(ric, DROP_FIRST, DROP_INTERVAL, DROP_SIZE, GROUND_SWEEP, DROP_COUNTDOWN, CRAFTING, WEAPON_CRAFTING,
                 SHARE_ITEMS, MOB_LOOT, SPAWN_EGGS, WORLD_LOOT, RANDOM_ENCHANTS, NO_BLAST_PROT);
         // hunger shows as "No Hunger Loss" style in manhunt/hitman too
@@ -536,8 +540,11 @@ public enum Setting {
         only(java.util.EnumSet.of(DS, MH, HM, SR), BED_REDUCE, NETHER_ENTRY_RES, RANDOM_OP);
         only(java.util.EnumSet.of(DS, BS, DSH, Mode.ONEINTHECHAMBER), LIVES);
         only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP, OITC_ARROWS, OITC_REWARD);
-        only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP, KEEP_INVENTORY);
-        only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT, AUTO_COOK);
+        only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP);
+        only(java.util.EnumSet.of(DS, BS, SR, CH, BG, DSH), KEEP_INVENTORY);
+        only(java.util.EnumSet.of(CH), CHAOS_EVERY);
+        only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT);
+        only(java.util.EnumSet.of(DS, BS, MH, HM, SR, CH, BG, DSH), AUTO_COOK);
         only(java.util.EnumSet.of(BS, DSH), ROUND_TIME, ELIMINATION_MODE, SAME_BLOCK);
         only(bs, BS_FORMAT);
         only(java.util.EnumSet.of(DSH), MORE_DEATHS);
@@ -548,9 +555,9 @@ public enum Setting {
         only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), GRACE);
         // survival games: its own timers (grace period off by default), nothing that edits the map
         only(java.util.EnumSet.of(Mode.SURVIVALGAMES), SG_MAP, SG_REFILL, SG_DEATHMATCH);
-        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
+        only(java.util.EnumSet.complementOf(java.util.EnumSet.of(Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER, CH)), STRUCTURE_MANIA, LUCKY_BLOCK, RANDOM_CRAFTS);
         only(java.util.EnumSet.of(BS, MH, HM, SR), RANDOM_DROPS);
-        only(java.util.EnumSet.of(MH, SR), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
+        only(java.util.EnumSet.of(MH, SR, CH), INCREASED_LUCK, NO_BRUTES, PROTECT_SPAWNERS);
         only(mh, HEAD_START);
         only(hm, HITMEN_FREEZE, TINY, FREEZE_TAG, REVERSE_INFECTION);
         only(hunt, GLOWING, HUNTER_RESPAWN, ADV_COMPASS, NETHER_FIRST, HUNTER_KEEP_INV, ANNOUNCE_TWISTS,
@@ -567,7 +574,7 @@ public enum Setting {
         only(java.util.EnumSet.of(RIC, DS, BS, DSH), DIG_LIMIT, THROWN_ITEMS, DEATH_LOOT);
 
         // modes that aren't RIC play vanilla for the RIC-only stuff
-        for (Mode m : new Mode[]{Mode.DEATHSWAP, Mode.BLOCKSHUFFLE, Mode.MANHUNT, Mode.HITMAN, Mode.SPEEDRUN, Mode.BINGO, Mode.DEATHSHUFFLE}) {
+        for (Mode m : new Mode[]{Mode.DEATHSWAP, Mode.BLOCKSHUFFLE, Mode.MANHUNT, Mode.HITMAN, Mode.SPEEDRUN, Mode.CHAOS, Mode.BINGO, Mode.DEATHSHUFFLE}) {
             defaults(m, HUNGER, 1, WORLD_LOOT, 1, MOB_LOOT, 1, CRAFTING, 1, WEAPON_CRAFTING, 1, GROUND_SWEEP, 0,
                     MAP_SIZE, 1, GRACE, 0, TIME_LIMIT, 2, BORDER_CLOSE, 5, THROWN_ITEMS, 2);
         }
@@ -582,6 +589,7 @@ public enum Setting {
         defaults(Mode.MANHUNT, MAP_SIZE, 4, NETHER, 1);
         defaults(Mode.HITMAN, MAP_SIZE, 0, NETHER, 0);
         defaults(Mode.SPEEDRUN, MAP_SIZE, 3, NETHER, 1, TIME_LIMIT, 5);
+        defaults(Mode.CHAOS, MAP_SIZE, 3, NETHER, 1, KEEP_INVENTORY, 1);
         defaults(Mode.BINGO, NETHER, 1);
         defaults(Mode.RIC, DAYLIGHT, 1);
     }

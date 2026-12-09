@@ -78,6 +78,7 @@ public class Match {
         return randomDrops.computeIfAbsent(key, k -> pool.get(ThreadLocalRandom.current().nextInt(pool.size())));
     }
     private int nextRandomOp = -1;
+    ChaosSurvival chaos;
     /** overflow item entities from drops, so pickup rules know them apart from thrown items */
     public final Set<UUID> dropItems = new HashSet<>();
     public final Set<UUID> deathItems = new HashSet<>();
@@ -641,7 +642,7 @@ public class Match {
             assignRoles(players);
         }
         // cops and robbers sorts everyone itself (assignCops), picks only count as volunteering
-        if (mode == Mode.COPSANDROBBERS || mode == Mode.HIDEANDSEEK) useTeams = false;
+        if (mode == Mode.COPSANDROBBERS || mode == Mode.HIDEANDSEEK || mode == Mode.CHAOS) useTeams = false;
         if (useTeams) {
             for (Player p : players) {
                 TeamColor t = party.teams.get(p.getUniqueId());
@@ -768,6 +769,7 @@ public class Match {
         if (Setting.RANDOM_OP.in(mode) && s.on(Setting.RANDOM_OP)) nextRandomOp = ThreadLocalRandom.current().nextInt(120, 361);
         if (mode.isHunt()) huntBegin();
         if (mode == Mode.BINGO) bingoSetup();
+        if (mode == Mode.CHAOS) chaos = new ChaosSurvival(plugin, this);
         if (mode == Mode.DEATHSHUFFLE) dshSetup();
         if (hs != null) hs.start();
         twistsBegin();
@@ -778,6 +780,8 @@ public class Match {
             sub = null;
         } else if (mode == Mode.SPEEDRUN) {
             sub = "§bKill the Ender Dragon, fast!";
+        } else if (mode == Mode.CHAOS) {
+            sub = "§dBreak stuff. Beat the dragon.";
         } else if (mode == Mode.BINGO) {
             sub = s.get(Setting.PREVIEW) > 0 ? "§eStudy the card!" : "§eRight-click the card to see your tasks";
         } else if (mode.isArena()) {
@@ -835,6 +839,7 @@ public class Match {
             case MANHUNT -> "§7 Runners win by killing the Ender Dragon. Hunters respawn and win by killing every runner. §c/leave §7to quit.";
             case HITMAN -> "§7 Survivors win if anyone's alive when the timer ends. Hitmen respawn and hunt them. §c/leave §7to quit.";
             case SPEEDRUN -> "§7 Work together and kill the Ender Dragon. Dying just sends you back. §c/leave §7to quit.";
+            case CHAOS -> "§7 Every block drops something random. No PvP, kill the Ender Dragon together. §c/leave §7to quit.";
             case BINGO -> "§7 Right-click the card (or §e/bingocard§7) to see your tasks. Dying just sends you back. §c/leave §7to quit.";
             case SURVIVALGAMES -> "§7 Loot chests, fight, be the last one alive. Blocks can't be broken. §c/leave §7to quit.";
             case COPSANDROBBERS -> "§7 One robber escaping wins it. Cops hold them until time runs out. §c/leave §7to quit.";
@@ -1047,6 +1052,7 @@ public class Match {
         }
         tickRandomOp();
         tickTwists();
+        if (chaos != null) chaos.update();
 
         tickBorder();
 
@@ -2475,7 +2481,7 @@ public class Match {
     }
 
     private void runLines(List<String> lines) {
-        lines.add("§b§lSPEEDRUNNERS §7(" + alive.size() + ")");
+        lines.add((mode == Mode.CHAOS ? "§d§lTEAM" : "§b§lSPEEDRUNNERS") + " §7(" + alive.size() + ")");
         int shown = 0;
         for (UUID id : alive) {
             if (shown++ >= 6) break;
@@ -3339,6 +3345,7 @@ public class Match {
             return deathmatch ? "§4§lDEATHMATCH" : "§fDeathmatch: §a" + Msg.time(Math.max(0, (dmAt < 0 ? s.get(Setting.SG_DEATHMATCH) : dmAt) - elapsed));
         }
         if (mode == Mode.MANHUNT || mode == Mode.BINGO) return "§fTime: §a" + Msg.time(elapsed);
+        if (mode == Mode.CHAOS) return "§fTime: §a" + Msg.time(elapsed);
         if (mode == Mode.SPEEDRUN) return "§fTime: §a" + Msg.time(elapsed) + " §8(" + Msg.time(Math.max(0, s.get(Setting.TIME_LIMIT) - elapsed)) + " left)";
         return "§fTime Left: §a" + Msg.time(s.get(Setting.TIME_LIMIT) - elapsed);
     }
@@ -3390,7 +3397,7 @@ public class Match {
             updateSpecSidebar();
             return;
         }
-        if (mode == Mode.SPEEDRUN) {
+        if (mode.coop()) {
             lines.add("  ");
             runLines(lines);
             lines.add("   ");
@@ -3784,7 +3791,7 @@ public class Match {
 
     private boolean navMate(UUID a, UUID b) {
         if (a.equals(b)) return false;
-        if (mode == Mode.SPEEDRUN) return true; // everyone's on the same side
+        if (mode.coop()) return true; // everyone's on the same side
         TeamColor ta = teams.get(a);
         return ta != null && ta == teams.get(b);
     }
@@ -3871,6 +3878,7 @@ public class Match {
         if (ended) return;
         ended = true;
         if (hs != null) hs.stop();
+        if (chaos != null) chaos.stop();
         if (loadTask != null) loadTask.cancel();
         if (secondTask != null) secondTask.cancel();
         if (trackerTask != null) trackerTask.cancel();
@@ -3890,7 +3898,7 @@ public class Match {
 
         List<UUID> winners = new ArrayList<>();
         if ("ALL".equals(winningSide)) {
-            // speedrun: everyone still in the game wins together
+            // co-op: everyone still in the game wins together
             winners.addAll(alive);
         } else if ("TIE".equals(winningSide)) {
             for (UUID id : participants) if (tiedSides.contains(sideKey(id))) winners.add(id);
@@ -3912,12 +3920,14 @@ public class Match {
             plugin.stats().gameDone();
         }
 
-        if (counted && mode == Mode.SPEEDRUN && "ALL".equals(winningSide)) {
+        if (counted && mode.coop() && "ALL".equals(winningSide)) {
             for (UUID id : winners) plugin.stats().bestTime(id, name(id), mode.key, elapsed);
             plugin.stats().gameDone();
         }
         String winnerText;
-        if ("ALL".equals(winningSide)) {
+        if ("ALL".equals(winningSide) && mode == Mode.CHAOS) {
+            winnerText = "§d§lDragon down in §f§l" + Msg.time(elapsed) + "§d§l!";
+        } else if ("ALL".equals(winningSide)) {
             winnerText = "§b§lSpeedrun complete in §f§l" + Msg.time(elapsed) + "§b§l!";
         } else if ("TIE".equals(winningSide)) {
             StringBuilder sb = new StringBuilder();

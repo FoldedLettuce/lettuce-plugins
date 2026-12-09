@@ -51,7 +51,9 @@ public class Stats implements CommandExecutor {
         // hide and seek
         SURVIVED, TAUNTS,
         // party games
-        STARS, MINIGAME_WINS, BEST_STARS;
+        STARS, MINIGAME_WINS, BEST_STARS,
+        // chaos survival
+        BLOCKS;
 
         /** these take the max across modes instead of adding up */
         boolean isMax() {
@@ -70,6 +72,7 @@ public class Stats implements CommandExecutor {
         MODES.put("manhunt", "Manhunt");
         MODES.put("hitman", "Hitman");
         MODES.put("speedrun", "Speedrun");
+        MODES.put("chaos", "Chaos Survival");
         MODES.put("bingo", "Bingo");
         MODES.put("deathshuffle", "Death Shuffle");
         MODES.put("survivalgames", "Survival Games");
@@ -390,7 +393,8 @@ public class Stats implements CommandExecutor {
                         + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
                 sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best " + e.get(m, Stat.BEST_STREAK) + ")"
                         + " §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
-                if (e.get(m, Stat.BEST_TIME) > 0) sender.sendMessage("  §fBest Speedrun §b" + Msg.time((int) e.get(m, Stat.BEST_TIME)));
+                if (m.equals("chaos")) sender.sendMessage("  §fBlocks Broken §a" + e.get(m, Stat.BLOCKS));
+                if (e.get(m, Stat.BEST_TIME) > 0) sender.sendMessage("  §f" + (m.equals("chaos") ? "Fastest Dragon" : "Best Speedrun") + " §b" + Msg.time((int) e.get(m, Stat.BEST_TIME)));
             }
             if (m.equals("football")) sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best "
                     + e.get(m, Stat.BEST_STREAK) + ") §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
