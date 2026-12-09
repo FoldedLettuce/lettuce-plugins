@@ -131,20 +131,54 @@ public class Stats implements CommandExecutor {
         BEST_STREAK("Best Win Streak", Material.BLAZE_POWDER, 0, (e, m) -> e.get(m, Stat.BEST_STREAK), false),
         BEST_KILLS("Most Kills in a Game", Material.DIAMOND_SWORD, 0, (e, m) -> e.get(m, Stat.BEST_KILLS), false),
         TIME("Time Played", Material.CLOCK, 0, (e, m) -> e.get(m, Stat.TIME), false),
-        BEST_ROUND("Highest Zombies Round", Material.ZOMBIE_HEAD, 0, (e, m) -> e.get(m, Stat.BEST_ROUND), false);
+        BEST_ROUND("Highest Zombies Round", Material.ZOMBIE_HEAD, 0, (e, m) -> e.get(m, Stat.BEST_ROUND), false, false, true),
+        // speedrun and chaos: the fastest dragon kill, lower is better
+        BEST_TIME("Fastest Run", Material.ENDER_EYE, 0, (e, m) -> e.get(m, Stat.BEST_TIME), false, true, true),
+        BLOCKS("Blocks Broken", Material.DIAMOND_PICKAXE, 0, (e, m) -> e.get(m, Stat.BLOCKS), false, false, true),
+        // zombies
+        HEADSHOTS("Headshots", Material.BOW, 0, (e, m) -> e.get(m, Stat.HEADSHOTS), false, false, true),
+        REVIVES("Revives", Material.TOTEM_OF_UNDYING, 0, (e, m) -> e.get(m, Stat.REVIVES), false, false, true),
+        // football
+        TOUCHDOWNS("Touchdowns", Material.GOLD_BLOCK, 0, (e, m) -> e.get(m, Stat.TOUCHDOWNS), false, false, true),
+        PASS_YARDS("Passing Yards", Material.PAPER, 0, (e, m) -> e.get(m, Stat.PASS_YARDS), false, false, true),
+        REC_YARDS("Receiving Yards", Material.LEATHER_BOOTS, 0, (e, m) -> e.get(m, Stat.REC_YARDS), false, false, true),
+        TACKLES("Tackles", Material.SHIELD, 0, (e, m) -> e.get(m, Stat.TACKLES), false, false, true),
+        // baseball
+        RUNS("Runs", Material.RED_BANNER, 0, (e, m) -> e.get(m, Stat.RUNS), false, false, true),
+        HITS("Hits", Material.STICK, 0, (e, m) -> e.get(m, Stat.HITS), false, false, true),
+        HOME_RUNS("Home Runs", Material.FIREWORK_ROCKET, 0, (e, m) -> e.get(m, Stat.HOME_RUNS), false, false, true),
+        STRIKEOUTS("Strikeouts", Material.BARRIER, 0, (e, m) -> e.get(m, Stat.STRIKEOUTS), false, false, true),
+        // hide and seek
+        SURVIVED("Survived as Hider", Material.BOOKSHELF, 0, (e, m) -> e.get(m, Stat.SURVIVED), false, false, true),
+        TAUNTS("Taunts", Material.NOTE_BLOCK, 0, (e, m) -> e.get(m, Stat.TAUNTS), false, false, true),
+        // party games
+        STARS("Total Stars", Material.NETHER_STAR, 0, (e, m) -> e.get(m, Stat.STARS), false, false, true),
+        BEST_STARS("Most Stars in a Game", Material.GOLD_NUGGET, 0, (e, m) -> e.get(m, Stat.BEST_STARS), false, false, true),
+        MINIGAME_WINS("Minigames Won", Material.CAKE, 0, (e, m) -> e.get(m, Stat.MINIGAME_WINS), false, false, true);
 
         public final String display;
         public final Material icon;
         public final int minGames;
         final java.util.function.ToDoubleBiFunction<Entry, String> value;
         public final boolean decimal;
+        /** lower is better (fastest times) */
+        public final boolean ascending;
+        /** players on 0 aren't listed */
+        public final boolean hideZero;
 
         Board(String display, Material icon, int minGames, java.util.function.ToDoubleBiFunction<Entry, String> value, boolean decimal) {
+            this(display, icon, minGames, value, decimal, false, false);
+        }
+
+        Board(String display, Material icon, int minGames, java.util.function.ToDoubleBiFunction<Entry, String> value, boolean decimal,
+              boolean ascending, boolean hideZero) {
             this.display = display;
             this.icon = icon;
             this.minGames = minGames;
             this.value = value;
             this.decimal = decimal;
+            this.ascending = ascending;
+            this.hideZero = hideZero;
         }
 
         public double of(Entry e, String mode) {
@@ -152,11 +186,49 @@ public class Stats implements CommandExecutor {
         }
 
         public String format(double v) {
-            if (this == TIME) return Msg.time((int) v);
+            if (this == TIME || this == BEST_TIME) return Msg.time((int) v);
             if (this == WINRATE) return String.format(Locale.ROOT, "%.1f%%", v);
             if (decimal) return String.format(Locale.ROOT, "%.2f", v);
             return String.valueOf((long) v);
         }
+    }
+
+    /** The five boards every hologram role starts from. The waiting area holograms are placed in this order. */
+    public static final List<Board> GENERIC = List.of(Board.WINS, Board.WINRATE, Board.BEST_STREAK, Board.KILLS, Board.BEST_KILLS);
+
+    /**
+     * The five boards that make sense for a mode, lined up with {@link #GENERIC} (position 1 replaces Wins, position 2
+     * replaces Win %, and so on). Modes with no kills or no winner swap in the stats they actually record.
+     */
+    public static List<Board> boardsFor(String mode) {
+        return switch (mode) {
+            case "speedrun" -> List.of(Board.BEST_TIME, Board.WINS, Board.WINRATE, Board.BEST_STREAK, Board.GAMES);
+            case "chaos" -> List.of(Board.WINS, Board.BEST_TIME, Board.BLOCKS, Board.WINRATE, Board.GAMES);
+            case "bingo", "blockshuffle", "deathshuffle" -> List.of(Board.WINS, Board.WINRATE, Board.BEST_STREAK, Board.TOP3, Board.GAMES);
+            case "zombies" -> List.of(Board.BEST_ROUND, Board.KILLS, Board.BEST_KILLS, Board.HEADSHOTS, Board.REVIVES);
+            case "football" -> List.of(Board.WINS, Board.TOUCHDOWNS, Board.PASS_YARDS, Board.REC_YARDS, Board.TACKLES);
+            case "baseball" -> List.of(Board.WINS, Board.RUNS, Board.HITS, Board.HOME_RUNS, Board.STRIKEOUTS);
+            case "hideandseek" -> List.of(Board.WINS, Board.KILLS, Board.SURVIVED, Board.BEST_KILLS, Board.TAUNTS);
+            case "partygames" -> List.of(Board.WINS, Board.STARS, Board.BEST_STARS, Board.MINIGAME_WINS, Board.TOP3);
+            default -> GENERIC;
+        };
+    }
+
+    /** What a board is called in a mode ("Hiders Found" instead of "Kills" in Hide and Seek). */
+    public static String boardName(Board b, String mode) {
+        return switch (b) {
+            case BEST_TIME -> mode.equals("chaos") ? "Fastest Dragon" : b.display;
+            case KILLS -> mode.equals("hideandseek") ? "Hiders Found" : mode.equals("zombies") ? "Zombie Kills" : b.display;
+            case BEST_KILLS -> mode.equals("hideandseek") ? "Most Finds in a Game" : b.display;
+            default -> b.display;
+        };
+    }
+
+    /** The board a hologram placed as `configured` shows while this mode is on. */
+    public Board resolve(Board configured, String mode) {
+        if (!plugin.getConfig().getBoolean("leaderboard-dynamic", true)) return configured;
+        int role = GENERIC.indexOf(configured);
+        return role < 0 ? configured : boardsFor(mode).get(role);
     }
 
     private final LettuceGames plugin;
@@ -306,10 +378,12 @@ public class Stats implements CommandExecutor {
         for (Map.Entry<UUID, Entry> en : data.entrySet()) {
             Entry e = en.getValue();
             if (e.get(mode, Stat.GAMES) < Math.max(1, b.minGames)) continue;
-            if (b == Board.BEST_ROUND && b.of(e, mode) <= 0) continue;
-            rows.add(new Row(en.getKey(), e.name, b.of(e, mode)));
+            double v = b.of(e, mode);
+            if ((b.hideZero || b.ascending) && v <= 0) continue;
+            rows.add(new Row(en.getKey(), e.name, v));
         }
-        rows.sort((a, c) -> Double.compare(c.value, a.value));
+        if (b.ascending) rows.sort((a, c) -> Double.compare(a.value, c.value));
+        else rows.sort((a, c) -> Double.compare(c.value, a.value));
         return rows.size() > limit ? rows.subList(0, limit) : rows;
     }
 
@@ -325,7 +399,7 @@ public class Stats implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("leaderboard")) {
-            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, Board.WINS, menuMode(p));
+            if (sender instanceof Player p) plugin.menus().openLeaderboard(p, boardsFor(menuMode(p)).get(0), menuMode(p));
             return true;
         }
         UUID id;
@@ -524,11 +598,13 @@ public class Stats implements CommandExecutor {
         return key != null && shownModes().contains(key) ? key : "all";
     }
 
-    private String holoText(Board b, List<String> modes) {
+    private String holoText(Board role, List<String> modes) {
         String picked = selectedMode();
         // a picked mode pins the boards on it, otherwise they flip through the played modes
         String mode = picked != null ? picked : modes.get(Math.floorMod(holoFrame, modes.size()));
-        StringBuilder text = new StringBuilder("§6§lTOP " + b.display.toUpperCase(Locale.ROOT) + "\n§7" + MODES.get(mode));
+        // each hologram shows the stat that fits the mode: fastest time for Speedrun, touchdowns for Football and so on
+        Board b = resolve(role, mode);
+        StringBuilder text = new StringBuilder("§6§l" + (b.ascending ? "" : "TOP ") + boardName(b, mode).toUpperCase(Locale.ROOT) + "\n§7" + MODES.get(mode));
         if (picked == null && modes.size() > 1) text.append(" §8(").append(modes.indexOf(mode) + 1).append("/").append(modes.size()).append(")");
         text.append("\n");
         List<Row> rows = top(b, mode, 10);

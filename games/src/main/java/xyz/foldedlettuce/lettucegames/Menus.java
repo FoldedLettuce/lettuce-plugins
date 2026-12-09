@@ -28,10 +28,11 @@ import java.util.UUID;
  *  GAME     - the game setup with tabs: Settings / Twists / Teams, plus map size and presets (Comparator)
  *  PRESETS, BLACKLIST, POTIONS - opened from GAME
  *  TRACKER, SPECTATE           - in game
+ *  HUB, PICKER                 - the "new" menu style (admin menu switch): one home screen for the game, and a grid to pick it
  */
 public class Menus implements Listener {
 
-    public enum Type { PARTY, GAME, PRESETS, BLACKLIST, POTIONS, TRACKER, SPECTATE, LEADERBOARD, OPLOOT, BSPICK, BINGO }
+    public enum Type { PARTY, GAME, PRESETS, BLACKLIST, POTIONS, TRACKER, SPECTATE, LEADERBOARD, OPLOOT, BSPICK, BINGO, HUB, PICKER }
     public enum Tab { SETTINGS, TWISTS, TEAMS }
 
     public static class Menu implements InventoryHolder {
@@ -148,10 +149,12 @@ public class Menus implements Listener {
             case POTIONS -> "§8Blacklist Potions";
             case TRACKER -> "§8Tracker";
             case SPECTATE -> "§8Teleporter";
-            case LEADERBOARD -> "§8Leaderboard » " + m.board.display;
+            case LEADERBOARD -> "§8Leaderboard » " + Stats.boardName(m.board, m.mode);
             case OPLOOT -> "§8OP Loot Twists";
             case BSPICK -> "§8Pick a block for someone else";
             case BINGO -> "§8Bingo Card";
+            case HUB -> "§8Game Hub » " + m.party.mode.shortName;
+            case PICKER -> "§8Pick a Game";
         };
     }
 
@@ -172,9 +175,18 @@ public class Menus implements Listener {
         p.openInventory(m.inv);
     }
 
+    /** The tabs a leaderboard shows for a mode: the stats that fit it, then a couple of general ones. */
+    private static List<Stats.Board> lbTabs(String mode) {
+        List<Stats.Board> tabs = new ArrayList<>(Stats.boardsFor(mode));
+        for (Stats.Board extra : new Stats.Board[]{Stats.Board.GAMES, Stats.Board.TOP3, Stats.Board.TIME}) {
+            if (tabs.size() < 9 && !tabs.contains(extra) && !(extra == Stats.Board.TOP3 && mode.equals("zombies"))) tabs.add(extra);
+        }
+        return tabs;
+    }
+
     public void openLeaderboard(Player p, Stats.Board board, String mode) {
         Menu m = new Menu(Type.LEADERBOARD, plugin.parties().get(p));
-        m.board = board;
+        m.board = lbTabs(mode).contains(board) ? board : lbTabs(mode).get(0);
         m.mode = mode;
         m.inv = Bukkit.createInventory(m, 54, title(m));
         render(m, p);
@@ -182,11 +194,12 @@ public class Menus implements Listener {
     }
 
     private void renderLeaderboard(Menu m, Player v) {
-        Stats.Board[] boards = Stats.Board.values();
-        for (int i = 0; i < boards.length && i < 9; i++) {
-            Stats.Board b = boards[i];
+        List<Stats.Board> boards = lbTabs(m.mode);
+        String boardName = Stats.boardName(m.board, m.mode);
+        for (int i = 0; i < boards.size() && i < 9; i++) {
+            Stats.Board b = boards.get(i);
             boolean sel = b == m.board;
-            set(m, i, glow(item(b.icon, (sel ? "§a▶ " : "§f") + "§l" + b.display,
+            set(m, i, glow(item(b.icon, (sel ? "§a▶ " : "§f") + "§l" + Stats.boardName(b, m.mode),
                     b.minGames > 0 ? "§8Needs " + b.minGames + "+ games to show up" : "", "", sel ? "§aViewing" : "§eClick to view"), sel), "lbboard:" + b.name());
         }
         List<Stats.Row> rows = plugin.stats().top(m.board, m.mode, 10);
@@ -200,10 +213,9 @@ public class Menus implements Listener {
             Stats.Row r = rows.get(i);
             Stats.Entry e = plugin.stats().entry(r.id, null);
             List<String> lore = new ArrayList<>();
-            lore.add("§7" + m.board.display + ": §e" + m.board.format(r.value));
+            lore.add("§7" + boardName + ": §e" + m.board.format(r.value));
             lore.add("");
-            lore.add("§7Wins §f" + e.get(m.mode, Stats.Stat.WINS) + " §8• §7Kills §f" + e.get(m.mode, Stats.Stat.KILLS));
-            lore.add("§7Games §f" + e.get(m.mode, Stats.Stat.GAMES) + " §8• §7Top 3s §f" + e.get(m.mode, Stats.Stat.TOP3));
+            lore.add("§7Wins §f" + e.get(m.mode, Stats.Stat.WINS) + " §8• §7Games §f" + e.get(m.mode, Stats.Stat.GAMES));
             String prefix = i < 3 ? medals[i] : "§7#" + (i + 1) + " ";
             set(m, slots[i], head(r.id, prefix + "§f" + r.name, lore), null);
         }
@@ -213,7 +225,7 @@ public class Menus implements Listener {
         Stats.Entry me = plugin.stats().entry(v.getUniqueId(), v.getName());
         int rank = plugin.stats().rank(v.getUniqueId(), m.board, m.mode);
         set(m, 49, head(v.getUniqueId(), "§a§lYou", List.of(
-                "§7" + m.board.display + ": §e" + m.board.format(m.board.of(me, m.mode)),
+                "§7" + boardName + ": §e" + m.board.format(m.board.of(me, m.mode)),
                 "§7Rank: " + (rank > 0 ? "§e#" + rank : "§7not ranked yet"),
                 "", "§e/stats §7for everything")), null);
         fillRow(m, 5);
@@ -268,6 +280,28 @@ public class Menus implements Listener {
         open(p, Type.PARTY, plugin.parties().get(p), null);
     }
 
+    /** The menu style picked in the admin menu: "new" is the hub + game picker, anything else the original menus. */
+    public boolean modern() {
+        return "new".equalsIgnoreCase(plugin.getConfig().getString("menu-style", "classic"));
+    }
+
+    public void setModern(boolean on) {
+        plugin.getConfig().set("menu-style", on ? "new" : "classic");
+        plugin.saveConfig();
+    }
+
+    /** Where "game settings" buttons lead: the hub in the new style, the settings tabs in the classic one. */
+    public void openMain(Player p) {
+        if (modern()) openHub(p);
+        else openGame(p, Tab.SETTINGS);
+    }
+
+    public void openHub(Player p) {
+        Party party = plugin.parties().get(p);
+        if (party == null) party = plugin.parties().create(p);
+        open(p, Type.HUB, party, null);
+    }
+
     public void openGame(Player p, Tab tab) {
         Party party = plugin.parties().get(p);
         if (party == null) party = plugin.parties().create(p);
@@ -298,6 +332,8 @@ public class Menus implements Listener {
             case LEADERBOARD -> renderLeaderboard(m, viewer);
             case OPLOOT -> renderOpLoot(m, viewer);
             case BSPICK -> renderBlockPick(m, viewer);
+            case HUB -> renderHub(m, viewer);
+            case PICKER -> renderPicker(m, viewer);
             case BINGO -> {
                 Match match = plugin.matchFor(viewer.getWorld());
                 if (match != null && match.bingo != null) match.bingo.render(m, viewer);
@@ -400,56 +436,19 @@ public class Menus implements Listener {
         modeLore.add("");
         for (Mode md : Mode.values()) if (!md.hidden()) modeLore.add((md == party.mode ? "§a➜ §f" : "§8  §7") + md.display);
         modeLore.add("");
-        if (leader) {
+        if (modern()) {
+            modeLore.add(leader ? "§eClick to pick a different game" : "§7You can't change this right now");
+        } else if (leader) {
             modeLore.add("§eRight-click to go down the list");
             modeLore.add("§eLeft-click to go up");
         } else {
             modeLore.add("§7You can't change this right now");
         }
-        set(m, 0, glow(item(party.mode.icon, "§b§lMode: §f" + party.mode.display, modeLore), true), "mode");
-        String setLore = switch (party.mode) {
-            case RIC -> "§7Drops, timers, crafting, border.";
-            case DEATHSWAP -> "§7Swaps, lives, PvP, QoL, border.";
-            case BLOCKSHUFFLE -> "§7Rounds, lives, PvP, QoL, border.";
-            case MANHUNT, HITMAN -> party.mode.words("§7Head start, compass, respawns, nether, QoL.");
-            case SPEEDRUN -> "§7Timer, keep inventory, nether luck, QoL.";
-            case CHAOS -> "§7Drops, chaos events, keep inventory.";
-            case BINGO -> "§7Card size, mode, timers, drop-ins, kits.";
-            case DEATHSHUFFLE -> "§7Death timer, lives, PvP, extra deaths, QoL.";
-            case SURVIVALGAMES -> "§7Chest refill, deathmatch, combat.";
-            case COPSANDROBBERS -> "§7Prison, cops, timer, respawns.";
-            case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
-            case ZOMBIES -> "§7Map.";
-            case FOOTBALL -> "§7Field, clocks, penalties, speed.";
-            case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
-            case PARTYGAMES -> "§7Number of games, game length.";
-            case BASEBALL -> "§7Field, number of innings.";
-        };
-        String twistLore = switch (party.mode) {
-            case RIC -> "§7Random effects, enchants, blacklists.";
-            case DEATHSWAP, BLOCKSHUFFLE -> "§7OP Loot, random effects.";
-            case MANHUNT, HITMAN -> "§7OP Loot, infection, assassins and more.";
-            case SPEEDRUN -> "§7Elytra race, OP Loot, lucky blocks and more.";
-            case CHAOS -> "§7Random effects.";
-            case BINGO, DEATHSHUFFLE -> "§7Lucky blocks, structures, random effects.";
-            case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
-            case ZOMBIES -> "§7Nothing here yet.";
-            case FOOTBALL -> "§7Nothing here. Teams: /football team";
-            case HIDEANDSEEK -> "§7Nothing here yet.";
-            case PARTYGAMES -> "§7Nothing here, the minigames are the twist.";
-            case BASEBALL -> "§7Nothing here yet.";
-        };
+        set(m, 0, glow(item(party.mode.icon, "§b§lMode: §f" + party.mode.display, modeLore), true), modern() ? "picker" : "mode");
+        String setLore = settingsBlurb(party.mode);
+        String twistLore = twistsBlurb(party.mode);
         boolean hunt = party.mode.isHunt();
-        String teamLore = switch (party.mode) {
-            case MANHUNT, HITMAN -> party.mode.words("§7Pick runner or hunter.");
-            case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
-            case HIDEANDSEEK -> "§7Pick Seekers to volunteer, or Hiders.";
-            case ZOMBIES -> "§7Co-op, everyone's on one team.";
-            case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
-            case PARTYGAMES -> "§7Everyone for themselves.";
-            case BASEBALL -> "§7Red and Blue, mixed up for you.";
-            default -> "§7Pick a team or play solo.";
-        };
+        String teamLore = teamsBlurb(party.mode);
         set(m, 2, glow(item(Material.COMPARATOR, (m.tab == Tab.SETTINGS ? "§a▶ " : "§f") + "§lSETTINGS",
                 setLore, "", m.tab == Tab.SETTINGS ? "§aViewing" : "§eClick to view"), m.tab == Tab.SETTINGS), "tab:SETTINGS");
         set(m, 4, glow(item(Material.FIREWORK_ROCKET, (m.tab == Tab.TWISTS ? "§a▶ " : "§f") + "§lTWISTS",
@@ -500,8 +499,60 @@ public class Menus implements Listener {
                     : new String[]{"§7Roll random settings and twists", "§7right now. Time limit, hunger and", "§7world loot stay the same.", "", "§eClick to roll"};
             set(m, 52, item(Material.EMERALD, "§a§lRandomize", roll), "randomize");
         }
-        if (plugin.parties().enabled()) set(m, 53, item(Material.NETHER_STAR, "§d§lParty", "§7Back to the party menu"), "party");
+        if (modern()) set(m, 53, item(Material.ARROW, "§a§l« Game Hub", "§7Back to the main game screen"), "hub");
+        else if (plugin.parties().enabled()) set(m, 53, item(Material.NETHER_STAR, "§d§lParty", "§7Back to the party menu"), "party");
         fillRow(m, 5);
+    }
+
+    private static String settingsBlurb(Mode mode) {
+        return switch (mode) {
+            case RIC -> "§7Drops, timers, crafting, border.";
+            case DEATHSWAP -> "§7Swaps, lives, PvP, QoL, border.";
+            case BLOCKSHUFFLE -> "§7Rounds, lives, PvP, QoL, border.";
+            case MANHUNT, HITMAN -> mode.words("§7Head start, compass, respawns, nether, QoL.");
+            case SPEEDRUN -> "§7Timer, keep inventory, nether luck, QoL.";
+            case CHAOS -> "§7Drops, chaos events, keep inventory.";
+            case BINGO -> "§7Card size, mode, timers, drop-ins, kits.";
+            case DEATHSHUFFLE -> "§7Death timer, lives, PvP, extra deaths, QoL.";
+            case SURVIVALGAMES -> "§7Chest refill, deathmatch, combat.";
+            case COPSANDROBBERS -> "§7Prison, cops, timer, respawns.";
+            case ONEINTHECHAMBER -> "§7Arena, lives, combat.";
+            case ZOMBIES -> "§7Map.";
+            case FOOTBALL -> "§7Field, clocks, penalties, speed.";
+            case HIDEANDSEEK -> "§7Map, seekers, hiding and seeking time.";
+            case PARTYGAMES -> "§7Number of games, game length.";
+            case BASEBALL -> "§7Field, number of innings.";
+        };
+    }
+
+    private static String twistsBlurb(Mode mode) {
+        return switch (mode) {
+            case RIC -> "§7Random effects, enchants, blacklists.";
+            case DEATHSWAP, BLOCKSHUFFLE -> "§7OP Loot, random effects.";
+            case MANHUNT, HITMAN -> "§7OP Loot, infection, assassins and more.";
+            case SPEEDRUN -> "§7Elytra race, OP Loot, lucky blocks and more.";
+            case CHAOS -> "§7Random effects.";
+            case BINGO, DEATHSHUFFLE -> "§7Lucky blocks, structures, random effects.";
+            case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
+            case ZOMBIES -> "§7Nothing here yet.";
+            case FOOTBALL -> "§7Nothing here. Teams: /football team";
+            case HIDEANDSEEK -> "§7Nothing here yet.";
+            case PARTYGAMES -> "§7Nothing here, the minigames are the twist.";
+            case BASEBALL -> "§7Nothing here yet.";
+        };
+    }
+
+    private static String teamsBlurb(Mode mode) {
+        return switch (mode) {
+            case MANHUNT, HITMAN -> mode.words("§7Pick runner or hunter.");
+            case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
+            case HIDEANDSEEK -> "§7Pick Seekers to volunteer, or Hiders.";
+            case ZOMBIES -> "§7Co-op, everyone's on one team.";
+            case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
+            case PARTYGAMES -> "§7Everyone for themselves.";
+            case BASEBALL -> "§7Red and Blue, mixed up for you.";
+            default -> "§7Pick a team or play solo.";
+        };
     }
 
     private void renderSettingList(Menu m, Player v, Setting.Cat cat) {
@@ -985,22 +1036,31 @@ public class Menus implements Listener {
                 party.broadcast("§e" + p.getName() + " §7rolled random settings! §8(Comparator to see them)");
                 refreshParty(party);
             }
-            case "mode" -> {
+            case "mode" -> switchMode(p, party, party.mode.step(right ? 1 : -1));
+            case "picker" -> {
                 if (!leader) { notLeader(p, party); return; }
-                if (party.inGame() || party.countdown != null) {
-                    Msg.send(p, Msg.PARTY, "§cCan't switch modes while a game is starting or running.");
-                    return;
-                }
-                party.setMode(party.mode.step(right ? 1 : -1));
-                plugin.stats().updateHologramTexts();
                 click(p);
-                party.broadcast("§e" + p.getName() + " §7switched the game mode to §b§l" + party.mode.display);
-                for (Player x : party.online()) plugin.lobbyItems(x);
-                for (Player x : party.online()) {
-                    InventoryHolder h = x.getOpenInventory().getTopInventory().getHolder();
-                    if (h instanceof Menu om && om.party == party && om.type == Type.GAME) open(x, Type.GAME, party, null, Tab.SETTINGS);
-                }
+                open(p, Type.PICKER, party, null);
             }
+            case "hub" -> { click(p); open(p, Type.HUB, party, null); }
+            case "pickmode" -> {
+                Mode target;
+                try { target = Mode.valueOf(arg); } catch (IllegalArgumentException ex) { return; }
+                if (target.hidden()) return;
+                if (switchMode(p, party, target)) open(p, Type.HUB, party, null);
+            }
+            case "surprise" -> {
+                List<Mode> pool = new ArrayList<>();
+                for (Mode md : Mode.values()) if (!md.hidden() && md != party.mode) pool.add(md);
+                if (pool.isEmpty()) return;
+                Mode pick = pool.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
+                if (switchMode(p, party, pick)) open(p, Type.HUB, party, null);
+            }
+            case "sitout" -> { plugin.parties().toggleSitOut(p); refreshParty(party); }
+            case "lb" -> { click(p); openLeaderboard(p, Stats.boardsFor(plugin.stats().menuMode(p)).get(0), plugin.stats().menuMode(p)); }
+            case "mystats" -> { p.closeInventory(); p.performCommand("stats"); }
+            case "admin" -> { if (AdminMenu.isAdmin(p)) plugin.adminMenu().open(p); }
+            case "close" -> p.closeInventory();
             case "oploot" -> open(p, Type.OPLOOT, party, null);
             case "op" -> {
                 if (!leader) { notLeader(p, party); return; }
@@ -1108,6 +1168,159 @@ public class Menus implements Listener {
             default -> {
             }
         }
+    }
+
+    /** Changes the game for the whole party. Tells the player why if they can't. @return true if it's now that mode */
+    private boolean switchMode(Player p, Party party, Mode target) {
+        if (!party.isLeader(p.getUniqueId())) { notLeader(p, party); return false; }
+        if (party.inGame() || party.countdown != null) {
+            Msg.send(p, Msg.PARTY, "§cCan't switch modes while a game is starting or running.");
+            return false;
+        }
+        if (target == party.mode) return true;
+        party.setMode(target);
+        plugin.stats().updateHologramTexts();
+        click(p);
+        party.broadcast("§e" + p.getName() + " §7switched the game mode to §b§l" + party.mode.display);
+        for (Player x : party.online()) plugin.lobbyItems(x);
+        for (Player x : party.online()) {
+            InventoryHolder h = x.getOpenInventory().getTopInventory().getHolder();
+            if (!(h instanceof Menu om) || om.party != party) continue;
+            if (om.type == Type.GAME) open(x, Type.GAME, party, null, Tab.SETTINGS);
+            else if (om.type == Type.HUB || om.type == Type.PICKER) render(om, x);
+        }
+        return true;
+    }
+
+    // ---------- HUB (new style home screen)
+
+    /** How many settings in a category aren't on their default. */
+    private static int changed(Party party, Setting.Cat cat) {
+        int n = 0;
+        for (Setting s : Setting.values()) {
+            if (s.cat == cat && s.in(party.mode) && party.settings.index(s) != s.def(party.mode)) n++;
+        }
+        return n;
+    }
+
+    private static String changedLine(int n) {
+        return n == 0 ? "§8Everything on default" : "§e" + n + " §7changed from default";
+    }
+
+    private void renderHub(Menu m, Player v) {
+        Party party = m.party;
+        Mode mode = party.mode;
+        boolean leader = party.isLeader(v.getUniqueId());
+        boolean hunt = mode.isHunt();
+
+        // the game card, click it to change game
+        List<String> card = new ArrayList<>();
+        for (String d : mode.desc) card.add("§7" + mode.words(d));
+        card.add("");
+        card.add("§7Ready: §f" + party.ready.size() + "§7/§f" + party.activeCount()
+                + " §8(needs " + plugin.minPlayers() + "+)");
+        Stats.Entry me = plugin.stats().entry(v.getUniqueId(), null);
+        if (Stats.MODES.containsKey(mode.key) && me.get(mode.key, Stats.Stat.GAMES) > 0) {
+            card.add("§7Your record: §f" + me.get(mode.key, Stats.Stat.WINS) + " wins §8• §f" + me.get(mode.key, Stats.Stat.GAMES) + " games");
+        }
+        card.add("");
+        card.add(leader ? "§eClick to pick a different game" : "§7You can't change this right now");
+        set(m, 4, glow(item(mode.icon, "§b§l" + mode.display, card), true), "picker");
+        fillRow(m, 0);
+
+        // what to tweak
+        String teamsName = hunt ? "Roles" : "Teams";
+        set(m, 19, item(Material.COMPARATOR, "§6§lSettings", settingsBlurb(mode), changedLine(changed(party, Setting.Cat.SETTINGS)),
+                "", "§eClick to open"), "tab:SETTINGS");
+        String twist = twistsBlurb(mode);
+        set(m, 21, item(twist.contains("Nothing") ? Material.GRAY_DYE : Material.FIREWORK_ROCKET, "§d§lTwists", twist,
+                changedLine(changed(party, Setting.Cat.TWISTS)), "", "§eClick to open"), "tab:TWISTS");
+        set(m, 23, item(hunt ? Material.COMPASS : Material.WHITE_BANNER, "§9§l" + teamsName, teamsBlurb(mode), "", "§eClick to open"), "tab:TEAMS");
+        Setting ms = Setting.MAP_SIZE;
+        if (ms.in(mode)) {
+            List<String> mapLore = new ArrayList<>();
+            for (int o = 0; o < ms.labels.length; o++) {
+                boolean on = o == party.settings.index(ms);
+                mapLore.add((on ? "§a➜ §f" : "§8  §7") + ms.labels[o] + (o == ms.def(mode) ? " §8(default)" : ""));
+            }
+            mapLore.add("");
+            mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7You can't change this right now");
+            set(m, 25, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
+        }
+
+        // quick stuff
+        set(m, 37, item(Material.BOOKSHELF, "§a§lPresets", "§7Save & load your settings.", "", "§eClick to open"), "presets");
+        set(m, 39, item(Material.GOLD_INGOT, "§6§lLeaderboards", "§7Top players, starting with " + Stats.MODES.getOrDefault(plugin.stats().menuMode(v), "All Games") + ".",
+                "", "§eClick to open"), "lb");
+        set(m, 41, head(v.getUniqueId(), "§a§lYour Stats", List.of("§7Everything you've done so far.", "", "§eClick to show in chat")), "mystats");
+        if (leader && mode != Mode.ZOMBIES) {
+            set(m, 43, item(Material.EMERALD, "§a§lRandomize", "§7Roll random settings and twists.", "", "§eClick to roll"), "randomize");
+        }
+
+        // bottom bar: the things you do every game
+        boolean out = Party.sittingOut(v.getUniqueId());
+        set(m, 45, item(out ? Material.RED_BED : Material.WHITE_BED, out ? "§e§lSitting Out" : "§f§lSit Out",
+                "§7Spectate games instead of playing.", "", out ? "§eClick to rejoin" : "§eClick to sit out"), "sitout");
+        if (plugin.parties().enabled()) set(m, 47, item(Material.NETHER_STAR, "§d§lParty", "§7Members, invites, public or private.", "", "§eClick to open"), "party");
+        if (party.inGame()) {
+            set(m, 49, item(Material.ENDER_EYE, "§b§lSpectate", "§7A game is running.", "", "§eClick to watch"), "spectate");
+        } else {
+            boolean ready = party.ready.contains(v.getUniqueId());
+            set(m, 49, item(ready ? Material.LIME_DYE : Material.GRAY_DYE, ready ? "§a§lReady!" : "§c§lNot Ready",
+                    "§7Ready: §f" + party.ready.size() + "/" + party.activeCount(),
+                    "§7The game starts when everyone is ready.", "",
+                    ready ? "§eClick to unready" : "§aClick to ready up"), "ready");
+        }
+        if (AdminMenu.isAdmin(v)) set(m, 51, item(Material.COMMAND_BLOCK, "§c§lAdmin", "§7Game and player controls.", "", "§eClick to open"), "admin");
+        set(m, 53, item(Material.BARRIER, "§c§lClose"), "close");
+        fillRow(m, 5);
+    }
+
+    // ---------- PICKER (new style game grid)
+
+    private record Category(String name, Material pane, Mode... modes) {}
+
+    private static final Category[] CATEGORIES = {
+            new Category("§a§lChallenges", Material.LIME_STAINED_GLASS_PANE, Mode.RIC, Mode.DEATHSWAP, Mode.BLOCKSHUFFLE, Mode.DEATHSHUFFLE, Mode.BINGO),
+            new Category("§b§lTeam Up & Hunt", Material.CYAN_STAINED_GLASS_PANE, Mode.MANHUNT, Mode.HITMAN, Mode.SPEEDRUN, Mode.CHAOS, Mode.ZOMBIES),
+            new Category("§c§lArena Fights", Material.RED_STAINED_GLASS_PANE, Mode.SURVIVALGAMES, Mode.COPSANDROBBERS, Mode.ONEINTHECHAMBER, Mode.HIDEANDSEEK),
+            new Category("§e§lSports & Party", Material.YELLOW_STAINED_GLASS_PANE, Mode.FOOTBALL, Mode.BASEBALL, Mode.PARTYGAMES),
+    };
+
+    private void renderPicker(Menu m, Player v) {
+        Party party = m.party;
+        boolean leader = party.isLeader(v.getUniqueId());
+        set(m, 4, glow(item(party.mode.icon, "§b§lPlaying: §f" + party.mode.display, "§7Pick another game below.",
+                leader ? "§7Your settings for each game are kept." : "§7You can't change this right now"), true), null);
+        fillRow(m, 0);
+        Stats.Entry me = plugin.stats().entry(v.getUniqueId(), null);
+        int row = 1;
+        for (Category c : CATEGORIES) {
+            List<Mode> shown = new ArrayList<>();
+            for (Mode md : c.modes()) if (!md.hidden()) shown.add(md);
+            if (shown.isEmpty()) continue;
+            set(m, row * 9, item(c.pane(), c.name(), "§7" + shown.size() + (shown.size() == 1 ? " game" : " games")), null);
+            for (int i = 0; i < shown.size() && i < 8; i++) {
+                Mode md = shown.get(i);
+                boolean sel = md == party.mode;
+                List<String> lore = new ArrayList<>();
+                for (String d : md.desc) lore.add("§7" + md.words(d));
+                if (me.get(md.key, Stats.Stat.GAMES) > 0) {
+                    lore.add("");
+                    lore.add("§7Your record: §f" + me.get(md.key, Stats.Stat.WINS) + " wins §8• §f" + me.get(md.key, Stats.Stat.GAMES) + " games");
+                }
+                lore.add("");
+                lore.add(sel ? "§aPlaying now" : leader ? "§eClick to play this" : "§7You can't change this right now");
+                set(m, row * 9 + 1 + i, glow(item(md.icon, (sel ? "§a▶ " : "§f") + "§l" + md.display, lore), sel), "pickmode:" + md.name());
+            }
+            row++;
+        }
+        set(m, 45, item(Material.ARROW, "§a§l« Game Hub", "§7Back to the main game screen"), "hub");
+        if (leader) {
+            set(m, 49, item(Material.ENDER_CHEST, "§d§lSurprise Me", "§7Switch to a random game.", "", "§eClick to roll"), "surprise");
+        }
+        set(m, 53, item(Material.BARRIER, "§c§lClose"), "close");
+        fillRow(m, 5);
     }
 
     private void notLeader(Player p, Party party) {

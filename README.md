@@ -23,7 +23,7 @@ Everything custom on the Lettuce MC network.
 | `/heads`, `/hdb` | Core | Menu and search for the decorative heads in the [TheSilentPro/heads](https://github.com/TheSilentPro/heads) database (CC0), `/heads give <id> [amount] [player]`, `/heads update`. Downloaded to `plugins/LettuceCore/heads.json` on first use. Needs `lettucecore.heads` |
 | `/sb` | Core | Show or hide the Lobby or Skyblock sidebar |
 | `/servers` | Core | Menu to join another server (`plugins/LettuceCore/servers.yml`). Opened by the compass in the Lobby and the Games waiting area. Replaces ServerSelectorX |
-| `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. Editing needs `lettucecore.maps.admin` |
+| `/maps`, `/maps help\|name\|icon\|hide\|show` | Core | Compass menu of the plot world and Multiverse maps (only on servers with Multiverse-Core). Players see maps they have `multiverse.access.<world>` for. The far right slot of the bottom row opens the `/servers` menu. Editing needs `lettucecore.maps.admin` |
 | `/mute <player> [time]`, `/unmute <player>` | Chat | Network-wide mute |
 | `/chatfilter reload\|list\|add\|remove\|test` | Chat | Chat filter (`plugins/lettucechat/filter.txt` on the proxy). Needs `lettucechat.admin` |
 | `/sudo <player> <command, or c:message>` | Chat | Make anyone on the network run a command, or say something in chat. Needs `essentials.sudo` |

@@ -694,7 +694,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 case "ready" -> toggleReady(p);
                 case "sitout", "sit", "spectate" -> toggleSitOut(p);
                 case "start" -> forceStart(p);
-                case "menu", "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+                case "menu", "settings" -> plugin.menus().openMain(p);
                 case "help" -> {
                     p.sendMessage("§a§lGames §7(parties are off, everyone plays together)");
                     p.sendMessage("§f/p ready §7: Ready up or unready");
@@ -747,7 +747,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             case "sitout", "sit" -> toggleSitOut(p);
             case "start" -> forceStart(p);
             case "menu" -> plugin.menus().openParty(p);
-            case "settings" -> plugin.menus().openGame(p, Menus.Tab.SETTINGS);
+            case "settings" -> plugin.menus().openMain(p);
             case "chat" -> partyChat(p, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
             default -> {
                 // "/p Steve" invites like most servers

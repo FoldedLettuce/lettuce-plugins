@@ -695,6 +695,14 @@ blockshuffle:
 # Stats hall boards flip through "All Games" and every mode that has been played. Seconds per page (0 = only All Games).
 leaderboard-cycle-seconds: 8
 
+# The floating boards show the stats that fit the picked game (fastest time for Speedrun, touchdowns for Football...).
+# Each board in leaderboard-holograms keeps its place (wins, winrate, best_streak, kills, best_kills) but swaps to that
+# game's version. Set false to always show exactly the board each one was placed as.
+leaderboard-dynamic: true
+
+# Menu layout, switched from the admin menu (/gadmin): "classic" (settings tabs) or "new" (game hub + game picker).
+menu-style: classic
+
 # 1.8 Combat setting. Needs OldCombatMechanics on this server with an "old" and a "new" modeset,
 # both allowed in every world (worlds: __default__: ["new", "old"]).
 # Players in a match with the setting on get the old modeset, everyone else the new one.
