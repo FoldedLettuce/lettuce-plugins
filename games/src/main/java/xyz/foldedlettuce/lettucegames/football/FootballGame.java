@@ -101,7 +101,9 @@ class FootballGame {
     private int half = 1;
     private int clock;
     private boolean clockRunning, twoMinuteDone, twoMinuteStop, untimedDown;
-    private Team offense = Team.WHIZZERS, openingReceiver;
+    /** the two teams in this game, side A starts toward side 2 of the field */
+    Team sideA = Team.WHIZZERS, sideB = Team.CLAUDES;
+    private Team offense = sideA, openingReceiver;
     private int down = 1;
     private double los = 10, firstDown = 20;
     private int otPossessions;
@@ -119,6 +121,8 @@ class FootballGame {
     /** setting: a defender's left click bats the ball down (incomplete) */
     boolean batDown;
     private HalftimeShow halftime;
+    /** the big hologram scoreboard over midfield, null if it's turned off */
+    private StadiumBoard board;
     /** tick until which the hud leaves a player's action bar alone, so short notices stay readable */
     private final Map<UUID, Long> quietUntil = new java.util.HashMap<>();
     private Vector ballWas;
@@ -136,7 +140,7 @@ class FootballGame {
         this.show = new FootballShow(plugin);
         this.map = map;
         this.halfSeconds = halfSeconds;
-        for (Team t : Team.values()) score.put(t, 0);
+        for (Team t : sides()) score.put(t, 0);
     }
 
     private int num(String key, int def) {
@@ -319,6 +323,10 @@ class FootballGame {
 
     void begin(Field f, List<Player> joining) {
         field = f;
+        if (plugin.getConfig().getBoolean("football.scoreboard.enabled", true)) {
+            board = new StadiumBoard(f.overMidfield(world, plugin.getConfig().getDouble("football.scoreboard.height", 22)),
+                    (float) plugin.getConfig().getDouble("football.scoreboard.scale", 6.0));
+        }
         startedAt = System.currentTimeMillis();
         dressed = manager.pack.ready(joining);
         for (Player p : joining) {
@@ -328,11 +336,11 @@ class FootballGame {
                     : "You're on the " + players.get(p.getUniqueId()).tag();
             p.sendMessage(TAG + side + ". §e/football help §7for how to play.");
         }
-        openingReceiver = Math.random() < 0.5 ? Team.WHIZZERS : Team.CLAUDES;
+        openingReceiver = Math.random() < 0.5 ? sideA : sideB;
         if (preview != null) {
-            offense = openingReceiver = Team.WHIZZERS;
+            offense = openingReceiver = sideA;
             clock = halfSeconds;
-            for (Team t : Team.values()) timeouts.put(t, 0);
+            for (Team t : sides()) timeouts.put(t, 0);
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::run, STEP, STEP);
             int ticks = Math.max(20, num("halftime-show-seconds", 60)) * 20;
             deadBall("§d§lHalftime show", "Sit back and enjoy", ticks, this::finish);
@@ -340,9 +348,9 @@ class FootballGame {
             return;
         }
         if (practice) {
-            offense = openingReceiver = Team.WHIZZERS;
+            offense = openingReceiver = sideA;
             clock = halfSeconds;
-            for (Team t : Team.values()) timeouts.put(t, 0);
+            for (Team t : sides()) timeouts.put(t, 0);
             broadcast("§eOffensive practice. §7Run plays from your own 20. §e/leave §7when you're done.");
             drill();
         } else {
@@ -355,21 +363,21 @@ class FootballGame {
     private void intro() {
         offense = openingReceiver;
         clock = halfSeconds;
-        for (Team t : Team.values()) timeouts.put(t, num("timeouts-per-half", 3));
+        for (Team t : sides()) timeouts.put(t, num("timeouts-per-half", 3));
         phase = Phase.DEAD;
         phaseEnds = tick + 140;
         next = () -> startHalf(1, openingReceiver);
-        place(Team.WHIZZERS, 50 - dir(offense) * dir(Team.WHIZZERS) * 5, null);
-        place(Team.CLAUDES, 50 - dir(offense) * dir(Team.CLAUDES) * 5, null);
-        title(Team.WHIZZERS.color + "§lWHIZZERS §f§lvs " + Team.CLAUDES.color + "§lCLAUDES", "§7" + map.replace("fb_", ""));
-        for (Team t : Team.values()) {
+        place(sideA, 50 - dir(offense) * dir(sideA) * 5, null);
+        place(sideB, 50 - dir(offense) * dir(sideB) * 5, null);
+        title(sideA.title() + " §f§lvs " + sideB.title(), "§7" + map.replace("fb_", ""));
+        for (Team t : sides()) {
             broadcast(t.tag() + "§8: §f" + String.join(", ", team(t).stream().map(Player::getName).toList()));
         }
         sound("item.goat_horn.sound.2", 1f, 1f);
         // the coin flips, slowing down, then lands
         int[] flips = {50, 54, 58, 63, 69, 76, 85};
         for (int i = 0; i < flips.length; i++) {
-            Team side = Team.values()[i % 2];
+            Team side = sides()[i % 2];
             soon(flips[i], () -> {
                 title("§e§lCoin toss", side.color + "§l" + side.display);
                 sound("block.note_block.hat", 1f, 1.5f);
@@ -396,13 +404,22 @@ class FootballGame {
         twoMinuteDone = halfSeconds <= 120;
         twoMinuteStop = false;
         untimedDown = false;
-        for (Team t : Team.values()) timeouts.put(t, number == 3 ? 2 : num("timeouts-per-half", 3));
+        for (Team t : sides()) timeouts.put(t, number == 3 ? 2 : num("timeouts-per-half", 3));
         kickoff(receiver);
+    }
+
+    private Team[] sides() {
+        return new Team[]{sideA, sideB};
+    }
+
+    /** The team a team is playing against. */
+    private Team other(Team t) {
+        return t == sideA ? sideB : sideA;
     }
 
     /** +1 if the team is attacking toward side 2. Teams swap ends at half time. */
     private int dir(Team t) {
-        return (t == Team.WHIZZERS) == (half != 2) ? 1 : -1;
+        return (t == sideA) == (half != 2) ? 1 : -1;
     }
 
     private double yardOf(double progress) {
@@ -451,7 +468,7 @@ class FootballGame {
     /** Between plays: if someone leaving left the sides uneven, the extra player becomes all-time offense. */
     private void evenUp() {
         if (allTime != null || players.size() < 3 || players.size() % 2 == 0) return;
-        Team big = regulars(Team.WHIZZERS).size() > regulars(Team.CLAUDES).size() ? Team.WHIZZERS : Team.CLAUDES;
+        Team big = regulars(sideA).size() > regulars(sideB).size() ? sideA : sideB;
         List<UUID> list = regulars(big);
         allTime = list.get(list.size() - 1);
         broadcast("§f" + name(allTime) + " §7is now §ball-time offense§7.");
@@ -460,7 +477,7 @@ class FootballGame {
 
     /** In overtime both teams get the ball once, after that any lead wins. */
     private boolean overtimeDecided() {
-        return half == 3 && otPossessions >= 2 && !score.get(Team.WHIZZERS).equals(score.get(Team.CLAUDES));
+        return half == 3 && otPossessions >= 2 && !score.get(sideA).equals(score.get(sideB));
     }
 
     private void kickoff(Team receiver) {
@@ -483,7 +500,7 @@ class FootballGame {
         phase = Phase.KICKOFF;
         phaseEnds = tick + 100;
         place(receiver, 10, returner.getUniqueId());
-        place(receiver.other(), 50, null);
+        place(other(receiver), 50, null);
         allItems();
         sound("item.goat_horn.sound.0", 1f, 1f);
         title("§e§lKickoff", receiver.tag() + " receive. §f" + returner.getName() + " §7returns");
@@ -606,7 +623,7 @@ class FootballGame {
         paintLines();
         snapAllowedAt = tick + 20;
         place(offense, los - 3, null);
-        place(offense.other(), los + 3, null);
+        place(other(offense), los + 3, null);
         allItems();
         sound("block.note_block.pling", 0.7f, 1f);
         if (tryDown) broadcast(offense.tag() + " §7kick for the extra point. Pick a kicker, §fleft-click the ball §7to snap.");
@@ -638,13 +655,13 @@ class FootballGame {
 
     private void endHalf() {
         if (half == 1) {
-            Team second = openingReceiver.other();
+            Team second = other(openingReceiver);
             boolean showOn = plugin.getConfig().getBoolean("football.halftime-show", true);
             int ticks = (showOn ? Math.max(20, num("halftime-show-seconds", 60)) : num("halftime-seconds", 30)) * 20;
             deadBall("§e§lHalftime", scoreLine(), ticks, () -> startHalf(2, second));
             if (showOn) startHalftime(manager.nextHalftime(), ticks);
-        } else if (half == 2 && score.get(Team.WHIZZERS).equals(score.get(Team.CLAUDES))) {
-            Team first = Math.random() < 0.5 ? Team.WHIZZERS : Team.CLAUDES;
+        } else if (half == 2 && score.get(sideA).equals(score.get(sideB))) {
+            Team first = Math.random() < 0.5 ? sideA : sideB;
             deadBall("§6§lOvertime", "Both teams get the ball once", 100, () -> {
                 offense = null;
                 otPossessions = 0;
@@ -659,7 +676,7 @@ class FootballGame {
     private void startHalftime(String key, int ticks) {
         stopHalftime();
         var ctx = new HalftimeAct.Ctx(world, field, show, dressed, this::armor, this::online, score,
-                new java.util.LinkedHashMap<>(players), null);
+                new java.util.LinkedHashMap<>(players), sideA, sideB, null);
         halftime = new HalftimeShow(key, ctx, ticks, plugin.getConfig().getDouble("football.halftime-view-height", 20),
                 plugin.getConfig().getDouble("football.halftime-view-distance", 10), this::leaders);
         halftime.start();
@@ -687,7 +704,7 @@ class FootballGame {
         }
         clock = 0;
         clockRunning = false;
-        deadBall("§e§lHalftime", scoreLine(), ticks, () -> startHalf(2, openingReceiver.other()));
+        deadBall("§e§lHalftime", scoreLine(), ticks, () -> startHalf(2, other(openingReceiver)));
         startHalftime(key, ticks);
         return null;
     }
@@ -728,7 +745,7 @@ class FootballGame {
     }
 
     private String scoreLine() {
-        return Team.WHIZZERS.tag() + " §f" + score.get(Team.WHIZZERS) + " §8- §f" + score.get(Team.CLAUDES) + " " + Team.CLAUDES.tag();
+        return sideA.tag() + " §f" + score.get(sideA) + " §8- §f" + score.get(sideB) + " " + sideB.tag();
     }
 
     /** Adds one player's finished game to /stats. */
@@ -749,18 +766,19 @@ class FootballGame {
         if (phase == Phase.OVER) return;
         phase = Phase.OVER;
         stopHalftime();
+        scoreboard("", 0);
         if (task != null) task.cancel();
         if (ball != null) ball.remove();
         online().forEach(p -> speed(p, false));
         sound("ui.toast.challenge_complete", 1f, 1f);
         cheer();
-        int w = score.get(Team.WHIZZERS), c = score.get(Team.CLAUDES);
-        String result = w == c ? "§e§lTie game" : (w > c ? "§a§lWhizzers win" : "§6§lClaudes win");
+        int w = score.get(sideA), c = score.get(sideB);
+        String result = w == c ? "§e§lTie game" : (w > c ? sideA : sideB).color + "§l" + (w > c ? sideA : sideB).display + " win";
         if (practice) result = preview != null ? "§d§lThat's the show" : "§e§lPractice over";
         title(result, scoreLine());
         broadcast(result + " §7" + scoreLine());
         if (!practice) {
-            players.forEach((id, team) -> record(id, name(id), team == Team.WHIZZERS ? w > c : c > w));
+            players.forEach((id, team) -> record(id, name(id), team == sideA ? w > c : c > w));
             plugin.stats().gameDone();
         }
         String mvp = show.mvp();
@@ -769,7 +787,7 @@ class FootballGame {
             if (plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, () -> title("§6§lMVP", mvp), 70L);
         }
         if (!practice && w != c && plugin.isEnabled()) {
-            show.fireworks(field.at(world, 50, 0, 1), w > c ? Team.WHIZZERS : Team.CLAUDES, 10);
+            show.fireworks(field.at(world, 50, 0, 1), w > c ? sideA : sideB, 10);
         }
         if (plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, () -> manager.close(this), 160L);
     }
@@ -841,10 +859,17 @@ class FootballGame {
 
     void snap(Player p) {
         if (phase != Phase.SET || !p.getUniqueId().equals(quarterback) || tick < snapAllowedAt) return;
+        if (!field.inHashes(p.getLocation())) {
+            // knocked or teleported out: the ball only snaps from between the hash marks
+            p.setVelocity(new Vector());
+            p.teleport(field.intoHashes(p.getLocation()));
+            note(p, "§cThe ball has to be snapped between the hash marks.");
+            return;
+        }
         untimedDown = false;
         if (call == Call.PUNT) {
             clockRunning = false;
-            Team to = offense.other();
+            Team to = other(offense);
             sound("entity.generic.explode", 0.6f, 1.4f);
             if (practice) {
                 deadBall("§e§lPunt", "Back to the 20", 60, this::drill);
@@ -949,14 +974,23 @@ class FootballGame {
             return field.withYard(to, yardOf(los));
         }
         if (phase != Phase.SET || t == null) return null;
+        Location fixed = null;
         double margin = field.yards(0.4);
         double at = progress(to);
         double limit = t == offense ? los - margin : los + margin;
-        if (t == offense ? at <= limit : at >= limit) return null;
-        // already on the wrong side (or walking along it): slide them to their edge of the line
-        Location back = field.withYard(to, yardOf(limit));
-        note(p, "§cYou can't cross the line of scrimmage before the snap.");
-        return back;
+        if (t == offense ? at > limit : at < limit) {
+            // already on the wrong side (or walking along it): slide them to their edge of the line
+            fixed = field.withYard(to, yardOf(limit));
+            note(p, "§cYou can't cross the line of scrimmage before the snap.");
+        }
+        // the ball is snapped between the hash marks, so the quarterback can't wander past them before the snap.
+        // Receivers and everyone else still move freely sideways.
+        Location spot = fixed != null ? fixed : to;
+        if (p.getUniqueId().equals(quarterback) && !field.inHashes(spot)) {
+            fixed = field.intoHashes(spot);
+            note(p, "§cThe quarterback has to stay between the hash marks until the snap.");
+        }
+        return fixed;
     }
 
     /** With three players the quarterback has to pass: no running past the line and no handoffs. */
@@ -1189,7 +1223,7 @@ class FootballGame {
         score.merge(scorer, tryDown ? 1 : 3, Integer::sum);
         show.credit(quarterback, tryDown ? "extra point" : "field goal", tryDown ? 1 : 3);
         show.fireworks(field.at(world, yardOf(100), 0, dir(scorer)), scorer, tryDown ? 2 : 4);
-        deadBall(tryDown ? "§a§lExtra point is good!" : "§a§lField goal is good!", scoreLine(), 100, () -> afterScore(scorer.other()));
+        deadBall(tryDown ? "§a§lExtra point is good!" : "§a§lField goal is good!", scoreLine(), 100, () -> afterScore(other(scorer)));
     }
 
     private void fieldGoalMissed(String why) {
@@ -1207,7 +1241,7 @@ class FootballGame {
             deadBall("§c§l" + why, "Back to the 20", 60, this::drill);
             return;
         }
-        Team to = offense.other();
+        Team to = other(offense);
         // the other team gets it where the kick was from, no closer to their goal line than their 20
         double spot = Math.max(20, 100 - los);
         deadBall("§c§l" + why, to.tag() + " ball", 60, () -> {
@@ -1347,7 +1381,7 @@ class FootballGame {
         }
         if (down >= 4) {
             clockRunning = false;
-            Team to = offense.other();
+            Team to = other(offense);
             sound("block.beacon.deactivate", 1f, 1f);
             deadBall("§c§lTurnover on downs", to.tag() + " ball", 70, () -> {
                 takePossession(to);
@@ -1376,7 +1410,7 @@ class FootballGame {
         if (tryDown) {
             // running it in on the extra point is worth two
             score.merge(scorer, 2, Integer::sum);
-            deadBall("§a§lTwo points!", "§f" + p.getName() + " §8• " + scoreLine(), 100, () -> afterScore(scorer.other()));
+            deadBall("§a§lTwo points!", "§f" + p.getName() + " §8• " + scoreLine(), 100, () -> afterScore(other(scorer)));
             return;
         }
         sound("ui.toast.challenge_complete", 1f, 1f);
@@ -1401,12 +1435,12 @@ class FootballGame {
 
     private void tryFailed(String why) {
         Team kicking = offense;
-        deadBall("§c§l" + why, "No extra point", 60, () -> afterScore(kicking.other()));
+        deadBall("§c§l" + why, "No extra point", 60, () -> afterScore(other(kicking)));
     }
 
     private void safety() {
         clockRunning = false;
-        Team scorer = offense.other();
+        Team scorer = other(offense);
         sound("entity.wither.hurt", 0.7f, 0.8f);
         score.merge(scorer, 2, Integer::sum);
         deadBall("§c§lSafety!", scoreLine(), 100, () -> {
@@ -1450,6 +1484,9 @@ class FootballGame {
                 return;
             }
             quarterback = id;
+            // the quarterback lines up in the middle of the field, between the hash marks
+            p.setVelocity(new Vector());
+            p.teleport(field.hashCenter(p.getLocation()));
             call = Call.PASS;
             if (tryDown) call = Call.FIELD_GOAL;
             sound("item.armor.equip_gold", 1f, 1f);
@@ -1519,7 +1556,7 @@ class FootballGame {
         if (phase == Phase.OVER || world == null) return;
         if (allTime != null) {
             // a side with nobody of its own gets the all-time player for good
-            for (Team side : Team.values()) {
+            for (Team side : sides()) {
                 if (allTime == null || !regulars(side).isEmpty()) continue;
                 UUID joins = allTime;
                 allTime = null;
@@ -1537,7 +1574,7 @@ class FootballGame {
         }
         if (team(t).isEmpty() && regulars(t).isEmpty()) {
             broadcast("§cThe " + t.display + " have nobody left.");
-            score.put(t.other(), Math.max(score.get(t.other()), score.get(t) + 1));
+            score.put(other(t), Math.max(score.get(other(t)), score.get(t) + 1));
             finish();
             return;
         }
@@ -1588,15 +1625,42 @@ class FootballGame {
 
     // ------------------------------------------------------------------ display
 
+    /** The hologram over midfield: teams and score, clocks, down and distance, who has the ball and timeouts left. */
+    private void scoreboard(String period, long playClock) {
+        if (board == null) return;
+        if (halftime != null) {
+            board.hide();
+            return;
+        }
+        if (practice) {
+            board.update("§e§lOFFENSIVE PRACTICE\n§f" + situation());
+            return;
+        }
+        String line1 = sideA.title() + "  §f§l" + score.get(sideA) + " §8§l- §f§l" + score.get(sideB) + "  " + sideB.title();
+        String clockText = (half == 3 ? "OT" : "H" + half) + " " + (clockRunning ? "§e" : "§c") + Msg.time(clock);
+        String line2 = "§e§l" + clockText + (phase == Phase.SET && playClockSeconds > 0 ? "  §8§l|  §7Play clock §f§l" + playClock : "");
+        String down = phase == Phase.OVER ? "§a§lFINAL" : "§f§l" + (tryDown ? "Extra point" : situation());
+        int max = num("timeouts-per-half", 3);
+        String line3 = down + "  §8§l|  §7Ball: " + (offense == null ? "§f-" : offense.color + "§l" + offense.display);
+        String line4 = timeoutDots(sideA, max) + "  §8TIMEOUTS  " + timeoutDots(sideB, max);
+        board.update(line1 + "\n" + line2 + "\n" + line3 + "\n" + line4);
+    }
+
+    private String timeoutDots(Team t, int max) {
+        int left = Math.max(0, Math.min(max, timeouts.getOrDefault(t, 0)));
+        return t.color + "●".repeat(left) + "§8" + "●".repeat(Math.max(0, max - left));
+    }
+
     private void hud() {
         long playClock = Math.max(0, (phaseEnds - tick + 19) / 20);
         String period = half == 3 ? "OT" : "H" + half;
         statBar();
-        show.bar(online(), practice ? "§e§lPRACTICE  §8| §f" + situation() : Team.WHIZZERS.color + "§lWHIZZERS §f§l" + score.get(Team.WHIZZERS)
+        scoreboard(period, playClock);
+        show.bar(online(), practice ? "§e§lPRACTICE  §8| §f" + situation() : sideA.title() + " §f§l" + score.get(sideA)
                         + "  §8| §e" + period + " " + Msg.time(clock) + " §8| §f" + (tryDown ? "Extra point" : situation())
-                        + "  §8|  §f§l" + score.get(Team.CLAUDES) + " " + Team.CLAUDES.color + "§lCLAUDES",
+                        + "  §8|  §f§l" + score.get(sideB) + " " + sideB.title(),
                 practice || halfSeconds == 0 ? 1 : (double) clock / halfSeconds,
-                offense == Team.WHIZZERS ? org.bukkit.boss.BarColor.GREEN : org.bukkit.boss.BarColor.YELLOW);
+                offense == sideA ? org.bukkit.boss.BarColor.GREEN : org.bukkit.boss.BarColor.YELLOW);
         // the game clock, shown next to the play clock along the bottom
         String game = practice ? "" : "§f" + period + " " + (clockRunning ? "§e" : "§c") + Msg.time(clock) + " §8• ";
         for (Player p : online()) {
@@ -1621,7 +1685,7 @@ class FootballGame {
             Objective o = b.registerNewObjective("fb", org.bukkit.scoreboard.Criteria.DUMMY, "§a§lFOOTBALL");
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             int line = 10;
-            for (Team t : Team.values()) o.getScore(t.color + t.display + "§7: §f" + score.get(t) + " §8(TO " + timeouts.get(t) + ")").setScore(line--);
+            for (Team t : sides()) o.getScore(t.color + t.display + "§7: §f" + score.get(t) + " §8(TO " + timeouts.get(t) + ")").setScore(line--);
             o.getScore(" ").setScore(line--);
             o.getScore("§f" + (half == 3 ? "Overtime" : "Half " + half) + " §e" + Msg.time(clock) + (clockRunning ? "" : " §8(stopped)")).setScore(line--);
             o.getScore("§7Ball: " + offense.tag()).setScore(line--);

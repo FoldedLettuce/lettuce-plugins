@@ -14,6 +14,8 @@ import java.util.List;
 class FootballMaps {
     static final List<String> BOXES = List.of("field", "endzone1", "endzone2", "goal1", "goal2");
     static final List<String> POINTS = List.of("ten1", "fifty", "ten2");
+    /** Not needed to play: without it the middle of the field stands in for the space between the hash marks. */
+    static final String HASHES = "hashes";
 
     private final LettuceGames plugin;
     private final File file;
@@ -101,7 +103,7 @@ class FootballMaps {
 
     Field field(String map) {
         return new Field(box(map, "field"), box(map, "endzone1"), box(map, "endzone2"), box(map, "goal1"),
-                box(map, "goal2"), point(map, "ten1"), point(map, "fifty"), point(map, "ten2"));
+                box(map, "goal2"), point(map, "ten1"), point(map, "fifty"), point(map, "ten2"), box(map, HASHES));
     }
 
     String pick(String wanted) {

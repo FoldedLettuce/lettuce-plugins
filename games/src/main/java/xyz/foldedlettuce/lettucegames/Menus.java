@@ -549,7 +549,7 @@ public class Menus implements Listener {
             case COPSANDROBBERS -> "§7Pick Cops to volunteer, or Robbers.";
             case HIDEANDSEEK -> "§7Pick Seekers to volunteer, or Hiders.";
             case ZOMBIES -> "§7Co-op, everyone's on one team.";
-            case FOOTBALL -> "§7Pick the Whizzers or the Claudes.";
+            case FOOTBALL -> "§7Pick a team: Whizzers, Claudes, Maxx's or Bulls.";
             case PARTYGAMES -> "§7Everyone for themselves.";
             case BASEBALL -> "§7Red and Blue, mixed up for you.";
             default -> "§7Pick a team or play solo.";
@@ -663,12 +663,12 @@ public class Menus implements Listener {
         }
     }
 
-    /** Football keeps its own picks (same as /football team), shown here as Whizzers / Claudes. */
+    /** Football keeps its own picks (same as /football team). The two most picked teams play. */
     private void renderFootballTeams(Menu m, Player v) {
         Party party = m.party;
         String mine = plugin.football().pickKey(v.getUniqueId());
-        int[] slots = {20, 24};
-        Material[] icons = {Material.LIME_WOOL, Material.ORANGE_WOOL};
+        int[] slots = {19, 21, 23, 25};
+        Material[] icons = {Material.LIME_WOOL, Material.ORANGE_WOOL, Material.LIGHT_BLUE_WOOL, Material.RED_WOOL};
         List<String> keys = plugin.football().teamKeys();
         for (int i = 0; i < keys.size() && i < slots.length; i++) {
             String key = keys.get(i);
@@ -691,7 +691,7 @@ public class Menus implements Listener {
                     key.equals(mine)), "fbteam:" + key);
         }
         set(m, 31, glow(item(Material.WHITE_WOOL, "§f§lRandom",
-                "§7No pick: you get put wherever", "§7keeps the sides even.", "",
+                "§7No pick: you get put wherever", "§7keeps the sides even. The two most", "§7picked teams play, random if none.", "",
                 mine == null ? "§a✔ Selected" : "§eClick to select"), mine == null), "fbteam:random");
         if (party.isLeader(v.getUniqueId())) {
             set(m, 40, item(party.teamsLocked ? Material.IRON_BARS : Material.TRIPWIRE_HOOK,

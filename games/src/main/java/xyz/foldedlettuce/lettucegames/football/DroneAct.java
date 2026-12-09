@@ -67,8 +67,7 @@ class DroneAct extends HalftimeAct {
     }
 
     private static Light team(Team t) {
-        return t == Team.WHIZZERS ? new Light(Color.fromRGB(0x2FBF6A), Material.LIME_CONCRETE)
-                : new Light(Color.fromRGB(0xF08A5D), Material.ORANGE_CONCRETE);
+        return new Light(Color.fromRGB(t.light), t.lamp);
     }
 
     @Override
@@ -151,17 +150,17 @@ class DroneAct extends HalftimeAct {
         List<Spot> out = new ArrayList<>();
         double s = cell * 1.5;
         // W on the left, C on the right, a small "VS" between
-        for (Glyphs.Px p : Glyphs.doubled(Glyphs.text("W"))) out.add(new Spot(-cell * 9 + p.x() * s, HEIGHT + p.y() * s, 0, team(Team.WHIZZERS)));
-        for (Glyphs.Px p : Glyphs.doubled(Glyphs.text("C"))) out.add(new Spot(cell * 9 + p.x() * s, HEIGHT + p.y() * s, 0, team(Team.CLAUDES)));
+        for (Glyphs.Px p : Glyphs.doubled(Glyphs.text(String.valueOf(c.sideA().letter)))) out.add(new Spot(-cell * 9 + p.x() * s, HEIGHT + p.y() * s, 0, team(c.sideA())));
+        for (Glyphs.Px p : Glyphs.doubled(Glyphs.text(String.valueOf(c.sideB().letter)))) out.add(new Spot(cell * 9 + p.x() * s, HEIGHT + p.y() * s, 0, team(c.sideB())));
         out.addAll(words("VS", cell * 0.7, HEIGHT - cell, ch -> WHITE));
         return out;
     }
 
     private List<Spot> score() {
-        int w = c.score().get(Team.WHIZZERS), k = c.score().get(Team.CLAUDES);
+        int w = c.score().get(c.sideA()), k = c.score().get(c.sideB());
         String text = w + "-" + k;
         int dash = String.valueOf(w).length();
-        return words(text, cell * 1.6, HEIGHT, ch -> ch < dash ? team(Team.WHIZZERS) : ch == dash ? WHITE : team(Team.CLAUDES));
+        return words(text, cell * 1.6, HEIGHT, ch -> ch < dash ? team(c.sideA()) : ch == dash ? WHITE : team(c.sideB()));
     }
 
     private List<Spot> lettuce() {
@@ -170,7 +169,7 @@ class DroneAct extends HalftimeAct {
         return out;
     }
 
-    /** Points on a ball, turned by "spin", Whizzers on one half and Claudes on the other. */
+    /** Points on a ball, turned by "spin", one team on each half. */
     private List<Spot> globe(double spin) {
         List<Spot> out = new ArrayList<>();
         double r = cell * 8, golden = Math.PI * (3 - Math.sqrt(5));
@@ -178,7 +177,7 @@ class DroneAct extends HalftimeAct {
             double y = 1 - 2 * (i + 0.5) / FLEET, ring = Math.sqrt(1 - y * y), th = golden * i;
             double x = Math.cos(th) * ring, z = Math.sin(th) * ring;
             double rx = x * Math.cos(spin) - z * Math.sin(spin), rz = x * Math.sin(spin) + z * Math.cos(spin);
-            out.add(new Spot(rx * r, HEIGHT + y * r, rz * r, x < 0 ? team(Team.WHIZZERS) : team(Team.CLAUDES)));
+            out.add(new Spot(rx * r, HEIGHT + y * r, rz * r, x < 0 ? team(c.sideA()) : team(c.sideB())));
         }
         return out;
     }
@@ -223,11 +222,11 @@ class DroneAct extends HalftimeAct {
             burst[i] = v;
             d.setTeleportDuration(30);
             d.teleport(d.getLocation().add(v.clone().multiply(cell * 10)));
-            paint(i, i % 3 == 0 ? GOLD : i % 3 == 1 ? team(Team.WHIZZERS) : team(Team.CLAUDES));
+            paint(i, i % 3 == 0 ? GOLD : i % 3 == 1 ? team(c.sideA()) : team(c.sideB()));
         }
         Location mid = at(0, 0, 0);
-        c.fx().fireworks(mid, Team.WHIZZERS, 10);
-        c.fx().fireworks(mid, Team.CLAUDES, 10);
+        c.fx().fireworks(mid, c.sideA(), 10);
+        c.fx().fireworks(mid, c.sideB(), 10);
         sound("entity.firework_rocket.large_blast", 1f, 0.8f);
         cheer();
     }

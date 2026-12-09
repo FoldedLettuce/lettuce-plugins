@@ -259,7 +259,7 @@ Admins (`lettucegames.admin` or `lettucegames.superadmin`) can start any mode be
 
 2 players, or an admin alone, starts an offensive practice (no defense or clocks, drives restart at your 20). A second bar shows the stats of whoever has the ball (QB, WR or defense).
 
-Whizzers against Claudes, at least 2 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
+Two of four teams (Whizzers, Claudes, Maxx's and Bulls, the last two themed on Maxx Force and Raging Bull) play each game, at least 2 players (an odd number makes one player all-time offense), two halves (Half Length setting). Touchdown 6 plus an extra point kick, sneak with the ball to take a knee, optional Defense Speed Boost and Pass Interference settings (interference is off by default). A blue line of scrimmage and yellow first down line are painted on the turf. Code is in the `football` package.
 
 Field setup (needs WorldEdit):
 
@@ -268,12 +268,19 @@ Field setup (needs WorldEdit):
 3. Select each end zone: `/lg football set endzone 1` and `2`
 4. Select the opening between each end's uprights (make it tall): `/lg football set goal 1` and `2`. Goal 1 is behind end zone 1
 5. Stand on the middle of each 10 and the 50: `/lg football set ten 1`, `ten 2`, `fifty`
-6. `/lg football save`
+6. Select from one row of hash marks to the other: `/lg football set hashes` (optional, see below)
+7. `/lg football save`
 
 Rules: kickoffs put the returner on their own 10 and the kicking team on the 50. play clock set by the Play Clock setting (Off or 10 to 40s, default 20), right-click the
 gold helmet to be quarterback, left-click the ball to snap. Nobody can cross the line of scrimmage before the snap. Punts give the other team the ball at their own 30. Field goals are
 thrown through the uprights. Sack protection (5 seconds by default, changeable in the settings menu), over for good once the quarterback crosses the line (then it's a run, no throwing). On a regular play the quarterback can punch a teammate behind the line to hand off, once per play. A flying ball can also be caught by left-clicking it. Touchdown 6,
 extra point 1 (2 if run in), field goal 3, safety 2. A pass that hits or is punched by a defender is intercepted. A defender who is hit by a kick or punches it blocks it and can run it back (on an extra point it just fails). Flags: delay of game (5) and pass interference (spot) if turned on. Opponents without the ball can hit each other to block (a small push, no damage). With 3 players it is passing only: no quarterback runs or handoffs. 3 timeouts per half. Tied games go to one overtime.
+
+Hash marks: the ball is only snapped between the hash marks. Clicking "Be Quarterback" puts the player in the middle of the field, and until the snap they can move freely but can't leave the hash marks (the same way nobody crosses the line of scrimmage early). Receivers and everyone else can still move sideways across them. The hash area is a WorldEdit selection like the sidelines (`/lg football set hashes`, only its sideways extent matters). Maps without it still work and use the middle `Field.DEFAULT_HASH_WIDTH` (25%) of the field's width. `/lg football check` mentions it when it's missing.
+
+Matchups: `/football team <whizzers|claudes|maxxs|bulls|random>`. The two most picked teams play (ties are random), unpicked slots are filled at random avoiding last game's matchup when there's another option, and a pick for a team that isn't playing is ignored. Uniforms for all four come from `resourcepack/build.py`.
+
+Scoreboard: a hologram scoreboard (`StadiumBoard`) floats over midfield showing score, game and play clocks, down and distance, the ball and timeouts left. It hides during halftime shows. Height and size are `football.scoreboard.height` (22), `football.scoreboard.scale` (6.0), and `football.scoreboard.enabled` turns it off.
 
 Presentation (`FootballShow`): pregame coin toss, top score bar, ball trail and landing ring (`football.landing-marker`), flags thrown at fouls, team-colored fireworks and a postgame MVP.
 

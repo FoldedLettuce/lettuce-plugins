@@ -55,11 +55,11 @@ class BandAct extends HalftimeAct {
 
     @Override
     void start() {
-        wLetter = Glyphs.spread(Glyphs.text("W"), PER_BAND);
-        cLetter = Glyphs.spread(Glyphs.text("C"), PER_BAND);
+        wLetter = Glyphs.spread(Glyphs.text(String.valueOf(c.sideA().letter)), PER_BAND);
+        cLetter = Glyphs.spread(Glyphs.text(String.valueOf(c.sideB().letter)), PER_BAND);
         for (int i = 0; i < PER_BAND; i++) {
-            whizzers.add(member(Team.WHIZZERS, i, march(Team.WHIZZERS, i, -8)));
-            claudes.add(member(Team.CLAUDES, i, march(Team.CLAUDES, i, 108)));
+            whizzers.add(member(c.sideA(), i, march(c.sideA(), i, -8)));
+            claudes.add(member(c.sideB(), i, march(c.sideB(), i, 108)));
         }
     }
 
@@ -71,7 +71,7 @@ class BandAct extends HalftimeAct {
     /** Three rows of four, the front of the column at yard "front". Whizzers come from side 1, Claudes from side 2. */
     private Location march(Team team, int i, double front) {
         int row = i / 4, col = i % 4;
-        int dir = team == Team.WHIZZERS ? 1 : -1;
+        int dir = team == c.sideA() ? 1 : -1;
         Location l = at(x(front - dir * row * 4), 0, (-0.6 + col * 0.4) * halfWidth() * 0.7);
         l.setDirection(c.field().axis().multiply(dir));
         return l;
@@ -105,7 +105,7 @@ class BandAct extends HalftimeAct {
     /** Front row: flag, horns. Then drums, then tubas at the back. */
     private ItemStack instrument(Team team, int i) {
         if (i == 1 || i == 2) {
-            return item(team == Team.WHIZZERS ? Material.GREEN_BANNER : Material.ORANGE_BANNER, "flag_" + team.key);
+            return item(team.banner, "flag_" + team.key);
         }
         return switch (i / 4) {
             case 0 -> item(Material.GOAT_HORN, "trumpet");
@@ -124,21 +124,21 @@ class BandAct extends HalftimeAct {
         else marchOff();
 
         if (t == marchEnd) {
-            c.fx().fireworks(at(x(0), 0, 0), Team.WHIZZERS, 3);
-            c.fx().fireworks(at(x(100), 0, 0), Team.CLAUDES, 3);
+            c.fx().fireworks(at(x(0), 0, 0), c.sideA(), 3);
+            c.fx().fireworks(at(x(100), 0, 0), c.sideB(), 3);
             cheer();
         }
         if (t > marchEnd && t < ringEnd && (t - marchEnd) % 50 == 0) {
             boolean w = (t - marchEnd) / 50 % 2 == 0;
-            c.fx().fireworks(at(x(w ? 0 : 100), 0, 0), w ? Team.WHIZZERS : Team.CLAUDES, 2);
+            c.fx().fireworks(at(x(w ? 0 : 100), 0, 0), w ? c.sideA() : c.sideB(), 2);
         }
         if (t == ringEnd + 40) {
             cheer();
             sound("entity.player.levelup", 0.6f, 1.2f);
         }
         if (t == lineEnd) {
-            c.fx().fireworks(at(0, 0, 0), Team.WHIZZERS, 8);
-            c.fx().fireworks(at(0, 0, 0), Team.CLAUDES, 8);
+            c.fx().fireworks(at(0, 0, 0), c.sideA(), 8);
+            c.fx().fireworks(at(0, 0, 0), c.sideB(), 8);
             cheer();
         }
         // drumline when there's no pack music carrying the beat
@@ -157,8 +157,8 @@ class BandAct extends HalftimeAct {
     private void marchIn() {
         double f = (double) t / marchEnd;
         for (int i = 0; i < PER_BAND; i++) {
-            step(whizzers.get(i), march(Team.WHIZZERS, i, -8 + f * 46), true);
-            step(claudes.get(i), march(Team.CLAUDES, i, 108 - f * 46), true);
+            step(whizzers.get(i), march(c.sideA(), i, -8 + f * 46), true);
+            step(claudes.get(i), march(c.sideB(), i, 108 - f * 46), true);
         }
     }
 
@@ -218,7 +218,7 @@ class BandAct extends HalftimeAct {
     private void marchOff() {
         double f = Math.min(1, (double) (t - lineEnd) / Math.max(1, length - 10 - lineEnd));
         for (int i = 0; i < PER_BAND; i++) {
-            Location w = march(Team.WHIZZERS, i, 46 - f * 56), k = march(Team.CLAUDES, i, 54 + f * 56);
+            Location w = march(c.sideA(), i, 46 - f * 56), k = march(c.sideB(), i, 54 + f * 56);
             w.setDirection(c.field().axis().multiply(-1));
             k.setDirection(c.field().axis());
             step(whizzers.get(i), w, true);

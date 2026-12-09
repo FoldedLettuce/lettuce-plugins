@@ -17,9 +17,15 @@ class Field {
     private final Vector mid, axis, side;
     private final double blocksPerYard, halfWidth;
     private final double ground;
+    /** the hash marks as distances across the field from the 50's line, and whether the map marked them */
+    private final double hashLow, hashHigh;
+    private final boolean hashesMarked;
+
+    /** Without a marked hash area the ball is spotted in the middle of this much of the field's width. */
+    static final double DEFAULT_HASH_WIDTH = 0.25;
 
     Field(BoundingBox play, BoundingBox endzone1, BoundingBox endzone2, BoundingBox goal1, BoundingBox goal2,
-          Vector ten1, Vector fifty, Vector ten2) {
+          Vector ten1, Vector fifty, Vector ten2, BoundingBox hashes) {
         this.play = play;
         this.endzone1 = endzone1;
         this.endzone2 = endzone2;
@@ -39,6 +45,64 @@ class Field {
         this.side = new Vector(-axis.getZ(), 0, axis.getX());
         this.halfWidth = (Math.abs(side.getX()) * play.getWidthX() + Math.abs(side.getZ()) * play.getWidthZ()) / 2;
         this.ground = fifty.getY();
+        if (hashes != null) {
+            double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+            for (double x : new double[]{hashes.getMinX(), hashes.getMaxX()}) {
+                for (double z : new double[]{hashes.getMinZ(), hashes.getMaxZ()}) {
+                    double across = (x - mid.getX()) * side.getX() + (z - mid.getZ()) * side.getZ();
+                    lo = Math.min(lo, across);
+                    hi = Math.max(hi, across);
+                }
+            }
+            hashLow = lo;
+            hashHigh = hi;
+            hashesMarked = true;
+        } else {
+            double center = (play.getCenterX() - mid.getX()) * side.getX() + (play.getCenterZ() - mid.getZ()) * side.getZ();
+            hashLow = center - halfWidth * DEFAULT_HASH_WIDTH;
+            hashHigh = center + halfWidth * DEFAULT_HASH_WIDTH;
+            hashesMarked = false;
+        }
+    }
+
+    /** A point over the middle of the field (the 50, halfway across) this many blocks above the turf. */
+    Location overMidfield(World w, double height) {
+        double across = (play.getCenterX() - mid.getX()) * side.getX() + (play.getCenterZ() - mid.getZ()) * side.getZ();
+        Vector v = mid.clone().add(side.clone().multiply(across));
+        return new Location(w, v.getX(), ground + height, v.getZ());
+    }
+
+    // ------------------------------------------------------------------ hash marks
+
+    /** Whether the map has its hash marks set, otherwise the middle of the field stands in for them. */
+    boolean hashesMarked() {
+        return hashesMarked;
+    }
+
+    private double across(Location l) {
+        return (l.getX() - mid.getX()) * side.getX() + (l.getZ() - mid.getZ()) * side.getZ();
+    }
+
+    /** Standing between the hash marks, side to side. Depth along the field doesn't matter. */
+    boolean inHashes(Location l) {
+        return across(l) >= hashLow && across(l) <= hashHigh;
+    }
+
+    /** The nearest spot between the hash marks, a little inside so they aren't pushed against the edge. */
+    Location intoHashes(Location l) {
+        double margin = Math.min(0.3, (hashHigh - hashLow) / 4);
+        double want = Math.max(hashLow + margin, Math.min(hashHigh - margin, across(l)));
+        return shifted(l, want);
+    }
+
+    /** The same spot on the field moved sideways to the middle of the hash marks. */
+    Location hashCenter(Location l) {
+        return shifted(l, (hashLow + hashHigh) / 2);
+    }
+
+    private Location shifted(Location l, double toAcross) {
+        Vector v = l.toVector().add(side.clone().multiply(toAcross - across(l)));
+        return new Location(l.getWorld(), v.getX(), l.getY(), v.getZ(), l.getYaw(), l.getPitch());
     }
 
     /** Unit vector from side 1 toward side 2. */
