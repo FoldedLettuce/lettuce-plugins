@@ -135,7 +135,8 @@ public class PartyGamesManager implements Listener {
         for (Player p : party.online()) {
             if (Party.sittingOut(p.getUniqueId()) || (party.everyone && !party.ready.contains(p.getUniqueId()) && only == null)) continue;
             if (busy(p) || plugin.inGameWorld(p) || plugin.sg().inEditMap(p) || plugin.zombies().inEditMap(p)
-                    || plugin.zombies().busy(p) || plugin.football().busy(p) || plugin.football().inEditMap(p)) continue;
+                    || plugin.zombies().busy(p) || plugin.football().busy(p) || plugin.football().inEditMap(p)
+                    || plugin.baseball().busy(p) || plugin.baseball().inEditMap(p)) continue;
             joining.add(p);
         }
         party.ready.clear();

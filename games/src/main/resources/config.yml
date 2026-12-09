@@ -758,6 +758,42 @@ mode-packs:
   # blank downloads from GitHub, which needs the repo to be public. To self-host, e.g. https://example.com/packs/{file}
   url: ""
 
+baseball:
+  # extra innings played after the set number when it's tied, then a tie stands
+  extra-innings: 3
+  # seconds a pitcher has to throw before the machine does it for them
+  pitch-clock-seconds: 20
+  # strike zone in front of the plate: low and high in blocks above the plate, and width
+  zone-low: 0.3
+  zone-high: 1.9
+  zone-width: 1.8
+  # 0 is no help, 1 puts every pitch where the pitcher looked
+  aim-assist: 0.85
+  # how far the pitching machine's throws can miss the zone
+  machine-spread-x: 1.5
+  machine-spread-y: 1.0
+  pitch-speed: 1.2
+  # how close the swing has to be to the ball: blocks in front of the batter, behind, and sideways
+  reach-front: 6
+  reach-back: 2.5
+  contact-radius: 2.4
+  # hit ball launch angle limits in degrees and speed
+  min-launch-angle: 6
+  max-launch-angle: 55
+  hit-speed: 3.0
+  # fielding: catch radius, how far a fielder can run to it, seconds they get to
+  catch-radius: 1.2
+  field-radius: 6
+  field-seconds: 4
+  # blocks the ball lands from home plate for each kind of hit
+  homerun-distance: 150
+  triple-distance: 110
+  double-distance: 70
+  ground-distance: 20
+  # text size on the stadium scoreboard (/lg baseball board scale changes it for one field)
+  board-score-scale: 8.0
+  board-info-scale: 3.5
+
 football:
   # extra run speed for the defense, 0.1 is 10%
   defense-speed-boost: 0.1

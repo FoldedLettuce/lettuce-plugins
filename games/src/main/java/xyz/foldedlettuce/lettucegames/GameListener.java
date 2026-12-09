@@ -130,7 +130,7 @@ public class GameListener implements Listener {
 
     private boolean canBuild(Player p) {
         if (p.getGameMode() == GameMode.CREATIVE && (plugin.sg().isEditor(p) || plugin.zombies().isEditor(p)
-                || plugin.football().isEditor(p))) return true;
+                || plugin.football().isEditor(p) || plugin.baseball().isEditor(p))) return true;
         return p.getGameMode() == GameMode.CREATIVE && (p.hasPermission("lettucegames.build") || AdminMenu.isAdmin(p));
     }
 
@@ -250,6 +250,7 @@ public class GameListener implements Listener {
         // map editing: hotbar items are just blocks and tools here
         if (plugin.sg().isEditor(p) || plugin.zombies().isEditor(p) || plugin.zombies().isGameWorld(p.getWorld())
                 || plugin.football().isEditor(p) || plugin.football().isGameWorld(p.getWorld())
+                || plugin.baseball().isEditor(p) || plugin.baseball().isGameWorld(p.getWorld())
                 || plugin.partyGames().isGameWorld(p.getWorld())) return;
 
         // waiting area
@@ -620,7 +621,7 @@ public class GameListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player victim) || plugin.zombies().isGameWorld(victim.getWorld())
-                || plugin.football().isGameWorld(victim.getWorld())
+                || plugin.football().isGameWorld(victim.getWorld()) || plugin.baseball().isGameWorld(victim.getWorld())
                 || plugin.partyGames().isGameWorld(victim.getWorld())) return;
         Match m = plugin.matchFor(victim.getWorld());
         if (m == null) {
@@ -671,7 +672,7 @@ public class GameListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p) || plugin.zombies().isGameWorld(p.getWorld())
-                || plugin.football().isGameWorld(p.getWorld())
+                || plugin.football().isGameWorld(p.getWorld()) || plugin.baseball().isGameWorld(p.getWorld())
                 || plugin.partyGames().isGameWorld(p.getWorld())) return;
         Match m = plugin.matchFor(p.getWorld());
         if (m == null) {

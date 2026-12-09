@@ -48,6 +48,8 @@ public class Stats implements CommandExecutor {
         BEST_ROUND, HEADSHOTS, DOWNS, REVIVES,
         // football
         TOUCHDOWNS, PASS_YARDS, REC_YARDS, TACKLES, INTERCEPTIONS,
+        // baseball
+        RUNS, HITS, HOME_RUNS, STRIKEOUTS,
         // hide and seek
         SURVIVED, TAUNTS,
         // party games
@@ -82,6 +84,7 @@ public class Stats implements CommandExecutor {
         MODES.put("football", "Football");
         MODES.put("hideandseek", "Hide and Seek");
         MODES.put("partygames", "Party Games");
+        MODES.put("baseball", "Baseball");
     }
 
     public static class Entry {
@@ -381,13 +384,16 @@ public class Stats implements CommandExecutor {
                 sender.sendMessage("  §fTouchdowns §a" + e.get(m, Stat.TOUCHDOWNS) + " §8• §fPass Yds §a" + e.get(m, Stat.PASS_YARDS)
                         + " §8• §fRec Yds §a" + e.get(m, Stat.REC_YARDS));
                 sender.sendMessage("  §fTackles §a" + e.get(m, Stat.TACKLES) + " §8• §fInterceptions §a" + e.get(m, Stat.INTERCEPTIONS));
+            } else if (m.equals("baseball")) {
+                sender.sendMessage("  §fRuns §a" + e.get(m, Stat.RUNS) + " §8• §fHits §a" + e.get(m, Stat.HITS)
+                        + " §8• §fHome Runs §a" + e.get(m, Stat.HOME_RUNS) + " §8• §fStrikeouts §a" + e.get(m, Stat.STRIKEOUTS));
             } else {
                 sender.sendMessage("  §fKills §a" + e.get(m, Stat.KILLS) + " §8• §fDeaths §a" + e.get(m, Stat.DEATHS)
                         + "");
                 long placeSum = e.get(m, Stat.PLACE_SUM);
-                // football, zombies and hide and seek have no finishing places
+                // football, baseball, zombies and hide and seek have no finishing places
                 long placed = games - (m.equals("all") ? e.get("football", Stat.GAMES) + e.get("zombies", Stat.GAMES)
-                        + e.get("hideandseek", Stat.GAMES) : 0);
+                        + e.get("hideandseek", Stat.GAMES) + e.get("baseball", Stat.GAMES) : 0);
                 String avg = placed <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", (double) placeSum / placed);
                 sender.sendMessage("  §fTop 3s §a" + e.get(m, Stat.TOP3) + " §8• §fAvg Place §a" + avg
                         + " §8• §fBest Kills §a" + e.get(m, Stat.BEST_KILLS));
@@ -396,7 +402,7 @@ public class Stats implements CommandExecutor {
                 if (m.equals("chaos")) sender.sendMessage("  §fBlocks Broken §a" + e.get(m, Stat.BLOCKS));
                 if (e.get(m, Stat.BEST_TIME) > 0) sender.sendMessage("  §f" + (m.equals("chaos") ? "Fastest Dragon" : "Best Speedrun") + " §b" + Msg.time((int) e.get(m, Stat.BEST_TIME)));
             }
-            if (m.equals("football")) sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best "
+            if (m.equals("football") || m.equals("baseball")) sender.sendMessage("  §fWin Streak §a" + e.get(m, Stat.WIN_STREAK) + " §7(best "
                     + e.get(m, Stat.BEST_STREAK) + ") §8• §fTime §a" + Msg.time((int) e.get(m, Stat.TIME)));
             if (id != null && m.equals("all")) {
                 int r = rank(id, Board.WINS, "all");

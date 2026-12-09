@@ -145,7 +145,7 @@ public class AdminMenu implements Listener, CommandExecutor {
             if (t != null) playerAction(p, t, e.isShiftClick(), e.isRightClick());
         } else if (raw == 6) {
             boolean busy = plugin.matches().stream().anyMatch(m -> !m.ended) || Bukkit.getOnlinePlayers().stream()
-                    .anyMatch(t -> plugin.football().busy(t) || plugin.zombies().busy(t) || plugin.partyGames().busy(t));
+                    .anyMatch(t -> plugin.football().busy(t) || plugin.baseball().busy(t) || plugin.zombies().busy(t) || plugin.partyGames().busy(t));
             if (busy) say(p, "§cEnd the running games first.");
             else plugin.parties().setEnabled(!plugin.parties().enabled());
         } else {
@@ -167,6 +167,7 @@ public class AdminMenu implements Listener, CommandExecutor {
                     }
                     say(p, "§eEnded " + n + " game(s).");
                     plugin.football().command(p, new String[]{"football", "end"});
+                    plugin.baseball().command(p, new String[]{"baseball", "end"});
                     plugin.zombies().command(p, new String[]{"zombies", "end"});
                     plugin.partyGames().command(p, new String[]{"partygames", "end"});
                 }
