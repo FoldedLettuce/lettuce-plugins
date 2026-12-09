@@ -618,6 +618,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 party.countdown.cancel();
                 party.countdown = null;
                 party.forced = false;
+                rollShuffle(party);
                 plugin.startMatch(party);
                 return;
             }
@@ -633,7 +634,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 boolean in = !party.everyone || party.ready.contains(m.getUniqueId());
                 // AFK players keep their AFK title instead of the countdown
                 if (left <= 10 && !Party.AFK.contains(m.getUniqueId())) {
-                    m.sendTitle("§c§l" + left, in ? "§7" + party.mode.display + " starting..." : "§7Right-click the dye to join!", 0, 25, 5);
+                    m.sendTitle("§c§l" + left, in ? "§7" + (party.shuffle ? "A random game" : party.mode.display) + " starting..." : "§7Right-click the dye to join!", 0, 25, 5);
                     m.playSound(m.getLocation(), "minecraft:block.note_block.pling", 1f, 1f);
                 }
                 if (party.everyone) {
@@ -644,6 +645,52 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             if (party.everyone && (left == 30 || left == 15)) party.broadcast("§eGame starts in " + left + "s! §7" + party.ready.size() + " ready.");
             party.countdownLeft--;
         }, 0L, 20L);
+    }
+
+    /** Game Shuffle on: swap the party to a random game (never the one it just played) right before it starts. */
+    private void rollShuffle(Party party) {
+        if (!party.shuffle) return;
+        List<String> skip = plugin.getConfig().getStringList("shuffle-excluded-modes");
+        List<Mode> pool = new ArrayList<>();
+        for (Mode m : Mode.values()) {
+            if (m.hidden() || skip.stream().anyMatch(m.key::equalsIgnoreCase)) continue;
+            pool.add(m);
+        }
+        if (pool.size() > 1) pool.remove(party.mode);
+        if (pool.isEmpty()) return;
+        Mode pick = pool.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
+        party.setMode(pick);
+        // team and role picks were for the old game
+        party.teams.clear();
+        party.roles.clear();
+        plugin.stats().updateHologramTexts();
+        party.broadcast("§d§l✦ Shuffle §7rolled §b§l" + pick.display + "§7!");
+        for (Player x : party.online()) {
+            x.sendTitle("§d§lSHUFFLE", "§f" + pick.display, 5, 40, 10);
+            plugin.lobbyItems(x);
+        }
+        plugin.menus().refreshParty(party);
+    }
+
+    /** Game Shuffle: turn it on or off (null flips it). Leader only, not while a game is starting or running. */
+    public void toggleShuffle(Player p, Boolean on) {
+        Party party = get(p);
+        if (party == null) {
+            Msg.send(p, Msg.PARTY, "§cYou're not in a party.");
+            return;
+        }
+        if (!party.isLeader(p.getUniqueId())) {
+            Msg.send(p, party.everyone ? Msg.SYS : Msg.PARTY, "§cOnly the party leader (§e" + party.leaderName() + "§c) can change that.");
+            return;
+        }
+        if (party.inGame() || party.countdown != null) {
+            Msg.send(p, Msg.PARTY, "§cCan't change Shuffle while a game is starting or running.");
+            return;
+        }
+        party.shuffle = on == null ? !party.shuffle : on;
+        party.broadcast("§e" + p.getName() + " §7turned §d§lGame Shuffle " + (party.shuffle ? "§aon§7. A random game is picked every time you start."
+                : "§coff§7. Back to the game you picked."));
+        plugin.menus().refreshParty(party);
     }
 
     public void cancelCountdown(Party party, String why) {
@@ -672,6 +719,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         p.sendMessage("§f/p ready §7: Ready up, game starts when everyone's ready");
         p.sendMessage("§f/p sitout §7: Sit out, you spectate every game until you toggle it off");
         p.sendMessage("§f/p start §7: Force start §8(leader)");
+        p.sendMessage("§f/p shuffle [on|off] §7: Game Shuffle, a random game every time you start §8(leader)");
         p.sendMessage("§f/p menu §7/ §f/p settings §7: Party menu or game settings");
         p.sendMessage("§f/p chat <message> §7(or §f/pc§7): Party chat");
         p.sendMessage("§f/pc <msg> §7: Party chat");
@@ -694,9 +742,11 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                 case "ready" -> toggleReady(p);
                 case "sitout", "sit", "spectate" -> toggleSitOut(p);
                 case "start" -> forceStart(p);
+                case "shuffle" -> toggleShuffle(p, shuffleArg(args));
                 case "menu", "settings" -> plugin.menus().openMain(p);
                 case "help" -> {
                     p.sendMessage("§a§lGames §7(parties are off, everyone plays together)");
+                    p.sendMessage("§f/p shuffle [on|off] §7: Game Shuffle, a random game every time");
                     p.sendMessage("§f/p ready §7: Ready up or unready");
                     p.sendMessage("§f/p sitout §7: Sit out until you toggle it off");
                     p.sendMessage("§f/p start §7: Force start");
@@ -746,6 +796,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             case "ready" -> toggleReady(p);
             case "sitout", "sit" -> toggleSitOut(p);
             case "start" -> forceStart(p);
+            case "shuffle" -> toggleShuffle(p, shuffleArg(args));
             case "menu" -> plugin.menus().openParty(p);
             case "settings" -> plugin.menus().openMain(p);
             case "chat" -> partyChat(p, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
@@ -756,6 +807,15 @@ public class PartyManager implements CommandExecutor, TabCompleter {
             }
         }
         return true;
+    }
+
+    private static Boolean shuffleArg(String[] args) {
+        if (args.length < 2) return null;
+        return switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "on", "true", "yes" -> true;
+            case "off", "false", "no" -> false;
+            default -> null;
+        };
     }
 
     private void partyChat(Player p, String msg) {
@@ -778,11 +838,13 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         if (cmd.getName().equalsIgnoreCase("pc")) return out;
         if (args.length == 1) {
             String[] subs = enabled() ? new String[]{"create", "invite", "accept", "deny", "join", "open", "close", "list",
-                    "leave", "kick", "lead", "disband", "ready", "sitout", "start", "menu", "settings", "chat", "help"}
-                    : new String[]{"ready", "sitout", "start", "settings", "help"};
+                    "leave", "kick", "lead", "disband", "ready", "sitout", "start", "shuffle", "menu", "settings", "chat", "help"}
+                    : new String[]{"ready", "sitout", "start", "shuffle", "settings", "help"};
             for (String s : subs) {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("shuffle")) {
+            for (String o : new String[]{"on", "off"}) if (o.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(o);
         } else if (enabled() && (args.length == 2 && List.of("invite", "accept", "deny", "join", "kick", "lead")
                 .contains(args[0].toLowerCase(Locale.ROOT)) || args.length > 2 && args[0].equalsIgnoreCase("invite"))) {
             for (Player o : Bukkit.getOnlinePlayers()) {

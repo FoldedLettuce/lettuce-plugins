@@ -480,6 +480,7 @@ public class Menus implements Listener {
         mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7You can't change this right now");
         // survival games maps carry their own size, and death shuffle has no border
         if (ms.in(party.mode)) set(m, 45, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
+        set(m, 46, shuffleItem(party, leader), "shuffle");
         set(m, 47, item(Material.BOOKSHELF, "§a§lPresets", "§7Save & load your settings.", "", "§eClick to open"), "presets");
         if (party.inGame()) {
             set(m, 49, item(Material.ENDER_EYE, "§b§lSpectate", "§7A game is running.", "", "§eClick to watch"), "spectate");
@@ -1043,6 +1044,7 @@ public class Menus implements Listener {
                 open(p, Type.PICKER, party, null);
             }
             case "hub" -> { click(p); open(p, Type.HUB, party, null); }
+            case "shuffle" -> { click(p); plugin.parties().toggleShuffle(p, null); }
             case "pickmode" -> {
                 Mode target;
                 try { target = Mode.valueOf(arg); } catch (IllegalArgumentException ex) { return; }
@@ -1192,6 +1194,12 @@ public class Menus implements Listener {
         return true;
     }
 
+    private ItemStack shuffleItem(Party party, boolean leader) {
+        return glow(item(Material.MUSIC_DISC_CAT, "§d§lGame Shuffle §8[" + (party.shuffle ? "§aON" : "§cOFF") + "§8]",
+                "§7Picks a random game every time", "§7you start, never the same one twice in a row.",
+                "", leader ? "§eClick to turn " + (party.shuffle ? "off" : "on") : "§7You can't change this right now"), party.shuffle);
+    }
+
     // ---------- HUB (new style home screen)
 
     /** How many settings in a category aren't on their default. */
@@ -1223,6 +1231,7 @@ public class Menus implements Listener {
         if (Stats.MODES.containsKey(mode.key) && me.get(mode.key, Stats.Stat.GAMES) > 0) {
             card.add("§7Your record: §f" + me.get(mode.key, Stats.Stat.WINS) + " wins §8• §f" + me.get(mode.key, Stats.Stat.GAMES) + " games");
         }
+        if (party.shuffle) card.add("§d✦ Game Shuffle is on: a random game is picked when you start");
         card.add("");
         card.add(leader ? "§eClick to pick a different game" : "§7You can't change this right now");
         set(m, 4, glow(item(mode.icon, "§b§l" + mode.display, card), true), "picker");
@@ -1247,6 +1256,8 @@ public class Menus implements Listener {
             mapLore.add(leader ? "§eLeft-click: next §8• §eRight-click: back" : "§7You can't change this right now");
             set(m, 25, item(Material.GRASS_BLOCK, "§a§lMap Size §8[§f" + party.settings.label(ms) + "§8]", mapLore), ms);
         }
+
+        set(m, 31, shuffleItem(party, leader), "shuffle");
 
         // quick stuff
         set(m, 37, item(Material.BOOKSHELF, "§a§lPresets", "§7Save & load your settings.", "", "§eClick to open"), "presets");
@@ -1316,8 +1327,9 @@ public class Menus implements Listener {
             row++;
         }
         set(m, 45, item(Material.ARROW, "§a§l« Game Hub", "§7Back to the main game screen"), "hub");
+        set(m, 47, shuffleItem(party, leader), "shuffle");
         if (leader) {
-            set(m, 49, item(Material.ENDER_CHEST, "§d§lSurprise Me", "§7Switch to a random game.", "", "§eClick to roll"), "surprise");
+            set(m, 49, item(Material.ENDER_CHEST, "§d§lSurprise Me", "§7Switch to a random game once.", "", "§eClick to roll"), "surprise");
         }
         set(m, 53, item(Material.BARRIER, "§c§lClose"), "close");
         fillRow(m, 5);
