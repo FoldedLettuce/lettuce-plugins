@@ -753,6 +753,8 @@ mode-packs:
   delay-seconds: 3
   # leave the pack on in the waiting area, so playing the same mode again doesn't reload it
   keep-after-game: true
+  # players who decline or fail to load a mode's pack are disconnected when they play that mode (/lg pack previews never require it)
+  required: true
   # blank downloads from GitHub, which needs the repo to be public. To self-host, e.g. https://example.com/packs/{file}
   url: ""
 
