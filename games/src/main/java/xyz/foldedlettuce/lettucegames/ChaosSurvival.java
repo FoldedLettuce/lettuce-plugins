@@ -20,10 +20,11 @@ import org.bukkit.potion.PotionType;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Chaos Survival: every block broken drops a random item (freshly rolled each time, or fixed per
@@ -34,16 +35,41 @@ final class ChaosSurvival {
     private final Match m;
     private final List<Material> pool = new ArrayList<>();
     private final List<Material> junk = new ArrayList<>();
-    /** the filler: decorations, dyes, building block shapes and the like */
-    private static final Pattern JUNK = Pattern.compile(
-            "_(DYE|POTTERY_SHERD|BANNER_PATTERN|BANNER|CARPET|CANDLE|SLAB|STAIRS|WALL|FENCE|FENCE_GATE|BUTTON"
-            + "|PRESSURE_PLATE|SIGN|TRAPDOOR|PANE|STAINED_GLASS|TERRACOTTA|CONCRETE_POWDER|CORAL|CORAL_FAN"
-            + "|CORAL_BLOCK|SAPLING|TULIP|HEAD|SKULL|ARMOR_TRIM_SMITHING_TEMPLATE)$"
-            + "|^(MUSIC_DISC|DISC_FRAGMENT|INFESTED|DEAD)_"
-            + "|^(STICK|STRING|DANDELION|POPPY|BLUE_ORCHID|ALLIUM|AZURE_BLUET|OXEYE_DAISY|CORNFLOWER"
-            + "|LILY_OF_THE_VALLEY|SHORT_GRASS|TALL_GRASS|FERN|LARGE_FERN|SEAGRASS|POISONOUS_POTATO)$");
-    /** how often a roll comes from the junk list when Junk Items is on Some */
-    private static final double JUNK_CHANCE = 0.1;
+    /** The hand-picked drops: one colour and one wood type, nothing that's only decoration. */
+    private static final String USEFUL = """
+            OAK_LOG OAK_PLANKS COBBLESTONE STONE DIRT SAND GRAVEL GLASS OBSIDIAN WHITE_WOOL WHITE_BED
+            CRAFTING_TABLE FURNACE BLAST_FURNACE SMOKER CHEST ENDER_CHEST SHULKER_BOX ANVIL ENCHANTING_TABLE
+            BOOKSHELF BREWING_STAND CAULDRON GRINDSTONE SMITHING_TABLE LADDER SCAFFOLDING TORCH LANTERN
+            OAK_DOOR OAK_BOAT TNT COBWEB SLIME_BLOCK HAY_BLOCK RESPAWN_ANCHOR GLOWSTONE END_CRYSTAL
+            COAL CHARCOAL RAW_IRON IRON_INGOT IRON_NUGGET IRON_BLOCK RAW_GOLD GOLD_INGOT GOLD_BLOCK
+            DIAMOND DIAMOND_BLOCK EMERALD EMERALD_BLOCK LAPIS_LAZULI REDSTONE QUARTZ NETHERITE_SCRAP
+            NETHERITE_INGOT NETHERITE_UPGRADE_SMITHING_TEMPLATE
+            FLINT FEATHER LEATHER PAPER BOOK GUNPOWDER BLAZE_ROD BLAZE_POWDER ENDER_PEARL ENDER_EYE NETHER_WART
+            GHAST_TEAR MAGMA_CREAM GLOWSTONE_DUST SLIME_BALL SPIDER_EYE FERMENTED_SPIDER_EYE GLASS_BOTTLE
+            EXPERIENCE_BOTTLE BONE_MEAL
+            STONE_SWORD STONE_PICKAXE STONE_AXE IRON_SWORD IRON_PICKAXE IRON_AXE IRON_SHOVEL
+            DIAMOND_SWORD DIAMOND_PICKAXE DIAMOND_AXE DIAMOND_SHOVEL NETHERITE_SWORD NETHERITE_PICKAXE
+            IRON_HELMET IRON_CHESTPLATE IRON_LEGGINGS IRON_BOOTS
+            DIAMOND_HELMET DIAMOND_CHESTPLATE DIAMOND_LEGGINGS DIAMOND_BOOTS NETHERITE_CHESTPLATE
+            BOW CROSSBOW ARROW SPECTRAL_ARROW TIPPED_ARROW TRIDENT MACE SHIELD TOTEM_OF_UNDYING ELYTRA
+            FIREWORK_ROCKET FISHING_ROD FLINT_AND_STEEL SHEARS BUCKET WATER_BUCKET LAVA_BUCKET COMPASS
+            SNOWBALL EGG WIND_CHARGE FIRE_CHARGE SADDLE LEAD NAME_TAG
+            BREAD APPLE COOKED_BEEF COOKED_PORKCHOP COOKED_CHICKEN BAKED_POTATO GOLDEN_CARROT GOLDEN_APPLE
+            ENCHANTED_GOLDEN_APPLE CAKE PUMPKIN_PIE
+            POTION SPLASH_POTION LINGERING_POTION ENCHANTED_BOOK
+            COW_SPAWN_EGG PIG_SPAWN_EGG SHEEP_SPAWN_EGG HORSE_SPAWN_EGG WOLF_SPAWN_EGG IRON_GOLEM_SPAWN_EGG
+            VILLAGER_SPAWN_EGG ENDERMAN_SPAWN_EGG BLAZE_SPAWN_EGG CREEPER_SPAWN_EGG
+            """;
+    /** the bullshit that survived */
+    private static final String SILLY = """
+            STICK POISONOUS_POTATO ROTTEN_FLESH DEAD_BUSH CLOCK SPYGLASS GOAT_HORN CARROT_ON_A_STICK
+            JUKEBOX MUSIC_DISC_PIGSTEP BELL FLOWER_POT PUFFERFISH DRAGON_EGG SPONGE NOTE_BLOCK
+            """;
+    private static final double JUNK_CHANCE = 0.05;
+    /** a guaranteed delivery every this many blocks, so the dragon is always reachable */
+    private static final int SUPPLY_EVERY = 30;
+    private int supplyProgress;
+    private int supplies;
     /** Consistent Drops: what each block type gives this game */
     private final Map<Material, ItemStack> fixed = new EnumMap<>(Material.class);
     private BossBar bar;
@@ -53,15 +79,43 @@ final class ChaosSurvival {
     ChaosSurvival(LettuceGames plugin, Match m) {
         this.plugin = plugin;
         this.m = m;
+        if (m.s.get(Setting.CHAOS_JUNK) == 0) {
+            add(pool, USEFUL);
+            add(junk, SILLY);
+            return;
+        }
         pool.addAll(plugin.pool().everyItem());
         for (Material t : Material.values()) {
             if (!t.isLegacy() && t.name().endsWith("_SPAWN_EGG")
                     && !t.name().startsWith("ENDER_DRAGON") && !t.name().startsWith("WITHER_SPAWN")) pool.add(t);
         }
-        if (m.s.get(Setting.CHAOS_JUNK) == 0) {
-            for (Material t : pool) if (JUNK.matcher(t.name()).find()) junk.add(t);
-            pool.removeAll(junk);
+    }
+
+    private void add(List<Material> to, String names) {
+        for (String n : names.trim().split("\\s+")) {
+            Material t = Material.matchMaterial(n);
+            if (t == null) plugin.getLogger().warning("Chaos Survival: unknown item " + n);
+            else to.add(t);
         }
+    }
+
+    /** Eyes of ender and gear the group is owed for mining, whatever the random drops do. */
+    private void supply(Location at) {
+        if (m.ended) return;
+        int n = supplies++;
+        ItemStack eyes = new ItemStack(Material.ENDER_EYE, 4);
+        List<ItemStack> items = switch (n) {
+            case 0, 2, 4, 6 -> List.of(eyes);
+            case 1 -> List.of(new ItemStack(Material.BOW), new ItemStack(Material.ARROW, 32));
+            case 3 -> List.of(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.IRON_PICKAXE),
+                    new ItemStack(Material.IRON_CHESTPLATE));
+            case 5 -> List.of(new ItemStack(Material.COOKED_BEEF, 32), new ItemStack(Material.WATER_BUCKET));
+            default -> List.of(eyes, new ItemStack(Material.ARROW, 16));
+        };
+        for (ItemStack it : items) drop(at, it);
+        m.broadcast(m.tag() + "§a§lDRAGON SUPPLY §7dropped: §f" + items.stream()
+                .map(it -> it.getAmount() + "x " + it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' '))
+                .collect(Collectors.joining(", ")));
     }
 
     void broke(Player p, Material block, Location at) {
@@ -70,6 +124,10 @@ final class ChaosSurvival {
                 ? fixed.computeIfAbsent(block, k -> roll()).clone()
                 : roll();
         Bukkit.getScheduler().runTask(plugin, () -> drop(at, drop));
+        if (++supplyProgress >= SUPPLY_EVERY) {
+            supplyProgress = 0;
+            Bukkit.getScheduler().runTask(plugin, () -> supply(at));
+        }
         int goal = m.s.get(Setting.CHAOS_EVERY);
         if (goal > 0 && ++progress >= goal) {
             progress = 0;

@@ -123,7 +123,8 @@ public class Match {
         this.id = Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
         this.seed = ThreadLocalRandom.current().nextLong();
         this.arena = mode.isArena() ? plugin.sg().pick(s.label(mapSetting()), mode) : null;
-        this.radius = mode.isArena() ? (arena == null ? 300 : plugin.sg().radius(arena)) : s.get(Setting.MAP_SIZE);
+        this.radius = mode.isArena() ? (arena == null ? 300 : plugin.sg().radius(arena)) : mode == Mode.CHAOS ? Math.max(3500, s.get(Setting.MAP_SIZE)) // smaller maps can have no stronghold
+                : s.get(Setting.MAP_SIZE);
     }
 
     private Setting mapSetting() {
