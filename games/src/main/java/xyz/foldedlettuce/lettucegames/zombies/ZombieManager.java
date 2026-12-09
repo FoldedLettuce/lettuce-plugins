@@ -417,7 +417,12 @@ public class ZombieManager implements Listener {
         s.sendMessage(c + "set door pos1|pos2 §7- mark the two corners of a door by looking at them");
         s.sendMessage(c + "set door add <price> <zone> §7- save that door, buying it opens the zone");
         s.sendMessage(c + "set wallbuy <gun> §7- make the block you're looking at sell a gun");
-        s.sendMessage(c + "undo <spawn|spawner|window|door|wallbuy> §7- remove the last one");
+        s.sendMessage(c + "set box §7- make the block you're looking at a mystery box");
+        s.sendMessage(c + "undo <spawn|spawner|window|door|wallbuy|box> §7- remove the last one");
+        s.sendMessage(c + "items [type] §7- numbered list of everything you've set up in the open map");
+        s.sendMessage(c + "delete <type> [number] §7- delete one (no number: the door, wall buy or box you're looking at)");
+        s.sendMessage(c + "tp <type> <number> §7- go to one");
+        s.sendMessage(c + "change <type> <number> <value> §7- door: <price> [zone], wallbuy: <gun>, spawner or window: <zone>");
         s.sendMessage(c + "check [map] §7- what's still missing");
         s.sendMessage(c + "save §7- save and close the map");
         s.sendMessage(c + "remove <map> §7- take a map off the list");
@@ -444,7 +449,7 @@ public class ZombieManager implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         String third = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         if (args.length == 2) {
-            out.addAll(List.of("list", "edit", "invite", "uninvite", "set", "undo", "check", "save", "remove", "skip", "end", "help"));
+            out.addAll(List.of("list", "edit", "invite", "uninvite", "set", "undo", "items", "delete", "tp", "change", "check", "save", "remove", "skip", "end", "help"));
         } else if (args.length == 3) {
             switch (sub) {
                 case "edit" -> {
@@ -458,11 +463,30 @@ public class ZombieManager implements Listener {
                 case "uninvite" -> Bukkit.getOnlinePlayers().forEach(o -> {
                     if (invited.contains(o.getUniqueId())) out.add(o.getName());
                 });
-                case "set" -> out.addAll(List.of("spawn", "spawner", "window", "door", "wallbuy"));
-                case "undo" -> out.addAll(List.of("spawn", "spawner", "window", "door", "wallbuy"));
+                case "set", "undo", "items", "delete", "tp", "change" -> out.addAll(TYPES);
                 case "skip" -> out.addAll(List.of("5", "10", "15", "20"));
                 default -> {
                 }
+            }
+        } else if (List.of("delete", "tp", "change").contains(sub)) {
+            String type = type(args[2]);
+            if (type == null) {
+                // nothing to suggest
+            } else if (args.length == 4) {
+                int n = maps.list(editingName(), listKey(type)).size();
+                for (int i = 1; i <= n; i++) out.add(String.valueOf(i));
+            } else if (sub.equals("change") && args.length == 5) {
+                switch (type) {
+                    case "door" -> out.addAll(List.of("750", "1000", "1250", "1500", "2000"));
+                    case "wallbuy" -> {
+                        for (Gun g : Gun.values()) out.add(g.id());
+                    }
+                    case "spawner", "window" -> out.addAll(zoneNames());
+                    default -> {
+                    }
+                }
+            } else if (sub.equals("change") && args.length == 6 && type.equals("door")) {
+                out.addAll(zoneNames());
             }
         } else if (sub.equals("set")) {
             if (args.length == 4) {
@@ -520,7 +544,7 @@ public class ZombieManager implements Listener {
                 invite(s, arg, sub.equals("invite"));
                 return;
             }
-            case "edit", "set", "undo", "save", "skip" -> {
+            case "edit", "set", "undo", "items", "delete", "tp", "change", "save", "skip" -> {
             }
             default -> {
                 help(s);
@@ -570,12 +594,17 @@ public class ZombieManager implements Listener {
             refreshMenu();
             return;
         }
+        if (List.of("items", "delete", "tp", "change").contains(sub)) {
+            entries(p, map, sub, args);
+            return;
+        }
         if (sub.equals("undo")) {
-            String what = arg.toLowerCase(Locale.ROOT) + "s";
-            if (!List.of("spawns", "spawners", "windows", "doors", "wallbuys").contains(what)) {
-                p.sendMessage("§c" + CMD + "undo <spawn|spawner|window|door|wallbuy>");
+            String type = type(arg);
+            if (type == null) {
+                p.sendMessage("§c" + CMD + "undo <spawn|spawner|window|door|wallbuy|box>");
                 return;
             }
+            String what = listKey(type);
             List<String> l = maps.list(map, what);
             if (!l.isEmpty()) l.remove(l.size() - 1);
             maps.data.set(ZombieMaps.key(map, what), l);
@@ -586,11 +615,185 @@ public class ZombieManager implements Listener {
         set(p, map, args);
     }
 
+    private static final List<String> TYPES = List.of("spawn", "spawner", "window", "door", "wallbuy", "box");
+
+    /** spawn, spawners, Window... all mean the same thing. Null if it isn't one of the types. */
+    private static String type(String s) {
+        String t = s == null ? "" : s.toLowerCase(Locale.ROOT);
+        if (t.equals("boxes")) t = "box";
+        else if (t.endsWith("s")) t = t.substring(0, t.length() - 1);
+        return TYPES.contains(t) ? t : null;
+    }
+
+    private static String listKey(String type) {
+        return type.equals("box") ? "boxes" : type + "s";
+    }
+
+    private String editingName() {
+        return maps.data.getString("editing", "");
+    }
+
+    private static String pos(String xyz) {
+        String[] c = xyz.split(",");
+        return "§f" + (int) Math.floor(Double.parseDouble(c[0])) + " " + (int) Math.floor(Double.parseDouble(c[1])) + " "
+                + (int) Math.floor(Double.parseDouble(c[2]));
+    }
+
+    private String describeEntry(String type, String raw) {
+        String[] part = raw.split(";");
+        switch (type) {
+            case "spawner":
+                return pos(part[0]) + " §7zone §f" + part[1];
+            case "window":
+                return pos(part[0]) + " §7zone §f" + part[2];
+            case "door": {
+                String[] c = part[0].split(",");
+                return pos(c[0] + "," + c[1] + "," + c[2]) + " §7to " + pos(c[3] + "," + c[4] + "," + c[5])
+                        + " §7price §f" + part[1] + " §7zone §f" + part[2];
+            }
+            case "wallbuy": {
+                Gun g = Gun.byId(part[1]);
+                return pos(part[0]) + " " + (g == null ? "§c" + part[1] + " (not a gun)" : "§f" + g.display + " §7price §f" + g.price(plugin.getConfig()));
+            }
+            default:
+                return pos(part[0]);
+        }
+    }
+
+    /** Where to stand to look at an entry. */
+    private Location entryPlace(World w, String type, String raw) {
+        String[] part = raw.split(";");
+        String[] c = part[0].split(",");
+        if (type.equals("door")) {
+            double x = (Double.parseDouble(c[0]) + Double.parseDouble(c[3])) / 2 + 0.5;
+            double z = (Double.parseDouble(c[2]) + Double.parseDouble(c[5])) / 2 + 0.5;
+            return new Location(w, x, Math.max(Double.parseDouble(c[1]), Double.parseDouble(c[4])) + 1, z);
+        }
+        if (type.equals("wallbuy") || type.equals("box")) {
+            return new Location(w, Double.parseDouble(c[0]) + 0.5, Double.parseDouble(c[1]) + 1, Double.parseDouble(c[2]) + 0.5);
+        }
+        return ZombieMaps.read(w, part[0]);
+    }
+
+    /** Whether the block is the one an entry sits on (or inside, for doors). */
+    private static boolean entryAt(String type, String raw, Block b) {
+        String[] c = raw.split(";")[0].split(",");
+        if (type.equals("door")) {
+            return b.getX() >= Integer.parseInt(c[0]) && b.getY() >= Integer.parseInt(c[1]) && b.getZ() >= Integer.parseInt(c[2])
+                    && b.getX() <= Integer.parseInt(c[3]) && b.getY() <= Integer.parseInt(c[4]) && b.getZ() <= Integer.parseInt(c[5]);
+        }
+        return type.equals("wallbuy") || type.equals("box")
+                ? b.getX() == Integer.parseInt(c[0]) && b.getY() == Integer.parseInt(c[1]) && b.getZ() == Integer.parseInt(c[2])
+                : false;
+    }
+
+    /** /lg zombies items, delete, tp and change: look at, jump to, remove or retune what's already in the map. */
+    private void entries(Player p, String map, String sub, String[] args) {
+        String arg = args.length > 2 ? args[2] : "";
+        if (sub.equals("items") && arg.isEmpty()) {
+            for (String t : TYPES) listEntries(p, map, t);
+            return;
+        }
+        String type = type(arg);
+        if (type == null) {
+            p.sendMessage("§c" + CMD + sub + " <spawn|spawner|window|door|wallbuy|box>" + (sub.equals("items") ? "" : " <number>"));
+            return;
+        }
+        if (sub.equals("items")) {
+            listEntries(p, map, type);
+            return;
+        }
+        List<String> l = maps.list(map, listKey(type));
+        int at = -1;
+        if (args.length > 3) {
+            try {
+                at = Integer.parseInt(args[3]) - 1;
+            } catch (NumberFormatException e) {
+                at = -2;
+            }
+        } else if (sub.equals("delete")) {
+            Block look = p.getTargetBlockExact(6);
+            for (int i = 0; look != null && i < l.size(); i++) if (entryAt(type, l.get(i), look)) at = i;
+            if (at < 0) {
+                p.sendMessage("§c" + CMD + "delete " + type + " <number> §7(" + CMD + "items " + type + " lists them"
+                        + (type.equals("door") || type.equals("wallbuy") || type.equals("box") ? ", or look at one" : "") + ")");
+                return;
+            }
+        }
+        if (at < 0 || at >= l.size()) {
+            p.sendMessage("§c" + CMD + sub + " " + type + " <number 1-" + l.size() + ">");
+            return;
+        }
+        String raw = l.get(at);
+        switch (sub) {
+            case "tp" -> {
+                p.teleport(entryPlace(p.getWorld(), type, raw));
+                p.sendMessage("§a" + type + " #" + (at + 1) + ": " + describeEntry(type, raw));
+            }
+            case "delete" -> {
+                l.remove(at);
+                maps.data.set(ZombieMaps.key(map, listKey(type)), l);
+                maps.save();
+                p.sendMessage("§eDeleted " + type + " #" + (at + 1) + ": " + describeEntry(type, raw) + " §7(" + l.size() + " left, the numbers after it moved up)");
+            }
+            default -> change(p, map, type, l, at, args);
+        }
+    }
+
+    private void listEntries(Player p, String map, String type) {
+        List<String> l = maps.list(map, listKey(type));
+        p.sendMessage("§2" + type + "s §7(" + l.size() + ")");
+        for (int i = 0; i < l.size() && i < 40; i++) p.sendMessage("§7 #" + (i + 1) + " " + describeEntry(type, l.get(i)));
+        if (l.size() > 40) p.sendMessage("§7 ...and " + (l.size() - 40) + " more");
+    }
+
+    /** /lg zombies change <type> <number> <value>: door price and zone, wall buy gun, spawner or window zone. */
+    private void change(Player p, String map, String type, List<String> l, int at, String[] args) {
+        String[] part = l.get(at).split(";");
+        String value = args.length > 4 ? args[4] : "";
+        switch (type) {
+            case "door" -> {
+                int price;
+                try {
+                    price = Math.max(0, Integer.parseInt(value));
+                } catch (NumberFormatException e) {
+                    p.sendMessage("§c" + CMD + "change door <number> <price> [zone]");
+                    return;
+                }
+                part[1] = String.valueOf(price);
+                if (args.length > 5) part[2] = zone(args, 5);
+            }
+            case "wallbuy" -> {
+                Gun g = Gun.byId(value);
+                if (g == null) {
+                    p.sendMessage("§c" + CMD + "change wallbuy <number> <gun>");
+                    return;
+                }
+                part[1] = g.id();
+            }
+            case "spawner", "window" -> {
+                if (value.isEmpty()) {
+                    p.sendMessage("§c" + CMD + "change " + type + " <number> <zone>");
+                    return;
+                }
+                part[type.equals("spawner") ? 1 : 2] = zone(args, 4);
+            }
+            default -> {
+                p.sendMessage("§cThere's nothing to change on a " + type + ". Delete it and set it again.");
+                return;
+            }
+        }
+        l.set(at, String.join(";", part));
+        maps.data.set(ZombieMaps.key(map, listKey(type)), l);
+        maps.save();
+        p.sendMessage("§aChanged " + type + " #" + (at + 1) + ": " + describeEntry(type, l.get(at)));
+    }
+
     private void describe(CommandSender s, String n) {
         List<String> missing = maps.problems(n);
         s.sendMessage("§f" + n + " §7spawns §f" + maps.list(n, "spawns").size() + " §7spawners §f" + maps.list(n, "spawners").size()
                 + " §7windows §f" + maps.list(n, "windows").size() + " §7doors §f" + maps.list(n, "doors").size()
-                + " §7wall buys §f" + maps.list(n, "wallbuys").size()
+                + " §7wall buys §f" + maps.list(n, "wallbuys").size() + " §7boxes §f" + maps.list(n, "boxes").size()
                 + (missing.isEmpty() ? " §aready" : " §enot ready: " + String.join(", ", missing)));
     }
 
@@ -628,6 +831,14 @@ public class ZombieManager implements Listener {
                     return;
                 }
                 add(p, map, "wallbuys", b.getX() + "," + b.getY() + "," + b.getZ() + ";" + g.id());
+            }
+            case "box" -> {
+                Block b = p.getTargetBlockExact(6);
+                if (b == null) {
+                    p.sendMessage("§cLook at the block the mystery box should be (a chest looks right) and run " + CMD + "set box");
+                    return;
+                }
+                add(p, map, "boxes", b.getX() + "," + b.getY() + "," + b.getZ());
             }
             case "door" -> door(p, map, args);
             default -> help(p);

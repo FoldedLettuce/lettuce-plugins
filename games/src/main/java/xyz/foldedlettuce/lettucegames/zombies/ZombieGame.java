@@ -7,24 +7,33 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.SoundCategory;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
 import org.bukkit.entity.Zombie;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.util.RayTraceResult;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import xyz.foldedlettuce.lettucegames.LettuceGames;
 
@@ -48,7 +57,7 @@ class ZombieGame {
     static class Data {
         int points, kills, headshots, downs, deaths, revives, repairPoints;
         boolean down, dead;
-        long bleedUntil, reviveTicks, lastHurt, nextShot, reloadDone;
+        long bleedUntil, reviveTicks, lastHurt, nextShot, reloadDone, holdUntil, nextClick;
         Gun reloading;
         final Map<Gun, int[]> ammo = new HashMap<>();
     }
@@ -65,6 +74,17 @@ class ZombieGame {
         int price;
         String zone;
         boolean open;
+    }
+
+    /** A mystery box: pay, watch it spin, then take the gun it lands on before it runs out. */
+    private static class Box {
+        static final int IDLE = 0, SPINNING = 1, READY = 2;
+        Block block;
+        int state = IDLE;
+        long until;
+        UUID buyer;
+        Gun gun;
+        ItemDisplay display;
     }
 
     private static class Mob {
@@ -84,6 +104,7 @@ class ZombieGame {
     private final List<String> spawnerZones = new ArrayList<>();
     private final List<Window> windows = new ArrayList<>();
     private final List<Door> doors = new ArrayList<>();
+    private final List<Box> boxes = new ArrayList<>();
     private final Map<String, Gun> wallbuys = new HashMap<>();
     private final Set<String> zones = new HashSet<>();
     private final NamespacedKey gunKey;
@@ -152,6 +173,12 @@ class ZombieGame {
             Gun g = Gun.byId(a[1]);
             if (g != null) wallbuys.put(a[0], g);
         }
+        for (String s : maps.list(map, "boxes")) {
+            String[] a = s.split(",");
+            Box b = new Box();
+            b.block = world.getBlockAt(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+            boxes.add(b);
+        }
         zones.add(ZombieMaps.START);
     }
 
@@ -180,20 +207,52 @@ class ZombieGame {
         m.setDisplayName("§fKnife");
         m.setUnbreakable(true);
         knife.setItemMeta(m);
-        giveGun(p, d, Gun.PISTOL, 1);
+        giveGun(p, d, Gun.starter(), 1);
         p.getInventory().setItem(0, knife);
         p.getInventory().setHeldItemSlot(1);
     }
 
-    private void giveGun(Player p, Data d, Gun g, int slot) {
-        ItemStack it = new ItemStack(g.item);
+    /** The item for a gun. The pack's custom model picks the look, a wooden hoe is what it falls back to. */
+    private ItemStack gunItem(Gun g) {
+        ItemStack it = new ItemStack(Gun.ITEM);
         ItemMeta m = it.getItemMeta();
         m.setDisplayName("§e" + g.display);
         m.setUnbreakable(true);
+        m.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE);
+        CustomModelDataComponent cmd = m.getCustomModelDataComponent();
+        cmd.setStrings(List.of(g.id()));
+        m.setCustomModelDataComponent(cmd);
         m.getPersistentDataContainer().set(gunKey, PersistentDataType.STRING, g.id());
         it.setItemMeta(m);
-        p.getInventory().setItem(slot, it);
+        return it;
+    }
+
+    private void giveGun(Player p, Data d, Gun g, int slot) {
+        p.getInventory().setItem(slot, gunItem(g));
         d.ammo.put(g, new int[]{g.clip(cfg()), g.reserve(cfg())});
+    }
+
+    /** Puts a bought gun in the second slot if it's free, otherwise swaps the one in hand. */
+    private void equip(Player p, Data d, Gun g) {
+        int slot;
+        if (p.getInventory().getItem(2) == null) {
+            slot = 2;
+        } else {
+            slot = p.getInventory().getHeldItemSlot() == 2 ? 2 : 1;
+            d.ammo.remove(gunIn(p.getInventory().getItem(slot)));
+        }
+        d.reloading = null;
+        giveGun(p, d, g, slot);
+        p.getInventory().setHeldItemSlot(slot);
+    }
+
+    private boolean holds(Player p, Gun g) {
+        for (int i = 1; i <= 2; i++) if (gunIn(p.getInventory().getItem(i)) == g) return true;
+        return false;
+    }
+
+    private int ammoPrice(Gun g) {
+        return Math.max(250, g.price(cfg()) / 2);
     }
 
     Gun gunIn(ItemStack it) {
@@ -239,6 +298,7 @@ class ZombieGame {
             }
         }
         mobTick();
+        boxTick();
         playerTick();
         if (tick % 20 == 0) players.keySet().forEach(this::board);
     }
@@ -424,9 +484,12 @@ class ZombieGame {
             if (d.reloading != null && tick >= d.reloadDone) finishReload(d);
             if (p.isSneaking()) repair(p, d);
             Gun g = gunIn(p.getInventory().getItemInMainHand());
+            if (g != null && g.auto() && tick <= d.holdUntil) fire(p, d, g);
             if (g != null && !p.isSneaking()) {
                 int[] a = d.ammo.get(g);
-                if (a != null) p.sendActionBar(d.reloading == g ? "§eReloading..." : "§f" + g.display + " §e" + a[0] + " §7/ " + a[1]);
+                String look = hint(p);
+                if (look != null) p.sendActionBar(look);
+                else if (a != null) p.sendActionBar(d.reloading == g ? "§eReloading..." : "§f" + g.display + " §e" + a[0] + " §7/ " + a[1]);
             }
         }
     }
@@ -461,29 +524,94 @@ class ZombieGame {
         Data d = players.get(p.getUniqueId());
         if (d == null || d.dead || ended) return;
         Gun g = gunIn(p.getInventory().getItemInMainHand());
-        if (g == null || d.reloading == g || tick < d.nextShot) return;
+        if (g == null) return;
+        // holding right click only sends a click every 4 ticks, so automatic guns keep firing from the game loop
+        d.holdUntil = tick + 4;
+        fire(p, d, g);
+    }
+
+    /** One trigger pull: a single shot, or a short burst. Used by clicks and by the hold to fire loop. */
+    private void fire(Player p, Data d, Gun g) {
+        if (d.reloading == g || tick < d.nextShot) return;
         int[] a = d.ammo.get(g);
         if (a == null) return;
         if (a[0] <= 0) {
-            reload(p);
+            if (a[1] > 0) {
+                reload(p);
+            } else if (tick >= d.nextClick) {
+                d.nextClick = tick + 10;
+                p.playSound(p.getLocation(), "lettuce:zm.empty", SoundCategory.PLAYERS, 1f, 1f);
+                p.sendActionBar("§cOut of ammo!");
+            }
             return;
         }
-        a[0]--;
-        d.nextShot = tick + g.fireTicks(cfg());
+        int rounds = Math.min(g.burst(), a[0]);
+        d.nextShot = tick + g.fireTicks(cfg()) + (rounds - 1) * 2L;
+        shot(p, g, a);
+        for (int i = 1; i < rounds; i++) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                int[] now = d.ammo.get(g);
+                if (ended || players.get(p.getUniqueId()) != d || d.dead || d.reloading != null || now == null || now[0] <= 0
+                        || gunIn(p.getInventory().getItemInMainHand()) != g) return;
+                shot(p, g, now);
+            }, 2L * i);
+        }
+    }
+
+    private void shot(Player p, Gun g, int[] ammo) {
+        ammo[0]--;
         Location eye = p.getEyeLocation();
-        world.playSound(eye, "minecraft:entity.firework_rocket.blast", 0.8f, g == Gun.SHOTGUN ? 0.8f : 1.5f);
+        float loud = switch (g.kind) {
+            case SNIPER, LAUNCHER -> 3f;
+            case SHOTGUN, LMG -> 2.2f;
+            default -> 1.7f;
+        };
+        world.playSound(eye, g.shotSound(), SoundCategory.PLAYERS, loud, 1f);
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        if (g.radius() > 0) {
+            rocket(p, g, eye, r);
+            return;
+        }
+        // a zombie only pays the hit points once per shot, however many pellets land
+        Set<UUID> scored = new HashSet<>();
         for (int i = 0; i < g.pellets(); i++) {
             Vector dir = eye.getDirection().add(new Vector(r.nextGaussian(), r.nextGaussian(), r.nextGaussian())
                     .multiply(g.spread() / 2)).normalize();
             RayTraceResult wall = world.rayTraceBlocks(eye, dir, 64, FluidCollisionMode.NEVER, true, b -> !isWindowBlock(b));
             double max = wall == null ? 64 : wall.getHitPosition().distance(eye.toVector());
             if (max <= 0) continue;
-            RayTraceResult hit = world.rayTraceEntities(eye, dir, max, 0.2, e -> mobs.containsKey(e.getUniqueId()));
-            if (hit == null || !(hit.getHitEntity() instanceof Zombie z)) continue;
-            boolean head = hit.getHitPosition().getY() >= z.getEyeLocation().getY() - 0.25;
-            int damage = g.damage(cfg()) * (head ? 2 : 1);
-            damage(p, z, damage, head ? num("points.headshot-kill", 100) : num("points.kill", 60), head);
+            Set<UUID> through = new HashSet<>();
+            for (int n = 0; n < g.pierce(); n++) {
+                RayTraceResult hit = world.rayTraceEntities(eye, dir, max, 0.2,
+                        e -> mobs.containsKey(e.getUniqueId()) && !through.contains(e.getUniqueId()));
+                if (hit == null || !(hit.getHitEntity() instanceof Zombie z)) break;
+                through.add(z.getUniqueId());
+                boolean head = hit.getHitPosition().getY() >= z.getEyeLocation().getY() - 0.25;
+                int damage = g.damage(cfg()) * (head ? 2 : 1);
+                damage(p, z, damage, head ? num("points.headshot-kill", 100) : num("points.kill", 60), head, scored);
+            }
+        }
+    }
+
+    /** Launchers blow up where they hit, hurting every zombie in the radius less the further out it is. */
+    private void rocket(Player p, Gun g, Location eye, ThreadLocalRandom r) {
+        Vector dir = eye.getDirection().add(new Vector(r.nextGaussian(), r.nextGaussian(), r.nextGaussian())
+                .multiply(g.spread() / 2)).normalize();
+        RayTraceResult wall = world.rayTraceBlocks(eye, dir, 80, FluidCollisionMode.NEVER, true, b -> !isWindowBlock(b));
+        double max = wall == null ? 80 : wall.getHitPosition().distance(eye.toVector());
+        RayTraceResult hit = world.rayTraceEntities(eye, dir, max, 0.3, e -> mobs.containsKey(e.getUniqueId()));
+        Vector at = hit != null ? hit.getHitPosition() : wall != null ? wall.getHitPosition() : eye.toVector().add(dir.clone().multiply(80));
+        // a little short of the wall so it goes off in the open
+        Location boom = at.toLocation(world).subtract(dir.clone().multiply(0.4));
+        world.spawnParticle(Particle.EXPLOSION_EMITTER, boom, 1);
+        world.playSound(boom, "lettuce:zm.explosion", SoundCategory.PLAYERS, 3f, 1f);
+        Set<UUID> scored = new HashSet<>();
+        for (UUID id : new ArrayList<>(mobs.keySet())) {
+            if (!(Bukkit.getEntity(id) instanceof Zombie z)) continue;
+            double dist = z.getLocation().add(0, 1, 0).distance(boom);
+            if (dist > g.radius()) continue;
+            int amount = (int) (g.damage(cfg()) * (1 - 0.6 * dist / g.radius()));
+            damage(p, z, amount, num("points.kill", 60), false, scored);
         }
     }
 
@@ -492,10 +620,10 @@ class ZombieGame {
         if (!standing(d) || tick < d.nextShot || !(target instanceof Zombie z)) return;
         if (p.getInventory().getItemInMainHand().getType() != Material.IRON_SWORD) return;
         d.nextShot = tick + 12;
-        damage(p, z, num("knife-damage", 150), num("points.melee-kill", 130), false);
+        damage(p, z, num("knife-damage", 150), num("points.melee-kill", 130), false, new HashSet<>());
     }
 
-    private void damage(Player p, Zombie z, int amount, int killPoints, boolean head) {
+    private void damage(Player p, Zombie z, int amount, int killPoints, boolean head, Set<UUID> scored) {
         Mob m = mobs.get(z.getUniqueId());
         Data d = players.get(p.getUniqueId());
         if (m == null || d == null) return;
@@ -503,7 +631,7 @@ class ZombieGame {
         m.lastUseful = tick;
         z.playHurtAnimation(0);
         if (m.health > 0) {
-            d.points += num("points.hit", 10);
+            if (scored.add(z.getUniqueId())) d.points += num("points.hit", 10);
             return;
         }
         d.points += killPoints;
@@ -529,7 +657,7 @@ class ZombieGame {
         }
         d.reloading = g;
         d.reloadDone = tick + g.reloadTicks(cfg());
-        p.playSound(p.getLocation(), "minecraft:item.crossbow.loading_middle", 1f, 1f);
+        world.playSound(p.getLocation(), g.reloadSound(), SoundCategory.PLAYERS, 1f, 1f);
     }
 
     private void finishReload(Data d) {
@@ -544,14 +672,45 @@ class ZombieGame {
 
     // ------------------------------------------------------------------ buying
 
-    /** A right-clicked block. True if it was a door or a wall buy. */
+    private Door doorAt(Block b) {
+        for (Door door : doors) {
+            int[] x = door.box;
+            if (b.getX() >= x[0] && b.getY() >= x[1] && b.getZ() >= x[2] && b.getX() <= x[3] && b.getY() <= x[4] && b.getZ() <= x[5]) {
+                return door;
+            }
+        }
+        return null;
+    }
+
+    private Box boxAt(Block b) {
+        for (Box box : boxes) if (box.block.equals(b)) return box;
+        return null;
+    }
+
+    /** What to tell a player who's looking at something they can buy. Null if it's nothing. */
+    private String hint(Player p) {
+        Block b = p.getTargetBlockExact(5);
+        if (b == null) return null;
+        Door door = doorAt(b);
+        if (door != null) return door.open ? null : "§eRight-click: open door §7[§6" + door.price + "§7]";
+        Gun g = wallbuys.get(blockKey(b.getX(), b.getY(), b.getZ()));
+        if (g != null) {
+            return holds(p, g) ? "§eRight-click: " + g.display + " ammo §7[§6" + ammoPrice(g) + "§7]"
+                    : "§eRight-click: buy " + g.display + " §7[§6" + g.price(cfg()) + "§7]";
+        }
+        Box box = boxAt(b);
+        if (box == null) return null;
+        if (box.state == Box.SPINNING) return "§7Mystery box is spinning...";
+        if (box.state == Box.READY) return p.getUniqueId().equals(box.buyer) ? "§aRight-click: take the " + box.gun.display : "§7Someone else's pick";
+        return "§eRight-click: mystery box §7[§6" + num("box-price", 950) + "§7]";
+    }
+
+    /** A right-clicked block. True if it was a door, a wall buy or a mystery box. */
     boolean use(Player p, Block b) {
         Data d = players.get(p.getUniqueId());
         if (!standing(d)) return false;
-        for (Door door : doors) {
-            int[] x = door.box;
-            if (door.open || b.getX() < x[0] || b.getY() < x[1] || b.getZ() < x[2]
-                    || b.getX() > x[3] || b.getY() > x[4] || b.getZ() > x[5]) continue;
+        Door door = doorAt(b);
+        if (door != null && !door.open) {
             if (!pay(p, d, door.price)) return true;
             // doors that lead to the same zone open together
             for (Door other : doors) {
@@ -567,27 +726,87 @@ class ZombieGame {
             world.playSound(b.getLocation(), "minecraft:block.iron_door.open", 1f, 0.7f);
             return true;
         }
+        Box box = boxAt(b);
+        if (box != null) {
+            useBox(p, d, box);
+            return true;
+        }
         Gun g = wallbuys.get(blockKey(b.getX(), b.getY(), b.getZ()));
         if (g == null) return false;
-        int slot = -1;
-        for (int i = 1; i <= 2; i++) if (gunIn(p.getInventory().getItem(i)) == g) slot = i;
-        if (slot >= 0) {
+        if (holds(p, g)) {
             int[] a = d.ammo.get(g);
             if (a[1] >= g.reserve(cfg())) p.sendActionBar("§7Your ammo is already full.");
-            else if (pay(p, d, Math.max(250, g.price(cfg()) / 2))) a[1] = g.reserve(cfg());
+            else if (pay(p, d, ammoPrice(g))) a[1] = g.reserve(cfg());
             return true;
         }
         if (!pay(p, d, g.price(cfg()))) return true;
-        if (p.getInventory().getItem(2) == null) {
-            slot = 2;
-        } else {
-            slot = p.getInventory().getHeldItemSlot() == 2 ? 2 : 1;
-            d.ammo.remove(gunIn(p.getInventory().getItem(slot)));
-        }
-        d.reloading = null;
-        giveGun(p, d, g, slot);
-        p.getInventory().setHeldItemSlot(slot);
+        equip(p, d, g);
         return true;
+    }
+
+    private void useBox(Player p, Data d, Box box) {
+        if (box.state == Box.SPINNING) {
+            p.sendActionBar("§7The box is still spinning.");
+            return;
+        }
+        if (box.state == Box.READY) {
+            if (!p.getUniqueId().equals(box.buyer)) {
+                p.sendActionBar("§7That gun is someone else's.");
+                return;
+            }
+            Gun g = box.gun;
+            clearBox(box);
+            if (holds(p, g)) return;
+            equip(p, d, g);
+            return;
+        }
+        if (!pay(p, d, num("box-price", 950))) return;
+        box.state = Box.SPINNING;
+        box.buyer = p.getUniqueId();
+        box.gun = null;
+        box.until = tick + 70;
+        Location at = box.block.getLocation().add(0.5, 1.25, 0.5);
+        box.display = world.spawn(at, ItemDisplay.class, e -> {
+            e.setItemStack(gunItem(Gun.boxPool().get(0)));
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            e.setBillboard(Display.Billboard.VERTICAL);
+            e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.6f, 1.6f, 1.6f), new AxisAngle4f()));
+        });
+        world.playSound(at, "lettuce:zm.box_open", SoundCategory.PLAYERS, 1.5f, 1f);
+    }
+
+    private void clearBox(Box box) {
+        box.state = Box.IDLE;
+        box.gun = null;
+        box.buyer = null;
+        if (box.display != null) box.display.remove();
+        box.display = null;
+    }
+
+    /** Cycles the guns on the box while it spins, then settles on one the buyer doesn't already hold. */
+    private void boxTick() {
+        for (Box box : boxes) {
+            if (box.state == Box.IDLE) continue;
+            Player buyer = box.buyer == null ? null : Bukkit.getPlayer(box.buyer);
+            if (box.state == Box.SPINNING) {
+                List<Gun> pool = Gun.boxPool();
+                if (tick % 4 == 0 && box.display != null) {
+                    box.display.setItemStack(gunItem(pool.get(ThreadLocalRandom.current().nextInt(pool.size()))));
+                    world.playSound(box.display.getLocation(), "lettuce:zm.box_tick", SoundCategory.PLAYERS, 0.8f, 1f);
+                }
+                if (tick >= box.until) {
+                    if (buyer != null) pool.removeIf(g -> holds(buyer, g));
+                    box.gun = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+                    box.state = Box.READY;
+                    box.until = tick + 160;
+                    if (box.display != null) box.display.setItemStack(gunItem(box.gun));
+                    world.playSound(box.block.getLocation(), "lettuce:zm.box_ready", SoundCategory.PLAYERS, 1.5f, 1f);
+                    if (buyer != null) buyer.sendMessage(TAG + "The box landed on §e" + box.gun.display + "§7. Right-click it to take it.");
+                }
+            } else if (tick >= box.until) {
+                clearBox(box);
+            }
+        }
     }
 
     private boolean pay(Player p, Data d, int price) {
@@ -596,7 +815,7 @@ class ZombieGame {
             return false;
         }
         d.points -= price;
-        p.playSound(p.getLocation(), "minecraft:entity.experience_orb.pickup", 1f, 1f);
+        p.playSound(p.getLocation(), "lettuce:zm.buy", SoundCategory.PLAYERS, 1f, 1f);
         return true;
     }
 
@@ -619,7 +838,7 @@ class ZombieGame {
         p.setWalkSpeed(0.03f);
         jump(p, false);
         for (int i = 1; i <= 2; i++) {
-            if (gunIn(p.getInventory().getItem(i)) == Gun.PISTOL) p.getInventory().setHeldItemSlot(i);
+            if (gunIn(p.getInventory().getItem(i)) == Gun.starter()) p.getInventory().setHeldItemSlot(i);
         }
         broadcast("§c" + p.getName() + " is down! §7Sneak next to them to revive.");
         checkOver();
@@ -693,6 +912,7 @@ class ZombieGame {
         ended = true;
         if (task != null) task.cancel();
         removeMobs();
+        boxes.forEach(this::clearBox);
         title("§4§lGame Over", "§7You reached round " + round);
         broadcast("§c" + why + " §7You reached round §f" + round + "§7.");
         players.forEach((id, d) -> {
