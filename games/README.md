@@ -177,9 +177,29 @@ A new map is a world folder in the server's main directory, or an area inside on
 
 ## Zombies (phase 1)
 
-Co-op round survival: points, boarded windows, doors, pistol, SMG, shotgun and rifle, downs and revives. Pick the mode in
-Game Settings and ready up. Right-click shoots, the drop key reloads, sneak revives and repairs. The code lives in the
-`zombies` package so it can move to its own server later. Tuning is under `zombies` in `config.yml`.
+Co-op round survival: points, boarded windows, doors, a mystery box, downs and revives, with a Black Ops 3 gun roster.
+Pick the mode in Game Settings and ready up. Right-click shoots (hold it for automatic guns), the drop key reloads, sneak
+revives and repairs. The code lives in the `zombies` package so it can move to its own server later. Tuning is under
+`zombies` in `config.yml`.
+
+Everyone spawns with the **MR6**. The rest come from wall buys and the mystery box (950 points, spins, then right-click to
+take the gun it landed on within 8 seconds):
+
+- Pistols: MR6, RK5, L-CAR 9
+- SMGs: Kuda, VMP, Weevil, Vesper, Pharo, Razorback, MP40
+- Assault rifles: KN-44, XR-2, HVK-30, ICR-1, Man-O-War, Sheiva, M8A7, Galil
+- Shotguns: KRM-262, 205 Brecci, Haymaker 12, Argus, Olympia
+- LMGs: BRM, Dingo, Gorgon, 48 Dredge
+- Snipers: Drakon, Locus, P-06, SVG-100, M14 (they go through zombies)
+- Launchers: XM-53, BlackCell (explode where they land)
+
+You carry two guns. Looking at a door, wall buy or the box shows its price in the action bar. A zombie only pays the 10 hit
+points once per shot, however many pellets land. Prices and stats are in `Gun.java` and can be overridden per gun id in
+`zombies.guns` in `config.yml`. Maps set up with the old gun names still work (`pistol` is the MR6, `smg` the MP40, `shotgun`
+the Olympia, `rifle` the Galil).
+
+The Zombies resource pack (`resourcepack/modes.py zombies`) gives every gun its own 3D model and gunshot, reload and
+box sounds. The guns are wooden hoes with a custom model data string (the gun's id), so players without the pack just see a hoe.
 
 Map setup: put a world folder starting with `zm_` in the server's main directory, then:
 
@@ -189,7 +209,12 @@ Map setup: put a world folder starting with `zm_` in the server's main directory
 4. `/lg zombies set window [zone]`: stand in a 1 wide, 2 high opening, facing outside. Needs a spawner behind it
 5. `/lg zombies set door pos1` and `pos2` while looking at the corners, then `set door add <price> <zone>`
 6. `/lg zombies set wallbuy <gun>` while looking at a block
-7. `/lg zombies save`
+7. `/lg zombies set box` while looking at a block (a chest looks right), as many as you like
+8. `/lg zombies save`
+
+Fixing a map: `/lg zombies items [type]` lists everything with numbers, `delete <type> [number]` removes one (with no number it
+takes the door, wall buy or box you're looking at), `tp <type> <number>` takes you there, and `change <type> <number> ...` retunes
+one (door: `<price> [zone]`, wall buy: `<gun>`, spawner or window: `<zone>`). Types are spawn, spawner, window, door, wallbuy and box.
 
 The `start` zone is open from the beginning. Buying a door opens its zone. `/lg zombies help` lists everything.
 

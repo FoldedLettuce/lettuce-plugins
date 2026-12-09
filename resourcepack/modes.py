@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Draws one themed pack per game mode (football has its own, build.py) into dist/modes/. Needs Pillow and ffmpeg.
+"""Draws one themed pack per game mode (football has its own, build.py) into dist/modes/. Needs Pillow, numpy and ffmpeg.
+
+`python3 modes.py` rebuilds every pack, `python3 modes.py zombies` rebuilds just that one and leaves the other zips alone.
 
 Each pack only overrides vanilla textures and sounds, so players without it just see vanilla."""
-import hashlib, io, json, math, random, struct, subprocess, tempfile, wave, zipfile
+import hashlib, io, json, math, random, struct, subprocess, sys, tempfile, wave, zipfile
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageDraw
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zombies as zm
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "dist" / "modes"
@@ -97,11 +102,8 @@ def bullet():
     return outline(im)
 
 def items(t):
-    """Loot keeps its vanilla look. Only stand-ins are redrawn: the Zombies guns and the Cops and Robbers gun."""
+    """Loot keeps its vanilla look. Only stand-ins are redrawn: the Cops and Robbers gun (the Zombies guns are 3D models, see zombies.py)."""
     out = {}
-    if t.key == "zombies":
-        for mat, kind in (("wooden", "pistol"), ("stone", "smg"), ("iron", "shotgun"), ("golden", "rifle")):
-            out[f"{mat}_hoe"] = gun(t, kind)
     if t.key == "copsandrobbers": out["arrow"] = bullet()
     return out
 
@@ -219,11 +221,12 @@ def seq(t, steps, base=440):
     return out
 
 def ogg(samples):
+    pcm = (np.clip(np.asarray(samples, dtype=float), -1, 1) * 30000).astype("<i2").tobytes()
     with tempfile.TemporaryDirectory() as tmp:
         w, o = Path(tmp) / "a.wav", Path(tmp) / "a.ogg"
         with wave.open(str(w), "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
-            f.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 30000)) for s in samples))
+            f.writeframes(pcm)
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(w), "-c:a", "libvorbis", "-q:a", "3", "-fflags", "+bitexact",
                         "-flags:a", "+bitexact", "-serial_offset", "1", "-map_metadata", "-1", str(o)], check=True)
         return o.read_bytes()
@@ -255,6 +258,7 @@ def pack(key):
         png(MC + "textures/entity/equipment/humanoid_leggings/leather.png", armor(t, True))
         gun_model(files, png)
         events["entity.arrow.shoot"] = ("gunshot", gunshot())
+    if key == "zombies": zm.build(files, png, ogg)   # 3D guns, gunshots, reloads and the mystery box sounds
     index = {}
     for event, (name, samples) in events.items():
         files[f"assets/lettuce/sounds/{key}/{name}.ogg"] = ogg(samples)
@@ -275,6 +279,16 @@ def pack(key):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    only = [k for k in sys.argv[1:] if k in THEMES]
+    if sys.argv[1:] and not only: sys.exit("unknown pack, one of: " + ", ".join(THEMES))
+    if only:
+        # rebuild just these packs: old zips stay (older jars still download theirs) and only their index lines change
+        lines = dict(l.split(" ") for l in (OUT / "index.txt").read_text().split("\n") if l)
+        for key in only:
+            name, size, t, art = pack(key)
+            lines[key] = name; print(name, size)
+        (OUT / "index.txt").write_text("\n".join(f"{k} {v}" for k, v in lines.items()) + "\n")
+        sys.exit(0)
     for old in OUT.glob("*.zip"): old.unlink()
     lines, rows = [], []
     for key in THEMES:
@@ -286,7 +300,6 @@ if __name__ == "__main__":
     for r, (t, art) in enumerate(rows):
         y = 2 + r * 18; d.text((3, y + 3), t.name, fill=WHITE)
         sheet.alpha_composite(heart(t), (130, y + 3)); sheet.alpha_composite(crosshair(t), (150, y))
-    y = 4 + len(rows) * 18; d.text((3, y + 3), "Zombies guns", fill=WHITE)
-    for i, k in enumerate(("pistol", "smg", "shotgun", "rifle")): sheet.alpha_composite(gun(T("zombies"), k), (112 + i * 17, y))
-    d.text((3, y + 21), "C&R bullet", fill=WHITE); sheet.alpha_composite(bullet(), (112, y + 18))
+    y = 4 + len(rows) * 18
+    d.text((3, y + 3), "C&R bullet", fill=WHITE); sheet.alpha_composite(bullet(), (112, y))
     sheet.resize((sheet.width * 4, sheet.height * 4), Image.NEAREST).save("/tmp/mode-packs-preview.png")
