@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /**
  * Themed resource packs for every mode but Football, which has its own (drawn by resourcepack/modes.py). They only
- * override vanilla textures and sounds, so nobody has to wait for them and declining just leaves the vanilla look.
+ * override vanilla textures and sounds, and are required in their game (mode-packs.required) so nobody plays with missing textures.
  * A pack is offered a few seconds after someone lands in a game, so the teleport doesn't close the prompt, and stays on
  * until a different mode needs another one.
  */
@@ -98,11 +98,12 @@ public class ModePacks implements Listener {
             }
             if (sent.get(u) == here || declined.contains(u)) continue;
             if (settled.merge(u, 1, Integer::sum) < plugin.getConfig().getInt("mode-packs.delay-seconds", 3)) continue;
-            send(p, here);
+            send(p, here, plugin.getConfig().getBoolean("mode-packs.required", true));
         }
     }
 
-    private void send(Player p, Mode m) {
+    /** required = the client is disconnected if it declines or can't load the pack */
+    private void send(Player p, Mode m, boolean required) {
         Pack pack = packs.get(m);
         remove(p);
         String url = plugin.getConfig().getString("mode-packs.url", "");
@@ -155,7 +156,7 @@ public class ModePacks implements Listener {
             if (!m.key.equalsIgnoreCase(args[1])) continue;
             declined.remove(p.getUniqueId());
             previewing.add(p.getUniqueId());
-            send(p, m);
+            send(p, m, false);
             p.sendMessage("§aSent the " + m.display + " pack.");
             return;
         }
