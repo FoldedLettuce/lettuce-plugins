@@ -778,35 +778,46 @@ mode-packs:
 baseball:
   # extra innings played after the set number when it's tied, then a tie stands
   extra-innings: 3
-  # seconds a pitcher has to throw before the machine does it for them
-  pitch-clock-seconds: 20
-  # strike zone in front of the plate: low and high in blocks above the plate, and width
-  zone-low: 0.3
-  zone-high: 1.9
-  zone-width: 1.8
-  # 0 is no help, 1 puts every pitch where the pitcher looked
-  aim-assist: 0.85
-  # how far the pitching machine's throws can miss the zone
-  machine-spread-x: 1.5
-  machine-spread-y: 1.0
-  pitch-speed: 1.2
-  # how close the swing has to be to the ball: blocks in front of the batter, behind, and sideways
-  reach-front: 6
-  reach-back: 2.5
-  contact-radius: 2.4
-  # hit ball launch angle limits in degrees and speed
-  min-launch-angle: 6
-  max-launch-angle: 55
+  # with an odd number of players one plays for both teams: defense (fields for whoever is in the field) or offense (bats for both)
+  shared-player: defense
+  # strike zone in front of the plate: width, and low and high in blocks above the plate (/lg baseball zone changes it for one field)
+  zone-width: 1.4
+  zone-low: 0.45
+  zone-high: 1.75
+  # outfield wall: how far it is as a multiple of the base path, and how high a ball has to be to clear it for a home run
+  # (/lg baseball wall changes both for one field)
+  wall-radius-factor: 4.2
+  wall-height: 4.0
+  # pitching: how much a pitch drops (blocks per tick squared), how far the throws stray, how much the bend varies from pitch to pitch
+  pitch-gravity: 0.004
+  pitch-spread: 1.0
+  break-variation: 0.12
+  # how often the pitching machine throws a strike
+  machine-strike-chance: 0.65
+  # batting: how close an arrow has to pass to the ball to hit it, how far in front of the plate it still counts
+  bat-radius: 0.9
+  max-hit-depth: 22
+  # how hard a full draw hits the ball, the most it can leave at, how much a miss-hit sprays it, how much the pitch bends the hit
   hit-speed: 3.0
-  # fielding: catch radius, how far a fielder can run to it, seconds they get to
-  catch-radius: 1.2
-  field-radius: 6
-  field-seconds: 4
-  # blocks the ball lands from home plate for each kind of hit
-  homerun-distance: 150
-  triple-distance: 110
-  double-distance: 70
-  ground-distance: 20
+  max-hit-speed: 3.4
+  contact-spray: 0.9
+  pitch-influence: 0.3
+  # the hit ball's flight: gravity per tick squared and air drag per tick
+  gravity: 0.025
+  drag: 0.992
+  # fielding: how far a fielder can reach the ball, how big the catch cone is, how close picks it up off the ground
+  catch-reach: 4.5
+  catch-radius: 1.3
+  grab-radius: 1.6
+  # throwing: ball speed, how far off the crosshair a teammate can be to be the target, how close the ball has to get to be caught
+  throw-speed: 2.4
+  throw-angle: 18
+  auto-catch-radius: 1.7
+  # how close to a base counts as being on it
+  base-radius: 1.8
+  # ticks everything has to be still before a play ends, and the longest a play can go on for
+  settle-ticks: 30
+  play-timeout-seconds: 40
   # text size on the stadium scoreboard (/lg baseball board scale changes it for one field)
   board-score-scale: 8.0
   board-info-scale: 3.5

@@ -1,19 +1,24 @@
 package xyz.foldedlettuce.lettucegames.baseball;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.Particle;
 import org.bukkit.WorldCreator;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Snowball;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -27,6 +32,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.permissions.PermissionAttachment;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 import xyz.foldedlettuce.lettucegames.EditAccess;
 import xyz.foldedlettuce.lettucegames.LettuceGames;
 import xyz.foldedlettuce.lettucegames.Party;
@@ -81,7 +88,7 @@ public class BaseballManager implements Listener {
     }
 
     private BaseballGame gameOf(Player p) {
-        for (BaseballGame g : games) if (g.players.containsKey(p.getUniqueId())) return g;
+        for (BaseballGame g : games) if (g.has(p.getUniqueId())) return g;
         return null;
     }
 
@@ -138,9 +145,9 @@ public class BaseballManager implements Listener {
         }
         party.ready.clear();
         party.online().forEach(plugin::lobbyItems);
-        // an admin can test alone: they bat against a machine
-        if (joining.isEmpty() || joining.size() == 1 && !plugin.canTest(joining.get(0))) {
-            party.broadcast("§cBaseball needs at least 2 players.");
+        // admins can test with fewer: a machine pitches to a side with nobody on it
+        if (joining.isEmpty() || joining.size() < 3 && joining.stream().noneMatch(plugin::canTest)) {
+            party.broadcast("§cBaseball needs at least 3 players.");
             return;
         }
         String map = maps.pick(party.settings.label(Setting.BB_MAP));
@@ -148,15 +155,27 @@ public class BaseballManager implements Listener {
             party.broadcast("§cNo baseball field is ready (" + CMD + "list).");
             return;
         }
-        BaseballGame game = new BaseballGame(plugin, this, map, party.settings.get(Setting.BB_INNINGS));
+        double[] speeds = {0.85, 1.0, 1.15}, zones = {0.75, 1.0, 1.3}, powers = {0.8, 1.0, 1.2};
+        BaseballGame.Options opt = new BaseballGame.Options(party.settings.get(Setting.BB_INNINGS), party.settings.get(Setting.BB_INFIELD),
+                party.settings.get(Setting.BB_OUTFIELD), speeds[party.settings.get(Setting.BB_PITCHSPEED)],
+                zones[party.settings.get(Setting.BB_ZONE)], powers[party.settings.get(Setting.BB_POWER)],
+                party.settings.get(Setting.BB_CLOCK), party.settings.get(Setting.BB_FORCE) == 1);
+        BaseballGame game = new BaseballGame(plugin, this, map, opt);
         List<UUID> ids = new ArrayList<>();
         for (Player p : joining) ids.add(p.getUniqueId());
-        if (ids.size() == 1) {
-            game.players.put(ids.get(0), Team.RED);
-        } else {
+        // with an odd number, one player plays for both teams
+        List<UUID> split = new ArrayList<>(ids);
+        if (ids.size() % 2 == 1 && ids.size() >= 3) {
+            UUID extra = plugin.teamPicker().role("baseball-shared", ids, 1, Set.of()).get(0);
+            game.shared = extra;
+            split.remove(extra);
+        }
+        if (split.size() == 1) {
+            game.players.put(split.get(0), Team.RED);
+        } else if (split.size() > 1) {
             // mixes people up from recent games so it isn't the same split every time
-            Map<UUID, Integer> sides = plugin.teamPicker().split("baseball", ids, new HashMap<>());
-            for (UUID id : ids) game.players.put(id, Team.values()[sides.get(id)]);
+            Map<UUID, Integer> sides = plugin.teamPicker().split("baseball", split, new HashMap<>());
+            for (UUID id : split) game.players.put(id, Team.values()[sides.get(id)]);
         }
         games.add(game);
         load(game, map);
@@ -198,6 +217,7 @@ public class BaseballManager implements Listener {
         List<Player> waiting = new ArrayList<>();
         for (Player p : game.online()) if (plugin.matchFor(p.getWorld()) == null) waiting.add(p);
         game.players.keySet().removeIf(id -> waiting.stream().noneMatch(p -> p.getUniqueId().equals(id)));
+        if (game.shared != null && waiting.stream().noneMatch(p -> p.getUniqueId().equals(game.shared))) game.shared = null;
         Diamond diamond = maps.diamond(map);
         BaseballMaps.BoardSpot spot = maps.board(map);
         World w = copied && !waiting.isEmpty() && diamond != null && spot != null ? Bukkit.createWorld(new WorldCreator(name)) : null;
@@ -306,16 +326,21 @@ public class BaseballManager implements Listener {
         Player p = e.getPlayer();
         BaseballGame g = gameIn(p.getWorld());
         if (g == null || e.getAction() == Action.PHYSICAL) return;
-        e.setCancelled(true);
+        if (g.isBatter(p)) {
+            // the batter has to be able to draw the bow, so only block what the click would do to the world
+            e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+        } else {
+            e.setCancelled(true);
+        }
         if (e.getHand() != EquipmentSlot.HAND) return;
-        if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) g.pitch(p);
+        if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) g.rightClick(p);
     }
 
     @EventHandler
     public void onInteractEntity(PlayerInteractEntityEvent e) {
         if (!isGameWorld(e.getPlayer().getWorld())) return;
         e.setCancelled(true);
-        if (e.getHand() == EquipmentSlot.HAND) gameIn(e.getPlayer().getWorld()).pitch(e.getPlayer());
+        if (e.getHand() == EquipmentSlot.HAND) gameIn(e.getPlayer().getWorld()).rightClick(e.getPlayer());
     }
 
     /** Left clicks arrive as arm swings. The timing matters, so it's handled right away. */
@@ -324,24 +349,46 @@ public class BaseballManager implements Listener {
         Player p = e.getPlayer();
         BaseballGame g = gameIn(p.getWorld());
         if (g == null || e.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
-        g.swing(p);
+        g.leftClick(p);
+    }
+
+    /** The batter's arrows are what hits the ball, so each one is tracked. */
+    @EventHandler
+    public void onShoot(EntityShootBowEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !(e.getProjectile() instanceof AbstractArrow arrow)) return;
+        BaseballGame g = gameIn(p.getWorld());
+        if (g != null) g.arrowShot(p, arrow);
     }
 
     @EventHandler
-    public void onBallHit(ProjectileHitEvent e) {
+    public void onArrowHit(ProjectileHitEvent e) {
         BaseballGame g = gameIn(e.getEntity().getWorld());
-        if (g == null || !(e.getEntity() instanceof Snowball s)) return;
-        // it flies through people, fielders catch it with their reach instead
+        if (g == null || !(e.getEntity() instanceof AbstractArrow arrow)) return;
+        // arrows fly through people, they only matter against the ball
         if (e.getHitEntity() != null) {
             e.setCancelled(true);
             return;
         }
-        g.ballHit(s, s.getLocation());
+        g.arrowLanded(arrow);
+    }
+
+    /** Punching is how fielders tag runners. Nobody gets hurt in baseball. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onPunch(EntityDamageByEntityEvent e) {
+        BaseballGame g = gameIn(e.getEntity().getWorld());
+        if (g == null) return;
+        e.setCancelled(true);
+        if (e.getDamager() instanceof Player p) g.tag(p, e.getEntity());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
-        if (!isGameWorld(e.getEntity().getWorld()) || !(e.getEntity() instanceof Player p)) return;
+        if (!isGameWorld(e.getEntity().getWorld())) return;
+        if (e.getEntity() instanceof Zombie) {
+            e.setCancelled(true);
+            return;
+        }
+        if (!(e.getEntity() instanceof Player p)) return;
         e.setCancelled(true);
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) p.teleport(p.getWorld().getSpawnLocation());
     }
@@ -396,6 +443,18 @@ public class BaseballManager implements Listener {
         s.sendMessage(c + "preset stadium §7- fill in every spot for the Optimistic Gamer stadium (the download's world folder)");
         s.sendMessage(c + "set <home|first|second|third|mound|bench> [x y z] §7- stand on the spot, or give coordinates (bench is optional)");
         s.sendMessage(c + "set board [x y z yaw] §7- stand where the middle of the scoreboard goes, facing the way it should face");
+        s.sendMessage(c + "spawn <batter|bench|catcher|first-base|second-base|shortstop|third-base|left-field|center-field|right-field> [x y z] §7- where that player spawns (defaults are worked out from the bases)");
+        s.sendMessage(c + "spawn clear <name> §7- go back to the default for a spawn");
+        s.sendMessage(c + "spawn list §7- the spawns that are set");
+        s.sendMessage(c + "wall radius <blocks> §7- outfield wall as an arc this far from home plate");
+        s.sendMessage(c + "wall add [x z] §7- add a fence point (foul pole to foul pole, in order). Overrides the arc where it covers");
+        s.sendMessage(c + "wall undo §7- remove the last fence point");
+        s.sendMessage(c + "wall clear §7- remove all fence points");
+        s.sendMessage(c + "wall height <blocks> §7- a ball above this over the wall is a home run, under it bounces back");
+        s.sendMessage(c + "wall info §7- what the wall is set to");
+        s.sendMessage(c + "zone <width> <low> <high> §7- strike zone size, height above home plate (default from config)");
+        s.sendMessage(c + "zone reset §7- back to the config size");
+        s.sendMessage(c + "show [seconds] §7- draw the foul lines, wall and strike zone with particles (only you see them)");
         s.sendMessage(c + "board size <width> <height> §7- size of the scoreboard wall in blocks");
         s.sendMessage(c + "board scale <score> <info> §7- text size of the score and the batter/pitcher line");
         s.sendMessage(c + "board test §7- show sample text on the scoreboard for a minute (run again to refresh)");
@@ -414,7 +473,7 @@ public class BaseballManager implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         String what = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         if (args.length == 2) {
-            out.addAll(List.of("edit", "preset", "set", "board", "invite", "uninvite", "check", "list", "save", "remove", "end", "help"));
+            out.addAll(List.of("edit", "preset", "set", "spawn", "wall", "zone", "show", "board", "invite", "uninvite", "check", "list", "save", "remove", "end", "help"));
         } else if (args.length == 3) {
             if (sub.equals("set")) {
                 out.addAll(BaseballMaps.POINTS);
@@ -422,6 +481,13 @@ public class BaseballManager implements Listener {
                 out.add("board");
             }
             if (sub.equals("board")) out.addAll(List.of("size", "scale", "test"));
+            if (sub.equals("spawn")) {
+                out.addAll(BaseballMaps.SPAWNS);
+                out.addAll(List.of("clear", "list"));
+            }
+            if (sub.equals("wall")) out.addAll(List.of("radius", "add", "undo", "clear", "height", "info"));
+            if (sub.equals("zone")) out.addAll(List.of("1.4", "reset"));
+            if (sub.equals("show")) out.addAll(List.of("20", "60", "120"));
             if (sub.equals("preset")) out.add("stadium");
             if (sub.equals("invite")) Bukkit.getOnlinePlayers().forEach(o -> {
                 if (!isEditor(o)) out.add(o.getName());
@@ -436,6 +502,21 @@ public class BaseballManager implements Listener {
         } else if (sub.equals("set") && args.length >= 4 && args.length <= 7 && (what.equals("board") || BaseballMaps.POINTS.contains(what) || what.equals(BaseballMaps.BENCH))) {
             // coordinates are typed by hand, nothing to suggest
             return List.of();
+        } else if (sub.equals("spawn") && args.length == 4 && what.equals("clear")) {
+            out.addAll(BaseballMaps.SPAWNS);
+        } else if (sub.equals("spawn") && args.length >= 4 && args.length <= 6 && BaseballMaps.SPAWNS.contains(what)) {
+            // coordinates are typed by hand, nothing to suggest
+            return List.of();
+        } else if (sub.equals("wall") && what.equals("add") && (args.length == 4 || args.length == 5)) {
+            return List.of();
+        } else if (sub.equals("wall") && what.equals("radius") && args.length == 4) {
+            out.addAll(List.of("120", "150", "175", "200"));
+        } else if (sub.equals("wall") && what.equals("height") && args.length == 4) {
+            out.addAll(List.of("3", "4", "6"));
+        } else if (sub.equals("zone") && args.length == 3 + 1 && !what.equals("reset")) {
+            out.addAll(List.of("0.45", "0.6"));
+        } else if (sub.equals("zone") && args.length == 5 && !what.equals("reset")) {
+            out.addAll(List.of("1.75", "1.9"));
         } else if (sub.equals("board") && args.length == 4 && what.equals("size")) {
             out.addAll(List.of("44", "40", "30"));
         } else if (sub.equals("board") && args.length == 5 && what.equals("size")) {
@@ -488,7 +569,7 @@ public class BaseballManager implements Listener {
                 invite(s, arg, sub.equals("invite"));
                 return;
             }
-            case "edit", "set", "save", "preset", "board" -> {
+            case "edit", "set", "save", "preset", "board", "spawn", "wall", "zone", "show" -> {
             }
             default -> {
                 help(s);
@@ -525,6 +606,10 @@ public class BaseballManager implements Listener {
             }
             case "set" -> set(p, w, map, args);
             case "board" -> board(p, w, map, args);
+            case "spawn" -> spawn(p, map, args);
+            case "wall" -> wall(p, map, args);
+            case "zone" -> zone(p, map, args);
+            case "show" -> show(p, map, args);
             default -> help(p);
         }
     }
@@ -651,6 +736,205 @@ public class BaseballManager implements Listener {
             }
             default -> help(p);
         }
+    }
+
+    private void spawn(Player p, String map, String[] args) {
+        String what = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        if (what.equals("list")) {
+            StringBuilder sb = new StringBuilder();
+            for (String n : BaseballMaps.SPAWNS) {
+                Vector v = maps.spawn(map, n);
+                if (v != null) sb.append("§f").append(n).append(" §8(").append((int) v.getX()).append(' ').append((int) v.getY()).append(' ').append((int) v.getZ()).append(")§7, ");
+            }
+            p.sendMessage(sb.length() == 0 ? "§7No spawns set, they're all worked out from the bases." : "§7Set: " + sb.substring(0, sb.length() - 2));
+            return;
+        }
+        if (what.equals("clear")) {
+            String n = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";
+            if (!BaseballMaps.SPAWNS.contains(n)) {
+                p.sendMessage("§c" + CMD + "spawn clear <name>");
+                return;
+            }
+            maps.clearSpawn(map, n);
+            maps.save();
+            p.sendMessage("§aCleared " + n + ", it's back to the default.");
+            return;
+        }
+        if (!BaseballMaps.SPAWNS.contains(what)) {
+            help(p);
+            return;
+        }
+        Location l = p.getLocation();
+        double x = Math.floor(l.getX()) + 0.5, y = l.getY(), z = Math.floor(l.getZ()) + 0.5;
+        if (args.length >= 6) {
+            Double nx = number(args[3]), ny = number(args[4]), nz = number(args[5]);
+            if (nx == null || ny == null || nz == null) {
+                p.sendMessage("§c" + CMD + "spawn " + what + " [x y z]");
+                return;
+            }
+            x = nx;
+            y = ny;
+            z = nz;
+        } else if (args.length != 3) {
+            p.sendMessage("§c" + CMD + "spawn " + what + " [x y z]");
+            return;
+        }
+        maps.setSpawn(map, what, x, y, z);
+        maps.save();
+        p.sendMessage("§aSet the " + what + " spawn.");
+    }
+
+    private void wall(Player p, String map, String[] args) {
+        String what = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+        switch (what) {
+            case "radius" -> {
+                Double r = args.length > 3 ? number(args[3]) : null;
+                if (r == null || r < 20) {
+                    p.sendMessage("§c" + CMD + "wall radius <blocks> §7(at least 20)");
+                    return;
+                }
+                maps.setWallRadius(map, r);
+                maps.save();
+                p.sendMessage("§aThe wall is an arc " + r + " blocks from home plate. §7Check it with §f" + CMD + "show§7.");
+            }
+            case "height" -> {
+                Double h = args.length > 3 ? number(args[3]) : null;
+                if (h == null || h < 1) {
+                    p.sendMessage("§c" + CMD + "wall height <blocks> §7(at least 1)");
+                    return;
+                }
+                maps.setWallHeight(map, h);
+                maps.save();
+                p.sendMessage("§aBalls higher than " + h + " blocks over home plate's level clear the wall.");
+            }
+            case "add" -> {
+                double x = p.getLocation().getX(), z = p.getLocation().getZ();
+                if (args.length >= 5) {
+                    Double nx = number(args[3]), nz = number(args[4]);
+                    if (nx == null || nz == null) {
+                        p.sendMessage("§c" + CMD + "wall add [x z]");
+                        return;
+                    }
+                    x = nx;
+                    z = nz;
+                } else if (args.length != 3) {
+                    p.sendMessage("§c" + CMD + "wall add [x z]");
+                    return;
+                }
+                List<Vector> pts = maps.wallPoints(map);
+                pts.add(new Vector(x, 0, z));
+                maps.setWallPoints(map, pts);
+                maps.save();
+                p.sendMessage("§aFence point " + pts.size() + " added. §7It takes at least 2 in order from one foul pole to the other.");
+            }
+            case "undo" -> {
+                List<Vector> pts = maps.wallPoints(map);
+                if (pts.isEmpty()) {
+                    p.sendMessage("§eNo fence points.");
+                    return;
+                }
+                pts.remove(pts.size() - 1);
+                maps.setWallPoints(map, pts);
+                maps.save();
+                p.sendMessage("§aRemoved the last one, " + pts.size() + " left.");
+            }
+            case "clear" -> {
+                maps.setWallPoints(map, List.of());
+                maps.save();
+                p.sendMessage("§aFence points cleared, the arc is used again.");
+            }
+            case "info" -> {
+                Diamond d = maps.diamond(map);
+                if (d == null) {
+                    p.sendMessage("§cSet the bases and the mound first.");
+                    return;
+                }
+                int n = maps.wallPoints(map).size();
+                p.sendMessage("§7Wall: §f" + (n >= 2 ? n + " fence points, the arc fills any gaps" : "arc") + " §8• §7arc radius §f"
+                        + Math.round(d.wallAt(d.forward.getX(), d.forward.getZ())[0]) + " §8• §7home run height §f" + d.wallHeight);
+            }
+            default -> help(p);
+        }
+    }
+
+    private void zone(Player p, String map, String[] args) {
+        if (args.length > 2 && args[2].equalsIgnoreCase("reset")) {
+            maps.clearZone(map);
+            maps.save();
+            p.sendMessage("§aThe strike zone is back to the config size.");
+            return;
+        }
+        Double w = args.length > 4 ? number(args[2]) : null, lo = args.length > 4 ? number(args[3]) : null, hi = args.length > 4 ? number(args[4]) : null;
+        if (w == null || lo == null || hi == null || w < 0.3 || lo < 0 || hi <= lo + 0.2) {
+            p.sendMessage("§c" + CMD + "zone <width> <low> <high> §7(blocks above home plate, like 1.4 0.45 1.75)");
+            return;
+        }
+        maps.setZone(map, w, lo, hi);
+        maps.save();
+        p.sendMessage("§aStrike zone: " + w + " wide, from " + lo + " to " + hi + " blocks up. §7See it with §f" + CMD + "show§7.");
+    }
+
+    /** Draws the foul lines (white), the wall (orange) and the strike zone (aqua) for whoever asked. */
+    private void show(Player p, String map, String[] args) {
+        Diamond d = maps.diamond(map);
+        if (d == null) {
+            p.sendMessage("§cSet home, the bases and the mound first.");
+            return;
+        }
+        Double secs = args.length > 2 ? number(args[2]) : Double.valueOf(20);
+        if (secs == null || secs < 1) {
+            p.sendMessage("§c" + CMD + "show [seconds]");
+            return;
+        }
+        final int ticks = (int) (Math.min(secs, 120) * 20);
+        World w = p.getWorld();
+        List<Location> lines = new ArrayList<>(), wall = new ArrayList<>(), zone = new ArrayList<>();
+        double y = d.home.getY() + 0.2;
+        for (Vector base : new Vector[]{d.first, d.third}) {
+            double dx = base.getX() - d.home.getX(), dz = base.getZ() - d.home.getZ();
+            double len = d.wallAt(dx, dz)[0], n = Math.hypot(dx, dz);
+            for (double t = 0; t <= len; t += 2) lines.add(new Location(w, d.home.getX() + dx / n * t, y, d.home.getZ() + dz / n * t));
+        }
+        double a1 = Math.atan2(d.first.getZ() - d.home.getZ(), d.first.getX() - d.home.getX());
+        double a3 = Math.atan2(d.third.getZ() - d.home.getZ(), d.third.getX() - d.home.getX());
+        double sweep = a3 - a1;
+        while (sweep > Math.PI) sweep -= 2 * Math.PI;
+        while (sweep < -Math.PI) sweep += 2 * Math.PI;
+        for (int i = 0; i <= 90; i++) {
+            double a = a1 + sweep * i / 90.0, ux = Math.cos(a), uz = Math.sin(a);
+            double r = d.wallAt(ux, uz)[0];
+            for (double h : new double[]{0.2, d.wallHeight})
+                wall.add(new Location(w, d.home.getX() + ux * r, d.home.getY() + h, d.home.getZ() + uz * r));
+        }
+        double hw = d.zoneWidth / 2;
+        for (int i = 0; i <= 8; i++) {
+            double lat = -hw + d.zoneWidth * i / 8.0;
+            for (double h : new double[]{d.zoneLow, d.zoneHigh})
+                zone.add(new Location(w, d.home.getX() + d.right.getX() * lat, d.home.getY() + h, d.home.getZ() + d.right.getZ() * lat));
+        }
+        for (int i = 0; i <= 6; i++) {
+            double h = d.zoneLow + (d.zoneHigh - d.zoneLow) * i / 6.0;
+            for (double lat : new double[]{-hw, hw})
+                zone.add(new Location(w, d.home.getX() + d.right.getX() * lat, d.home.getY() + h, d.home.getZ() + d.right.getZ() * lat));
+        }
+        Particle.DustOptions white = new Particle.DustOptions(Color.WHITE, 1.6f), orange = new Particle.DustOptions(Color.ORANGE, 1.6f),
+                aqua = new Particle.DustOptions(Color.AQUA, 1.0f);
+        new BukkitRunnable() {
+            int left = ticks;
+
+            @Override
+            public void run() {
+                if (left <= 0 || !p.isOnline() || !p.getWorld().equals(w)) {
+                    cancel();
+                    return;
+                }
+                left -= 10;
+                for (Location l : lines) p.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, white);
+                for (Location l : wall) p.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, orange);
+                for (Location l : zone) p.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, aqua);
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+        p.sendMessage("§aShowing the §ffoul lines§a, §6wall§a and §bstrike zone§a for " + Math.min(secs, 120) + "s. §7Run §f" + CMD + "show§7 again if you change something.");
     }
 
     private void invite(CommandSender s, String name, boolean add) {

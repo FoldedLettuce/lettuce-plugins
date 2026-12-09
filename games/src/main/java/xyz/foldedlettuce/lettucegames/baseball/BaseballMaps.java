@@ -8,17 +8,23 @@ import xyz.foldedlettuce.lettucegames.LettuceGames;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Saved baseball fields, kept in baseball.yml. Separate from every other mode's maps.
- * A field is a world folder plus a few marked spots: the four bases, the mound and the scoreboard wall.
+ * A field is a world folder plus a few marked spots: the four bases, the mound and the scoreboard wall. Optional on top
+ * of that: a spawn for each fielding position, the outfield wall (a radius, or points along the fence) and a strike zone.
  */
 class BaseballMaps {
     /** Spots set by standing on them. Home plate is the middle of the plate, the bases are the middle of each bag. */
     static final List<String> POINTS = List.of("home", "first", "second", "third", "mound");
     /** Not required: where the batting team waits. Without it they wait behind home plate. */
     static final String BENCH = "bench";
+    /** Optional spawns, set with /lg baseball spawn. The pitcher spawns on the mound. */
+    static final List<String> SPAWNS = List.of("batter", "bench", "catcher", "first-base", "second-base", "shortstop",
+            "third-base", "left-field", "center-field", "right-field");
 
     /** Where the scoreboard goes: x,y,z of the middle of the wall's face, which way the face points, and its size. */
     record BoardSpot(double x, double y, double z, float yaw, double width, double height) { }
@@ -96,6 +102,66 @@ class BaseballMaps {
         data.set(key(map, "board"), b.x() + "," + b.y() + "," + b.z() + "," + b.yaw() + "," + b.width() + "," + b.height());
     }
 
+    // ------------------------------------------------------------------ spawns, wall and zone
+
+    /** Where a spawn is saved. The bench keeps the key older fields already use. */
+    private static String spawnKey(String name) {
+        return name.equals(BENCH) ? BENCH : "spawn." + name;
+    }
+
+    Vector spawn(String map, String name) {
+        return point(map, spawnKey(name));
+    }
+
+    void setSpawn(String map, String name, double x, double y, double z) {
+        setPoint(map, spawnKey(name), x, y, z);
+    }
+
+    void clearSpawn(String map, String name) {
+        data.set(key(map, spawnKey(name)), null);
+    }
+
+    /** Points along the fence from foul pole to foul pole, flat (x and z). */
+    List<Vector> wallPoints(String map) {
+        List<Vector> out = new ArrayList<>();
+        for (String s : data.getStringList(key(map, "wall-points"))) {
+            String[] a = s.split(",");
+            if (a.length != 2) continue;
+            try {
+                out.add(new Vector(Double.parseDouble(a[0].trim()), 0, Double.parseDouble(a[1].trim())));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    void setWallPoints(String map, List<Vector> pts) {
+        List<String> out = new ArrayList<>();
+        for (Vector v : pts) out.add(v.getX() + "," + v.getZ());
+        data.set(key(map, "wall-points"), out.isEmpty() ? null : out);
+    }
+
+    /** Wall distance for fields without fence points, 0 for the default (a multiple of the base path). */
+    double wallRadius(String map) {
+        return data.getDouble(key(map, "wall-radius"), 0);
+    }
+
+    void setWallRadius(String map, double blocks) {
+        data.set(key(map, "wall-radius"), blocks <= 0 ? null : blocks);
+    }
+
+    void setWallHeight(String map, double blocks) {
+        data.set(key(map, "wall-height"), blocks <= 0 ? null : blocks);
+    }
+
+    void setZone(String map, double width, double low, double high) {
+        data.set(key(map, "zone"), width + "," + low + "," + high);
+    }
+
+    void clearZone(String map) {
+        data.set(key(map, "zone"), null);
+    }
+
     /** What's still missing, empty if the field can be played. */
     List<String> problems(String map) {
         List<String> out = new ArrayList<>();
@@ -123,7 +189,19 @@ class BaseballMaps {
         Vector home = point(map, "home"), first = point(map, "first"), second = point(map, "second"),
                 third = point(map, "third"), mound = point(map, "mound");
         if (home == null || first == null || second == null || third == null || mound == null) return null;
-        return new Diamond(home, first, second, third, mound, point(map, BENCH));
+        Map<String, Vector> spawns = new HashMap<>();
+        for (String s : SPAWNS) {
+            Vector v = spawn(map, s);
+            if (v != null) spawns.put(s, v);
+        }
+        double radius = wallRadius(map);
+        if (radius <= 0) radius = flat(home, first) * plugin.getConfig().getDouble("baseball.wall-radius-factor", 4.2);
+        double height = data.getDouble(key(map, "wall-height"), plugin.getConfig().getDouble("baseball.wall-height", 4.0));
+        double[] z = numbers(map, "zone", 3);
+        double zw = z != null ? z[0] : plugin.getConfig().getDouble("baseball.zone-width", 1.4);
+        double zl = z != null ? z[1] : plugin.getConfig().getDouble("baseball.zone-low", 0.45);
+        double zh = z != null ? z[2] : plugin.getConfig().getDouble("baseball.zone-high", 1.75);
+        return new Diamond(home, first, second, third, mound, spawns, wallPoints(map), radius, height, zw, zl, zh);
     }
 
     String pick(String wanted) {
@@ -146,5 +224,8 @@ class BaseballMaps {
         setPoint(map, "third", -44.5, -55, 6.5);
         setPoint(map, "mound", -23.5, -55, -14.5);
         setBoard(map, new BoardSpot(-135.3, -20.5, -125.3, -45f, 44, 27));
+        // the foul lines come from the bases. The fence isn't measured, so it's an arc just in front of the scoreboard
+        // until someone walks it with /lg baseball wall add
+        setWallRadius(map, 175);
     }
 }
