@@ -739,11 +739,13 @@ zombies:
   break-seconds: 10
   tear-ticks: 30
   stuck-seconds: 45
-  guns:
-    pistol: {damage: 40, clip: 8, reserve: 80, fire-ticks: 6, reload-ticks: 30}
-    smg: {price: 1000, damage: 35, clip: 30, reserve: 150, fire-ticks: 3, reload-ticks: 35}
-    shotgun: {price: 1500, damage: 45, clip: 6, reserve: 48, fire-ticks: 18, reload-ticks: 40}
-    rifle: {price: 1800, damage: 100, clip: 20, reserve: 120, fire-ticks: 6, reload-ticks: 45}
+  # mystery box price
+  box-price: 950
+  # The guns are built in (see Gun.java, 34 of them: MR6 to start, the rest from the wall and the mystery box).
+  # Any number can be overridden here by gun id, e.g.
+  #   kuda: {price: 1000, damage: 34, clip: 30, reserve: 240, fire-ticks: 3, reload-ticks: 36}
+  # Maps set up before the BO3 guns keep working: pistol is the MR6, smg the MP40, shotgun the Olympia, rifle the Galil.
+  guns: {}
 
 # Football. Anything left out uses these values.
 # themed hearts, crosshair and sounds for each mode, plus guns in Zombies and Cops and Robbers (Football has its own settings below)
@@ -815,6 +817,8 @@ football:
   # left-clicking a flying ball: how far away, and how close to your aim it has to be (blocks)
   punch-reach: 4.5
   punch-radius: 1.0
+  # bat down setting: how close to a defender's body the ball's path must pass for their click to count (blocks)
+  line-radius: 1.5
   # yellow ring on the turf where a thrown ball is headed
   landing-marker: true
   # custom uniforms, ball, icons and sounds. A blank url downloads from GitHub, which needs the repo to be public.

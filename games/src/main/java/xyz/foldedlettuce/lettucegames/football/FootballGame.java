@@ -116,6 +116,8 @@ class FootballGame {
     private long graceEnds;
     private double lastInBounds;
     private Snowball ball;
+    /** setting: a defender's left click bats the ball down (incomplete) */
+    boolean batDown;
     private HalftimeShow halftime;
     /** tick until which the hud leaves a player's action bar alone, so short notices stay readable */
     private final Map<UUID, Long> quietUntil = new java.util.HashMap<>();
@@ -902,11 +904,39 @@ class FootballGame {
                 Vector point = from.clone().add(step.clone().multiply(k / 4.0));
                 double along = Math.max(0, Math.min(reach, point.clone().subtract(eye).dot(look)));
                 if (point.distance(eye.clone().add(look.clone().multiply(along))) <= radius) {
-                    ballHit(ball, p, p.getLocation());
+                    click(p);
                     return;
                 }
             }
         }
+    }
+
+    /**
+     * A left click aimed at the ball. The offense still catches by clicking. The defense never intercepts by
+     * clicking, only the ball hitting their body does that. With the bat down setting a click knocks the pass
+     * down, but only while the ball is headed at them.
+     */
+    private void click(Player p) {
+        if (players.get(p.getUniqueId()) == offense) {
+            ballHit(ball, p, p.getLocation());
+            return;
+        }
+        if (!batDown || !inLine(p)) return;
+        soundAt(ball.getLocation(), "entity.player.attack.sweep", 1.2f, 1.2f);
+        if (call != Call.FIELD_GOAL) broadcast("§7Batted down by §f" + p.getName() + "§7!");
+        incomplete();
+    }
+
+    /** The ball is flying toward this player (not away from them) and would pass close to their body. */
+    private boolean inLine(Player p) {
+        Vector v = ball.getVelocity();
+        if (v.lengthSquared() < 0.0001) return false;
+        Vector dir = v.clone().normalize();
+        Vector to = p.getLocation().toVector().add(new Vector(0, 1, 0)).subtract(ball.getLocation().toVector());
+        double ahead = to.dot(dir);
+        if (ahead <= 0) return false;
+        double radius = plugin.getConfig().getDouble("football.line-radius", 1.5);
+        return to.subtract(dir.multiply(ahead)).length() <= radius;
     }
 
     /** Before the snap nobody crosses the line of scrimmage. Returns where they should be instead, or null. */

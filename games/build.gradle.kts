@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "xyz.foldedlettuce"
-version = "2.83.0" // keep in sync with src/main/resources/plugin.yml
+version = "2.85.0" // keep in sync with src/main/resources/plugin.yml
 
 repositories {
     mavenCentral()

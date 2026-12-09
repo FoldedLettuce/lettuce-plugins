@@ -254,6 +254,10 @@ public enum Setting {
     FB_SPEED(Cat.SETTINGS, "Defense Speed Boost", Material.SUGAR,
             new String[]{"On: whoever is on defense", "runs a little faster."},
             new String[]{"Off", "On"}, new int[]{0, 1}, 1),
+    FB_SWAT(Cat.SETTINGS, "Click to Bat Down", Material.IRON_SWORD,
+            new String[]{"On: a defender left-clicking a ball that's", "headed at them bats it down (incomplete).", "Interceptions always need the ball to",
+                    "hit the defender's body."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 0),
 
     // ---------- baseball ----------
     BB_MAP(Cat.SETTINGS, "Baseball Field", Material.FILLED_MAP,
@@ -616,7 +620,7 @@ public enum Setting {
         // zombies has its own rules in config.yml, only the map is picked in the menu
         if (m == Mode.ZOMBIES || this == ZM_MAP) return m == Mode.ZOMBIES && this == ZM_MAP;
         // football only has its own settings
-        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK;
+        boolean football = this == FB_MAP || this == FB_HALF || this == FB_SPEED || this == FB_CLOCK || this == FB_PI || this == FB_SACK || this == FB_SWAT;
         if (m == Mode.FOOTBALL || football) return m == Mode.FOOTBALL && football;
         // baseball only has its own settings
         boolean baseball = this == BB_MAP || this == BB_INNINGS;
