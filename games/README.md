@@ -49,6 +49,11 @@ with the current game, Settings, Twists, Teams, Map Size, Presets, Leaderboards,
 screen, and a Game Picker grid sorted by type (click the game card in the hub) with a Surprise Me button. The old tabs are still
 what Settings/Twists/Teams open, with a back button to the hub.
 
+**Game Shuffle.** `/p shuffle [on|off]` (or the music disc in the game menus, leader only, not mid-game) makes every start pick a
+random game instead of the selected one, never the same game twice in a row. The picked game uses its own saved settings, and
+team or role picks are cleared. `shuffle-excluded-modes` in config.yml leaves modes out of the roll. Resets when parties are
+switched on or off.
+
 **Floating leaderboards.** With `leaderboard-dynamic: true` (default) each hologram in `leaderboard-holograms` keeps its place
 but shows the stat that fits the picked game. Wins, win %, best streak, kills and best kills become, for example, Fastest Run
 (Speedrun), Fastest Dragon and Blocks Broken (Chaos), Touchdowns and Passing Yards (Football), Runs and Home Runs (Baseball),

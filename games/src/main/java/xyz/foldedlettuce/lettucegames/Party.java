@@ -34,6 +34,8 @@ public class Party {
         mode = m;
         settings = allSettings.get(m);
     }
+    /** Game Shuffle: every time a game starts, a random game is picked instead of the one selected. */
+    public boolean shuffle = false;
     public boolean open = true;
     public boolean teamsLocked = false;
     public Match match;

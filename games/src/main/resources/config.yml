@@ -700,6 +700,10 @@ leaderboard-cycle-seconds: 8
 # game's version. Set false to always show exactly the board each one was placed as.
 leaderboard-dynamic: true
 
+# Game Shuffle (/p shuffle, or the disc in the game menus) picks a random game every time a game starts.
+# Modes listed here never get picked, by key (ric, deathswap, football, zombies...).
+shuffle-excluded-modes: []
+
 # Menu layout, switched from the admin menu (/gadmin): "classic" (settings tabs) or "new" (game hub + game picker).
 menu-style: classic
 
