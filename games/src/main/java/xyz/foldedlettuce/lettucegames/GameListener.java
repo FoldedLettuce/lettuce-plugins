@@ -633,6 +633,10 @@ public class GameListener implements Listener {
             e.setCancelled(true);
             return;
         }
+        if (m.mode == Mode.CHAOS) {
+            e.setCancelled(true);
+            return;
+        }
         if (Setting.PVP.in(m.mode) && !m.s.on(Setting.PVP)) {
             e.setCancelled(true);
             att.sendActionBar(m.mode == Mode.DEATHSWAP ? "§cPvP is off this game. Use traps!" : "§cPvP is off this game.");
@@ -729,7 +733,7 @@ public class GameListener implements Listener {
             m.down(p, "§c☠ " + msg, m.s.on(Setting.KEEP_INVENTORY));
             return;
         }
-        if (m.mode == Mode.SPEEDRUN) {
+        if (m.mode.coop()) {
             m.down(p, "§c☠ " + msg, m.s.on(Setting.KEEP_INVENTORY));
             return;
         }

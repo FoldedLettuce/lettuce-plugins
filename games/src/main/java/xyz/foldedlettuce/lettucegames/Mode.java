@@ -20,6 +20,8 @@ public enum Mode {
             "Survivors have to stay alive until the timer ends.", "Hitmen respawn forever and hunt them down."),
     SPEEDRUN("Speedrun", "Speedrun", "speedrun", Material.ENDER_EYE, "§b§lSPEEDRUN",
             "Everyone works together to kill the", "Ender Dragon as fast as possible."),
+    CHAOS("Chaos Survival", "Chaos Survival", "chaos", Material.TNT, "§d§lCHAOS SURVIVAL",
+            "Every block you break drops a random item.", "Team up and kill the Ender Dragon. No PvP."),
     BINGO("Bingo", "Bingo", "bingo", Material.PAPER, "§e§lBINGO",
             "Race to complete a card of random tasks.", "First to a line (or most tiles) wins."),
     DEATHSHUFFLE("Death Shuffle", "Death Shuffle", "deathshuffle", Material.SKELETON_SKULL, "§4§lDEATH SHUFFLE",
@@ -65,6 +67,7 @@ public enum Mode {
             case MANHUNT -> "§c§lMANHUNT §8» §7";
             case HITMAN -> "§4§lHITMAN §8» §7";
             case SPEEDRUN -> "§b§lSPEEDRUN §8» §7";
+            case CHAOS -> "§d§lCHAOS §8» §7";
             case BINGO -> "§e§lBINGO §8» §7";
             case DEATHSHUFFLE -> "§4§lDEATH §8» §7";
             case SURVIVALGAMES -> "§6§lSG §8» §7";
@@ -89,7 +92,7 @@ public enum Mode {
 
     /** Modes where the End is open and killing the dragon matters. */
     public boolean hasEnd() {
-        return this == MANHUNT || this == SPEEDRUN;
+        return this == MANHUNT || coop();
     }
 
     /** Modes with the OP Loot twist menu. */
@@ -97,9 +100,14 @@ public enum Mode {
         return this == DEATHSWAP || this == SPEEDRUN || isHunt();
     }
 
+    /** Everyone on one side against the game. */
+    public boolean coop() {
+        return this == SPEEDRUN || this == CHAOS;
+    }
+
     /** Modes where dying just sends you back to spawn. */
     public boolean respawns() {
-        return this == SPEEDRUN || this == BINGO;
+        return coop() || this == BINGO;
     }
 
     public String runner() { return this == HITMAN ? "Survivor" : "Runner"; }

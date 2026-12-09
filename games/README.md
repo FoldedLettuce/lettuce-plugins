@@ -2,7 +2,7 @@
 
 Minigames plugin for the Lettuce MC Games server (Paper 26.3). It recreates mcmanhunt.com modes with every setting unlocked.
 
-**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek, Party Games
+**Modes:** Random Items Challenge, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Chaos Survival, Bingo, Death Shuffle, Survival Games, Cops and Robbers, One in the Chamber, Zombies, Football, Hide and Seek, Party Games
 
 **Current version:** 2.66.0
 

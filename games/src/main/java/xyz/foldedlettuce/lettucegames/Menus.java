@@ -413,6 +413,7 @@ public class Menus implements Listener {
             case BLOCKSHUFFLE -> "§7Rounds, lives, PvP, QoL, border.";
             case MANHUNT, HITMAN -> party.mode.words("§7Head start, compass, respawns, nether, QoL.");
             case SPEEDRUN -> "§7Timer, keep inventory, nether luck, QoL.";
+            case CHAOS -> "§7Chaos events, keep inventory, nether.";
             case BINGO -> "§7Card size, mode, timers, drop-ins, kits.";
             case DEATHSHUFFLE -> "§7Death timer, lives, PvP, extra deaths, QoL.";
             case SURVIVALGAMES -> "§7Chest refill, deathmatch, combat.";
@@ -428,6 +429,7 @@ public class Menus implements Listener {
             case DEATHSWAP, BLOCKSHUFFLE -> "§7OP Loot, random effects.";
             case MANHUNT, HITMAN -> "§7OP Loot, infection, assassins and more.";
             case SPEEDRUN -> "§7Elytra race, OP Loot, lucky blocks and more.";
+            case CHAOS -> "§7Random effects.";
             case BINGO, DEATHSHUFFLE -> "§7Lucky blocks, structures, random effects.";
             case SURVIVALGAMES, COPSANDROBBERS, ONEINTHECHAMBER -> "§7Random effects.";
             case ZOMBIES -> "§7Nothing here yet.";

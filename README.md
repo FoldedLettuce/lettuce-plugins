@@ -4,7 +4,7 @@ Everything custom on the Lettuce MC network.
 
 | Folder | Plugin | Runs on | Build |
 |---|---|---|---|
-| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Bingo, Death Shuffle, Zombies, Football, Hide and Seek, Party Games and more) | Games server (Paper) | Gradle, Java 25 |
+| `games/` | LettuceGames: minigames (RIC, Death Swap, Block Shuffle, Manhunt, Hitman, Speedrun, Chaos Survival, Bingo, Death Shuffle, Zombies, Football, Hide and Seek, Party Games and more) | Games server (Paper) | Gradle, Java 25 |
 | `core/` | LettuceCore: /lobby, /hub, /help, /servers, /maps, /heads, network mutes | Paper backends | Gradle, Java 25 |
 | `parkour/` | LettuceParkour: Hypixel-style lobby parkour (see [parkour/README.md](parkour/README.md)) | Paper backends | Gradle, Java 25 |
 | `chat/` | LettuceChat: global chat and /mute | Velocity proxy | Gradle |
