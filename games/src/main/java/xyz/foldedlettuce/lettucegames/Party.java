@@ -37,6 +37,8 @@ public class Party {
     /** Game Shuffle: every time a game starts, a random game is picked instead of the one selected. */
     public boolean shuffle = false;
     public boolean open = true;
+    /** When this party was made, so new arrivals can pick the oldest public one. */
+    public final long created = System.currentTimeMillis();
     public boolean teamsLocked = false;
     public Match match;
     public BukkitTask countdown;

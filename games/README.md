@@ -322,4 +322,4 @@ Stand at a dropper entrance, look the way players should face and run `/lg dropf
 
 ## Parties and parkour
 
-Parties are switched on or off with the button in the admin menu (command block, or `/gadmin`) while no games are running. New parties are public (`/p close` makes one invite only). Anyone running a LettuceParkour course sits out until the run ends.
+Parties are switched on or off with the button in the admin menu (command block, or `/gadmin`) while no games are running. New parties are public (`/p close` makes one invite only). With `party.auto-join` (default on), the first person to arrive leads a public party and everyone arriving later joins the oldest public party automatically, so nobody has to make or accept anything. A private party is never auto-joined (the next arrival just starts a new public one). `/p leave` then `/p create` for your own. Anyone running a LettuceParkour course sits out until the run ends.

@@ -42,11 +42,12 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         Msg.setup(on);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menus.Menu) p.closeInventory();
-            onJoin(p);
+            if (on) autoParty(p, false);
+            else onJoin(p);
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             plugin.lobbyItems(p);
-            Msg.send(p, Msg.SYS, on ? "§aParties are on! §7Use the §dnether star §7or §e/p help§7. New parties are public."
+            Msg.send(p, Msg.SYS, on ? "§aParties are on! §7Everyone starts in one public party. Use the §dnether star §7or §e/p help§7."
                     : "§eParties are off. §7Everyone here plays together.");
         }
     }
@@ -54,7 +55,10 @@ public class PartyManager implements CommandExecutor, TabCompleter {
     private Party global;
 
     public void onJoin(Player p) {
-        if (enabled()) return;
+        if (enabled()) {
+            autoParty(p, true);
+            return;
+        }
         if (global == null) {
             global = new Party(p.getUniqueId());
             global.everyone = true;
@@ -69,6 +73,30 @@ public class PartyManager implements CommandExecutor, TabCompleter {
                         + Msg.button("[Spectate]", "aqua", "/spec", "Watch the current game") + "]");
             }, 20L);
         }
+    }
+
+    /**
+     * Parties on: someone arriving on the Games server joins the oldest public party, or starts one (and leads it) if there
+     * isn't one. Invite only parties are never auto-joined. Off with party.auto-join: false.
+     */
+    private void autoParty(Player p, boolean announce) {
+        if (get(p) != null) return;
+        if (!plugin.getConfig().getBoolean("party.auto-join", true)) return;
+        Party target = null;
+        for (Party party : all()) {
+            if (!party.open || party.members.isEmpty()) continue;
+            if (target == null || party.created < target.created) target = party;
+        }
+        if (target == null) {
+            create(p);
+            return;
+        }
+        join(p, target, announce);
+        Party joined = target;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && get(p) == joined) Msg.send(p, Msg.PARTY, "You're in §e" + joined.leaderName()
+                    + "§7's public party. Want your own? §e/p leave §7then §e/p create§7.");
+        }, 20L);
     }
 
     /** The shared group everyone is in while parties are off, or null (parties on, or nobody has joined yet). */
@@ -184,6 +212,10 @@ public class PartyManager implements CommandExecutor, TabCompleter {
     }
 
     private void join(Player p, Party party) {
+        join(p, party, true);
+    }
+
+    private void join(Player p, Party party, boolean announce) {
         Party old = get(p);
         if (old == party) {
             Msg.send(p, Msg.PARTY, "You're already in that party.");
@@ -193,7 +225,7 @@ public class PartyManager implements CommandExecutor, TabCompleter {
         party.invites.remove(p.getUniqueId());
         party.members.add(p.getUniqueId());
         byPlayer.put(p.getUniqueId(), party);
-        party.broadcast("§a" + p.getName() + " joined the party! §7(" + party.members.size() + " members)");
+        if (announce) party.broadcast("§a" + p.getName() + " joined the party! §7(" + party.members.size() + " members)");
         cancelCountdown(party, null);
         plugin.lobbyItems(p);
         if (party.inGame()) {
