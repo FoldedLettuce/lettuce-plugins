@@ -523,7 +523,7 @@ final class BaseballGame {
             last = cur;
             if (tick >= flightEnds) landAt(cur);
         } else {
-            fielding();
+            checkField();
         }
     }
 
@@ -572,7 +572,7 @@ final class BaseballGame {
     }
 
     /** After a fair ball lands, a fielder who gets to the spot can hold the hit down. */
-    private void fielding() {
+    private void checkField() {
         if (!fielded) {
             double radius = cfg("field-radius", 6);
             for (Player f : team(fielding())) {
