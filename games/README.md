@@ -263,7 +263,7 @@ Setup (fields are world folders starting with `bb_`):
 8. `/lg baseball show` draws the foul lines, wall and strike zone with particles so you can check them
 9. `/lg baseball save`
 
-The scoreboard is far from home plate, so raise `entity-tracking-range.display` in spigot.yml or it won't show from the field. There's no resource pack yet.
+The scoreboard is far from home plate, so raise `entity-tracking-range.display` in spigot.yml or it won't show from the field. Baseball has a mode pack like the other modes: a baseball for the snowball, a wooden bat for the bow, pinstripe jerseys under the team colors, and baseball HUD and sounds. It's offered to players when they land in a game (`/lg pack baseball` tries it).
 
 The map is licensed for private use only (The Optimistic Gamer), so the map itself never goes in this repo.
 

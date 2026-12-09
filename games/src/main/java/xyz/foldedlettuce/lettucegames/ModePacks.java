@@ -74,6 +74,7 @@ public class ModePacks implements Listener {
         if (m != null) return m.mode;
         if (plugin.zombies().isGameWorld(w)) return Mode.ZOMBIES;
         if (plugin.partyGames().isGameWorld(w)) return Mode.PARTYGAMES;
+        if (plugin.baseball().isGameWorld(w)) return Mode.BASEBALL;
         return null;
     }
 

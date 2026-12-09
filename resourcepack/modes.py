@@ -39,6 +39,7 @@ THEMES = {
     "zombies": ("Zombies", "3f6b2a", "8f1d1d", "9dff57", "skull", "camo", [0, 1, 3, 6], "saw"),
     "hideandseek": ("Hide and Seek", "d65db1", "845ec2", "ffe3f6", "question", "bricks", [0, 2, 7, 11], "triangle"),
     "partygames": ("Party Games", "ff5fa2", "36c5f0", "ffe45e", "star", "confetti", [0, 4, 7, 11], "square"),
+    "baseball": ("Baseball", "c8202f", "1c3f94", "fff6e0", "target", "pinstripe", [0, 4, 7, 12], "triangle"),
 }
 
 MOTIFS = {
@@ -101,10 +102,34 @@ def bullet():
     d.line([3, 10, 5, 12], fill=rgb("8a6420"))
     return outline(im)
 
+def baseball():
+    """The snowball, which is what the pitcher throws and what the ball in the air is drawn with."""
+    im, d = canvas()
+    d.ellipse([2, 2, 13, 13], fill=rgb("f4f1ea"), outline=INK)
+    red = rgb("c8202f")
+    for y in (4, 5, 10, 11):
+        d.point((4 if y < 8 else 4, y), fill=red); d.point((11, y), fill=red)
+    for y in (4, 6, 9, 11): d.point((5 if y in (4, 11) else 4, y), fill=red); d.point((10 if y in (4, 11) else 11, y), fill=red)
+    d.point((5, 3), fill=rgb("d9d4c8")); d.point((4, 4), fill=WHITE)
+    return im
+
+def bat(tilt=0):
+    """The batter's bow, drawn as a wooden bat running from the handle at the bottom left to the barrel."""
+    im, d = canvas()
+    d.line([2 + tilt, 13, 9 + tilt, 6], fill=rgb("d9a86a"), width=2)
+    d.line([8 + tilt, 7, 13, 2], fill=rgb("e8bd7e"), width=3)
+    d.line([1 + tilt, 14, 2 + tilt, 13], fill=rgb("3a2a1d"), width=2)
+    d.point([(12, 2), (13, 3)], fill=rgb("f6d8a6"))
+    return outline(im)
+
 def items(t):
-    """Loot keeps its vanilla look. Only stand-ins are redrawn: the Cops and Robbers gun (the Zombies guns are 3D models, see zombies.py)."""
+    """Loot keeps its vanilla look. Only stand-ins are redrawn: the Cops and Robbers gun (the Zombies guns are 3D models, see zombies.py)
+    and the Baseball ball and bat."""
     out = {}
     if t.key == "copsandrobbers": out["arrow"] = bullet()
+    if t.key == "baseball":
+        out["snowball"] = baseball()
+        for n in ("bow", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2"): out[n] = bat()
     return out
 
 # the Cops and Robbers bow, as a solid handgun with the barrel pointing away from you (north)
@@ -258,6 +283,9 @@ def pack(key):
         png(MC + "textures/entity/equipment/humanoid_leggings/leather.png", armor(t, True))
         gun_model(files, png)
         events["entity.arrow.shoot"] = ("gunshot", gunshot())
+    if key == "baseball":  # pinstripes under the team dye
+        png(MC + "textures/entity/equipment/humanoid/leather.png", armor(t, False))
+        png(MC + "textures/entity/equipment/humanoid_leggings/leather.png", armor(t, True))
     if key == "zombies": zm.build(files, png, ogg)   # 3D guns, gunshots, reloads and the mystery box sounds
     index = {}
     for event, (name, samples) in events.items():

@@ -12,3 +12,4 @@ oneinthechamber oneinthechamber-283deaa7dd.zip
 zombies zombies-2cbe99754d.zip
 hideandseek hideandseek-982c13a9b4.zip
 partygames partygames-c5827930a1.zip
+baseball baseball-be2c388315.zip
