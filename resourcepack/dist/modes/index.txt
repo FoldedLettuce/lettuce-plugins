@@ -9,6 +9,6 @@ deathshuffle deathshuffle-b4d3b1f15c.zip
 survivalgames survivalgames-b783f06ee9.zip
 copsandrobbers copsandrobbers-626db9c90a.zip
 oneinthechamber oneinthechamber-283deaa7dd.zip
-zombies zombies-031d01dbd4.zip
+zombies zombies-2cbe99754d.zip
 hideandseek hideandseek-982c13a9b4.zip
 partygames partygames-c5827930a1.zip
