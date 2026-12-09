@@ -839,7 +839,7 @@ public class Match {
             case MANHUNT -> "§7 Runners win by killing the Ender Dragon. Hunters respawn and win by killing every runner. §c/leave §7to quit.";
             case HITMAN -> "§7 Survivors win if anyone's alive when the timer ends. Hitmen respawn and hunt them. §c/leave §7to quit.";
             case SPEEDRUN -> "§7 Work together and kill the Ender Dragon. Dying just sends you back. §c/leave §7to quit.";
-            case CHAOS -> "§7 Every block drops something random. No PvP, kill the Ender Dragon together. §c/leave §7to quit.";
+            case CHAOS -> "§7 " + (s.on(Setting.CHAOS_FIXED) ? "Each block type has its own random drop this game." : "Every block drops something random.") + " No PvP, kill the Ender Dragon together. §c/leave §7to quit.";
             case BINGO -> "§7 Right-click the card (or §e/bingocard§7) to see your tasks. Dying just sends you back. §c/leave §7to quit.";
             case SURVIVALGAMES -> "§7 Loot chests, fight, be the last one alive. Blocks can't be broken. §c/leave §7to quit.";
             case COPSANDROBBERS -> "§7 One robber escaping wins it. Cops hold them until time runs out. §c/leave §7to quit.";

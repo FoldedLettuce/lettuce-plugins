@@ -378,6 +378,11 @@ public enum Setting {
             new String[]{"How many blocks the group breaks", "between random events."},
             new String[]{"Off", "50", "100", "200", "400"}, new int[]{0, 50, 100, 200, 400}, 2),
 
+    CHAOS_FIXED(Cat.SETTINGS, "Consistent Drops", Material.DIRT,
+            new String[]{"§fOn§7: each block type gives the same", "item all game, rerolled next game.",
+                    "§fOff§7: every single break is a new roll."},
+            new String[]{"Off", "On"}, new int[]{0, 1}, 0),
+
     // ---------- twists ----------
     BS_FORMAT(Cat.TWISTS, "Format", Material.NAME_TAG,
             new String[]{"§fClassic§7: find your block or you're out.",
@@ -542,7 +547,7 @@ public enum Setting {
         only(java.util.EnumSet.of(Mode.ONEINTHECHAMBER), OITC_MAP, OITC_ARROWS, OITC_REWARD);
         only(java.util.EnumSet.of(DS, BS, SR, BG, DSH), PVP);
         only(java.util.EnumSet.of(DS, BS, SR, CH, BG, DSH), KEEP_INVENTORY);
-        only(java.util.EnumSet.of(CH), CHAOS_EVERY);
+        only(java.util.EnumSet.of(CH), CHAOS_EVERY, CHAOS_FIXED);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, BG, DSH), VEIN_MINER, AUTO_SMELT);
         only(java.util.EnumSet.of(DS, BS, MH, HM, SR, CH, BG, DSH), AUTO_COOK);
         only(java.util.EnumSet.of(BS, DSH), ROUND_TIME, ELIMINATION_MODE, SAME_BLOCK);

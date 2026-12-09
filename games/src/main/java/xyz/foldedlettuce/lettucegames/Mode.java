@@ -21,7 +21,7 @@ public enum Mode {
     SPEEDRUN("Speedrun", "Speedrun", "speedrun", Material.ENDER_EYE, "§b§lSPEEDRUN",
             "Everyone works together to kill the", "Ender Dragon as fast as possible."),
     CHAOS("Chaos Survival", "Chaos Survival", "chaos", Material.TNT, "§d§lCHAOS SURVIVAL",
-            "Every block you break drops a random item.", "Team up and kill the Ender Dragon. No PvP."),
+            "Blocks you break drop random items.", "Team up and kill the Ender Dragon. No PvP."),
     BINGO("Bingo", "Bingo", "bingo", Material.PAPER, "§e§lBINGO",
             "Race to complete a card of random tasks.", "First to a line (or most tiles) wins."),
     DEATHSHUFFLE("Death Shuffle", "Death Shuffle", "deathshuffle", Material.SKELETON_SKULL, "§4§lDEATH SHUFFLE",
