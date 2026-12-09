@@ -133,6 +133,6 @@ Server configs (`config.yml` on the servers, `stats.yml`, `presets.yml`) are not
 ## Mode resource packs
 
 Every LettuceGames mode except Football (which has `resourcepack/build.py`) gets a themed pack from `resourcepack/modes.py`:
-hearts, crosshair and jingles. Loot keeps its vanilla look. Zombies adds gun art over the hoes, and Cops and Robbers turns
+hearts, crosshair and jingles. Loot keeps its vanilla look. Zombies adds gun art over the hoes, and Baseball turns the snowball into a baseball and the bow into a bat, and Cops and Robbers turns
 the bow into a gun (with bullets, a gunshot and striped uniforms). A new mode needs a row in `THEMES`, then rerun the script.
 `/lg pack <mode|off>` tries one outside a game. Packs are required (`mode-packs.required`, default true): declining or failing to load one disconnects the player, and `/lg pack` previews are never required.
