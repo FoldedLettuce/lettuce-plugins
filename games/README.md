@@ -226,7 +226,7 @@ repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars 
 wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
-Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Bombardment, Fire Leapers and Minecart Racing
+Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Fire Leapers and Minecart Racing
 build their own arena in it. Every other minigame pastes a saved map from `plugins/LettuceGames/partymaps/`
 (`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
 `/lg partygames maps` shows what's installed. The format is described in `ArenaMaps`.

@@ -16,8 +16,8 @@ public enum Kind {
             "",
             "You will be able to knock opponents around at",
             "wave 10!"),
-    BOMBARDMENT("Bombardment", Material.FIRE_CHARGE, MiniGame.Style.SURVIVE, 45, 1, Bombardment::new,
-            "The airship fires cannonballs at the deck.", "Don't get knocked into the sea. Sudden death at 0:25."),
+    BOMBARDMENT("Bombardment", Material.FIRE_CHARGE, MiniGame.Style.SURVIVE, 600, 1, Bombardment::new,
+            "Goal: Survive the cannon fire and don't get eaten", "by the squids!"),
     CANNON_PAINTING("Cannon Painting", Material.EGG, MiniGame.Style.SCORE, 30, 1, CannonPainting::new,
             "Color as much canvas as possible with your eggs!"),
     CHICKEN_RINGS("Chicken Rings", Material.FEATHER, MiniGame.Style.RACE, 120, 1, ChickenRings::new,
@@ -116,7 +116,7 @@ public enum Kind {
     /** Played on a saved map from the partymaps folder instead of an arena built in code. */
     public boolean usesMap() {
         return switch (this) {
-            case BOMBARDMENT, FIRE_LEAPERS, MINECART_RACING -> false;
+            case FIRE_LEAPERS, MINECART_RACING -> false;
             default -> true;
         };
     }
