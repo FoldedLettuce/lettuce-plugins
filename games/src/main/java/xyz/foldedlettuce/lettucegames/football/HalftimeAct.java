@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 abstract class HalftimeAct {
     /** Everything an act can use. */
     record Ctx(World world, Field field, FootballShow fx, boolean dressed, BiFunction<Material, Team, ItemStack> armor,
-               Supplier<List<Player>> viewers, Map<Team, Integer> score, Map<java.util.UUID, Team> teams, Location view) {
+               Supplier<List<Player>> viewers, Map<Team, Integer> score, Map<java.util.UUID, Team> teams, Team sideA, Team sideB, Location view) {
     }
 
     final Ctx c;

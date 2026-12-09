@@ -847,6 +847,13 @@ football:
     required: true
     url: ""
   kick-power: 2.0
+  # the big hologram scoreboard floating over midfield (height above the turf in blocks, and text size)
+  scoreboard:
+    enabled: true
+    height: 22
+    scale: 6.0
   # jersey colors (hex)
   whizzers-color: "1E7A4A"
   claudes-color: "DA7756"
+  maxxs-color: "1F6FD6"
+  bulls-color: "C8202E"

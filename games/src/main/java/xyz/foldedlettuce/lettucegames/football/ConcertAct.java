@@ -133,8 +133,8 @@ class ConcertAct extends HalftimeAct {
     }
 
     private String screenText() {
-        int w = c.score().get(Team.WHIZZERS), k = c.score().get(Team.CLAUDES);
-        return "§d§lHALFTIME\n" + Team.WHIZZERS.color + "§lWHIZZERS §f§l" + w + " §7- §f§l" + k + " " + Team.CLAUDES.color + "§lCLAUDES";
+        int w = c.score().get(c.sideA()), k = c.score().get(c.sideB());
+        return "§d§lHALFTIME\n" + c.sideA().title() + " §f§l" + w + " §7- §f§l" + k + " " + c.sideB().title();
     }
 
     /** One performer per player (up to six), in their uniform and wearing their head. */
@@ -144,7 +144,7 @@ class ConcertAct extends HalftimeAct {
         int n = Math.max(3, who.size());
         for (int i = 0; i < n; i++) {
             UUID id = i < who.size() ? who.get(i).getKey() : null;
-            Team team = i < who.size() ? who.get(i).getValue() : (i % 2 == 0 ? Team.WHIZZERS : Team.CLAUDES);
+            Team team = i < who.size() ? who.get(i).getValue() : (i % 2 == 0 ? c.sideA() : c.sideB());
             double x = -width / 2 + 3 + i * (width - 6) / Math.max(1, n - 1);
             if (n == 1) x = 0;
             Location home = spot(x, DECK, FRONT + 3 + (i % 2) * 1.5);
@@ -250,16 +250,16 @@ class ConcertAct extends HalftimeAct {
             sound("item.firecharge.use", 0.5f, 0.8f);
         }
         if (beat && t > 60 && t < end && t % (BEAT * 16) == 0) {
-            c.fx().fireworks(at(-width / 2, DECK, FRONT + 2), Team.WHIZZERS, 2);
-            c.fx().fireworks(at(width / 2, DECK, FRONT + 2), Team.CLAUDES, 2);
+            c.fx().fireworks(at(-width / 2, DECK, FRONT + 2), c.sideA(), 2);
+            c.fx().fireworks(at(width / 2, DECK, FRONT + 2), c.sideB(), 2);
         }
         if (t % 40 == 0 && screen != null && screen.isValid()) screen.setText(screenText());
 
         // finale: confetti and a big volley
         if (t == (int) end) {
             Location mid = at(0, DECK, FRONT + 3);
-            c.fx().fireworks(mid, Team.WHIZZERS, 8);
-            c.fx().fireworks(mid, Team.CLAUDES, 8);
+            c.fx().fireworks(mid, c.sideA(), 8);
+            c.fx().fireworks(mid, c.sideB(), 8);
             cheer();
         }
         if (t > end && t % 3 == 0) {

@@ -165,7 +165,8 @@ public class FootballManager implements Listener, TabExecutor {
         game.practice = practice;
         game.batDown = party.settings.get(Setting.FB_SWAT) == 1;
         game.starters = joining.size();
-        if (practice) joining.forEach(p -> game.players.put(p.getUniqueId(), Team.WHIZZERS));
+        matchup(game, joining);
+        if (practice) joining.forEach(p -> game.players.put(p.getUniqueId(), game.sideA));
         else split(game, joining);
         games.add(game);
         joining.forEach(pack::offer);
@@ -198,7 +199,7 @@ public class FootballManager implements Listener, TabExecutor {
         game.starters = watching.size();
         game.preview = act;
         for (Player p : watching) {
-            game.players.put(p.getUniqueId(), Team.WHIZZERS);
+            game.players.put(p.getUniqueId(), game.sideA);
             p.sendMessage(FootballGame.TAG + (p.equals(starter) ? "Loading" : starter.getName() + " is starting a show. Loading")
                     + " a field for the §f" + act + " §7halftime show...");
             // everyone on the server gets pulled into a show, so don't kick anyone who skips the pack
@@ -234,6 +235,41 @@ public class FootballManager implements Listener, TabExecutor {
         });
     }
 
+    /** The two teams of the last game, so the next one is a different matchup when it can be. */
+    private final Set<Team> lastMatchup = java.util.EnumSet.noneOf(Team.class);
+
+    /**
+     * Picks which two of the teams play. The most picked teams win (ties are random). With fewer than two picked teams
+     * the rest are filled in at random, avoiding the same matchup as last game when there's another option.
+     */
+    private void matchup(FootballGame game, List<Player> joining) {
+        Map<Team, Integer> votes = new java.util.EnumMap<>(Team.class);
+        for (Player p : joining) {
+            Team t = picks.get(p.getUniqueId());
+            if (t != null) votes.merge(t, 1, Integer::sum);
+        }
+        List<Team> chosen = new ArrayList<>(votes.keySet());
+        java.util.Collections.shuffle(chosen);
+        chosen.sort((x, y) -> votes.get(y) - votes.get(x));
+        if (chosen.size() > 2) chosen = new ArrayList<>(chosen.subList(0, 2));
+        if (chosen.size() < 2) {
+            List<List<Team>> pairs = new ArrayList<>();
+            for (Team x : Team.values()) {
+                for (Team y : Team.values()) {
+                    if (x.ordinal() < y.ordinal() && (chosen.isEmpty() || chosen.contains(x) || chosen.contains(y))) pairs.add(List.of(x, y));
+                }
+            }
+            if (pairs.size() > 1) pairs.removeIf(pair -> lastMatchup.containsAll(pair));
+            chosen = new ArrayList<>(pairs.get((int) (Math.random() * pairs.size())));
+            java.util.Collections.shuffle(chosen);
+        }
+        // a team the players asked for is first, so practice (everyone on side A) uses it
+        game.sideA = chosen.get(0);
+        game.sideB = chosen.get(1);
+        lastMatchup.clear();
+        lastMatchup.addAll(chosen);
+    }
+
     /**
      * Honors /football team picks while keeping the sides within one player of each other. Otherwise mixes people up
      * from recent games so it isn't the same split every time.
@@ -251,11 +287,16 @@ public class FootballManager implements Listener, TabExecutor {
             ids.remove(extra);
         }
         Map<UUID, Integer> fixed = new HashMap<>();
-        for (UUID id : ids) if (picks.containsKey(id)) fixed.put(id, picks.get(id).ordinal());
+        // a pick only holds if that team is one of the two playing
+        for (UUID id : ids) {
+            Team want = picks.get(id);
+            if (want == game.sideA) fixed.put(id, 0);
+            else if (want == game.sideB) fixed.put(id, 1);
+        }
         Map<UUID, Integer> sides = plugin.teamPicker().split("football", ids, fixed);
-        for (UUID id : ids) game.players.put(id, Team.values()[sides.get(id)]);
+        for (UUID id : ids) game.players.put(id, sides.get(id) == 0 ? game.sideA : game.sideB);
         if (extra != null) {
-            game.players.put(extra, Team.CLAUDES);
+            game.players.put(extra, game.sideB);
             game.allTime = extra;
         }
     }
@@ -288,7 +329,7 @@ public class FootballManager implements Listener, TabExecutor {
         if (game.allTime != null && !game.players.containsKey(game.allTime)) game.allTime = null;
         boolean bothTeams = true;
         if (game.practice) bothTeams = game.players.size() == game.starters;
-        else for (Team t : Team.values()) {
+        else for (Team t : new Team[]{game.sideA, game.sideB}) {
             bothTeams &= game.players.entrySet().stream()
                     .anyMatch(e -> e.getValue() == t && !e.getKey().equals(game.allTime));
         }
@@ -523,13 +564,14 @@ public class FootballManager implements Listener, TabExecutor {
 
     private static void playerHelp(CommandSender s) {
         s.sendMessage("§a§lFootball");
-        s.sendMessage("§f/football team <whizzers|claudes|random> §7- pick your side for the next game");
+        s.sendMessage("§f/football team <" + teamWords() + "> §7- pick your team for the next game (the two most picked teams play)");
         s.sendMessage("§f/football score §7- score, clock and down");
         s.sendMessage("§f/football help §7- this");
         s.sendMessage("§7Offense: right-click the gold helmet to be quarterback, §fleft-click the ball §7to snap, drop key to step down.");
         s.sendMessage("§7Right-click the snowball to pass or kick. Left-click a flying ball to catch it.");
         s.sendMessage("§7The blue line is the line of scrimmage, yellow is the first down.");
         s.sendMessage("§7Nobody can cross the line before the snap. Sack protection ends if the quarterback crosses it.");
+        s.sendMessage("§7Being quarterback puts you in the middle of the field. Until the snap you can move freely but can't leave the hash marks, since the ball is only snapped between them. Receivers can still go anywhere.");
         s.sendMessage("§7Without the ball, hit an opponent who doesn't have it to block: a small push, no damage.");
         s.sendMessage("§7With 3 players it's passing only: the quarterback can't run or hand off.");
         s.sendMessage("§7Regular play: punch a teammate behind the line to hand off (once per play).");
@@ -543,7 +585,14 @@ public class FootballManager implements Listener, TabExecutor {
 
     // ------------------------------------------------------------------ team picks (also used by the game menu)
 
-    /** Team keys in menu order: whizzers, claudes. */
+    private static String teamWords() {
+        List<String> words = new ArrayList<>();
+        for (Team t : Team.values()) words.add(t.key);
+        words.add("random");
+        return String.join("|", words);
+    }
+
+    /** Team keys in menu order. */
     public List<String> teamKeys() {
         List<String> out = new ArrayList<>();
         for (Team t : Team.values()) out.add(t.key);
@@ -558,7 +607,7 @@ public class FootballManager implements Listener, TabExecutor {
 
     /** Bold upper-case title for menus, like "§a§lWHIZZERS". */
     public String teamTitle(String key) {
-        for (Team t : Team.values()) if (t.key.equals(key)) return t.color + "§l" + t.display.toUpperCase(Locale.ROOT);
+        for (Team t : Team.values()) if (t.key.equals(key)) return t.title();
         return key;
     }
 
@@ -608,7 +657,7 @@ public class FootballManager implements Listener, TabExecutor {
                 p.sendMessage(FootballGame.TAG + "You picked the " + t.tag() + " for the next game.");
                 return true;
             }
-            p.sendMessage("§c/football team <whizzers|claudes|random>");
+            p.sendMessage("§c/football team <" + teamWords() + ">");
         } else {
             playerHelp(p);
         }
@@ -619,7 +668,10 @@ public class FootballManager implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) out.addAll(List.of("team", "score", "help"));
-        else if (args.length == 2 && args[0].equalsIgnoreCase("team")) out.addAll(List.of("whizzers", "claudes", "random"));
+        else if (args.length == 2 && args[0].equalsIgnoreCase("team")) {
+            for (Team t : Team.values()) out.add(t.key);
+            out.add("random");
+        }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.startsWith(typed));
         return out;
@@ -650,6 +702,7 @@ public class FootballManager implements Listener, TabExecutor {
         s.sendMessage(c + "set field §7- WorldEdit selection: goal line to goal line, sideline to sideline");
         s.sendMessage(c + "set endzone <1|2> §7- WorldEdit selection of that end zone");
         s.sendMessage(c + "set goal <1|2> §7- WorldEdit selection of the opening between that end's uprights");
+        s.sendMessage(c + "set hashes §7- WorldEdit selection from one row of hash marks to the other (the ball can only be snapped in here, the quarterback stays between them until the snap)");
         s.sendMessage(c + "set ten <1|2> §7- stand on the middle of that side's 10 yard line");
         s.sendMessage(c + "set fifty §7- stand on the middle of the 50");
         s.sendMessage(c + "check [map] §7- what's still missing");
@@ -667,7 +720,7 @@ public class FootballManager implements Listener, TabExecutor {
         if (args.length == 2) {
             out.addAll(List.of("edit", "invite", "uninvite", "set", "check", "list", "save", "remove", "end", "halftime", "help"));
         } else if (args.length == 3) {
-            if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "ten", "fifty"));
+            if (sub.equals("set")) out.addAll(List.of("field", "endzone", "goal", "hashes", "ten", "fifty"));
             if (sub.equals("halftime")) out.addAll(HalftimeShow.ACTS);
             if (sub.equals("invite")) Bukkit.getOnlinePlayers().forEach(o -> {
                 if (!isEditor(o)) out.add(o.getName());
@@ -706,6 +759,9 @@ public class FootballManager implements Listener, TabExecutor {
     private void describe(CommandSender s, String n) {
         List<String> missing = maps.problems(n);
         s.sendMessage("§f" + n + (missing.isEmpty() ? " §aready" : " §enot ready: " + String.join(", ", missing)));
+        if (missing.stream().allMatch(m -> m.equals("open for editing")) && !maps.data.contains(FootballMaps.key(n, FootballMaps.HASHES))) {
+            s.sendMessage("§7  no hash marks set, the middle of the field is used. §f" + CMD + "set hashes");
+        }
     }
 
     public void command(CommandSender s, String[] args) {
@@ -803,7 +859,7 @@ public class FootballManager implements Listener, TabExecutor {
         String what = arg.toLowerCase(Locale.ROOT);
         String number = args.length > 3 ? args[3] : "";
         boolean numbered = number.equals("1") || number.equals("2");
-        String key = what.equals("field") || what.equals("fifty") ? what
+        String key = what.equals("field") || what.equals("fifty") || what.equals(FootballMaps.HASHES) ? what
                 : numbered && (what.equals("endzone") || what.equals("goal") || what.equals("ten")) ? what + number : null;
         if (key == null) {
             help(p);

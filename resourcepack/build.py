@@ -13,8 +13,11 @@ WHITE, BLACK, GREY, CLEAR = (245, 245, 245, 255), (28, 28, 30, 255), (150, 155, 
 GOLD, CREAM = (255, 194, 14, 255), (255, 240, 196, 255)
 # main, shade, stripe, lettering, letter
 TEAMS = {"whizzers": ((30, 122, 74, 255), (8, 94, 52, 255), GOLD, CREAM, "W"),
-         "claudes": ((218, 119, 86, 255), (176, 88, 60, 255), CREAM, CREAM, "C")}
-LETTERS = {"W": ["#...#", "#...#", "#.#.#", "##.##", "#...#"], "C": [".####", "#....", "#....", "#....", ".####"]}
+         "claudes": ((218, 119, 86, 255), (176, 88, 60, 255), CREAM, CREAM, "C"),
+         "maxxs": ((31, 111, 214, 255), (14, 75, 160, 255), CREAM, CREAM, "M"),
+         "bulls": ((200, 32, 46, 255), (140, 18, 30, 255), GOLD, CREAM, "B")}
+LETTERS = {"W": ["#...#", "#...#", "#.#.#", "##.##", "#...#"], "C": [".####", "#....", "#....", "#....", ".####"],
+           "M": ["#...#", "##.##", "#.#.#", "#...#", "#...#"], "B": ["####.", "#...#", "####.", "#...#", "####."]}
 
 def put_json(path, data):
     FILES[path] = json.dumps(data, indent=1, sort_keys=True).encode()
@@ -69,7 +72,7 @@ def pants(main, trim):
 
 for key, (main, dark, trim, ink, letter) in TEAMS.items():
     put_png(NS + f"textures/entity/equipment/humanoid/{key}.png", jersey(main, dark, trim, ink, letter))
-    put_png(NS + f"textures/entity/equipment/humanoid_leggings/{key}.png", pants(main, GOLD if key == "whizzers" else CREAM))
+    put_png(NS + f"textures/entity/equipment/humanoid_leggings/{key}.png", pants(main, GOLD if key in ("whizzers", "bulls") else CREAM))
     put_json(NS + f"equipment/{key}.json", {"layers": {
         "humanoid": [{"texture": f"lettuce:{key}"}], "humanoid_leggings": [{"texture": f"lettuce:{key}"}]}})
 
@@ -290,9 +293,9 @@ name = f"football-{hashlib.sha1(data).hexdigest()[:10]}.zip"
 print(name, len(data))
 
 # preview sheet (not part of the pack): front views of both uniforms and the item art
-sheet = Image.new("RGBA", (120, 52), (60, 66, 74, 255))
+sheet = Image.new("RGBA", (146, 52), (60, 66, 74, 255))
 for i, (key, (main, dark, trim, ink, letter)) in enumerate(TEAMS.items()):
-    a, b = jersey(main, dark, trim, ink, letter), pants(main, GOLD if key == "whizzers" else CREAM)
+    a, b = jersey(main, dark, trim, ink, letter), pants(main, GOLD if key in ("whizzers", "bulls") else CREAM)
     p = Image.new("RGBA", (16, 32), CLEAR); skin = (205, 160, 125, 255); d = ImageDraw.Draw(p)
     box(d, 4, 0, 8, 8, skin); box(d, 0, 8, 16, 12, skin); box(d, 5, 3, 2, 1, BLACK); box(d, 9, 3, 2, 1, BLACK)
     for x, flip in ((4, False), (8, True)):
@@ -302,8 +305,8 @@ for i, (key, (main, dark, trim, ink, letter)) in enumerate(TEAMS.items()):
     p.alpha_composite(a.crop((44, 20, 48, 32)), (0, 8)); p.alpha_composite(a.crop((44, 20, 48, 32)).transpose(Image.FLIP_LEFT_RIGHT), (12, 8))
     p.alpha_composite(a.crop((8, 8, 16, 16)), (4, 0))
     sheet.alpha_composite(p, (8 + i * 26, 4))
-sheet.alpha_composite(ball, (70, 4))
-sheet = sheet.resize((960, 416), Image.NEAREST)
+sheet.alpha_composite(ball, (112, 4))
+sheet = sheet.resize((1168, 416), Image.NEAREST)
 for i, n in enumerate(("play", "punt", "fieldgoal", "quarterback", "timeout", "flag")):
     im = Image.open(io.BytesIO(FILES[NS + f"textures/item/{n}.png"])).resize((64, 64), Image.NEAREST)
     sheet.alpha_composite(im, (30 + i * 90, 320))

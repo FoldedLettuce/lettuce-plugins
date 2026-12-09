@@ -53,7 +53,7 @@ class HalftimeShow {
         Location view = base.field().mid(base.world()).add(base.field().side().multiply(-(base.field().halfWidth() + back))).add(0, height, 0);
         view = clear(view);
         this.ctx = new HalftimeAct.Ctx(base.world(), base.field(), base.fx(), base.dressed(), base.armor(), base.viewers(),
-                base.score(), base.teams(), view);
+                base.score(), base.teams(), base.sideA(), base.sideB(), view);
         this.length = length;
         this.recap = recap;
         this.act = make(key, ctx, length);

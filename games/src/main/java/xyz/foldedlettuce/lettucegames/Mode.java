@@ -35,7 +35,7 @@ public enum Mode {
     ZOMBIES("Zombies", "Zombies", "zombies", Material.ZOMBIE_HEAD, "§2§lZOMBIES",
             "Co-op survival against rounds of zombies.", "Buy doors and guns, revive your friends."),
     FOOTBALL("Football", "Football", "football", Material.SNOWBALL, "§a§lFOOTBALL",
-            "Whizzers against Claudes, two halves.", "Pass the snowball and score."),
+            "Four teams, two play. Two halves.", "Pass the snowball and score."),
     HIDEANDSEEK("Hide and Seek", "Hide & Seek", "hideandseek", Material.BOOKSHELF, "§d§lHIDE AND SEEK",
             "Hiders turn into blocks and go solid when still.", "Seekers find them before time runs out."),
     PARTYGAMES("Party Games", "Party Games", "partygames", Material.CAKE, "§d§lPARTY GAMES",
