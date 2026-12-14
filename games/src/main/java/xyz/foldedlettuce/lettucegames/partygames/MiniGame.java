@@ -118,6 +118,12 @@ public abstract class MiniGame {
     /** What the boss bar calls the clock. */
     protected String barLabel() { return "Time Left"; }
 
+    /**
+     * A boss bar title of the game's own for this player (its bar still drains with the round's clock), "" for no bar,
+     * or null for the usual "Time Left".
+     */
+    protected String barTitle(UUID id, int left) { return null; }
+
     /** The number on the boss bar, given the seconds left in the round. */
     protected int barValue(int left) { return left; }
 

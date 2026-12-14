@@ -27,8 +27,8 @@ public enum Kind {
     DIVE("Dive", Material.WATER_BUCKET, MiniGame.Style.SCORE, 60, 1, Dive::new,
             "Get points by landing in the pool!"),
     FIRE_LEAPERS("Fire Leapers", Material.BLAZE_POWDER, MiniGame.Style.SURVIVE, 60, 1, FireLeapers::new,
-            "Lines of smoke race down the beam. Jump them.",
-            "Don't fall in the lava. Survive 30 waves to tie for first."),
+            "Avoid the smoke at all costs by jumping over it!",
+            "This game requires you to have particles enabled!"),
     FROZEN_FLOOR("Frozen Floor", Material.PACKED_ICE, MiniGame.Style.SURVIVE, 0, 1, FrozenFloor::new,
             "Knock other players off the map. Watch your feet,",
             "ice might be melting underneath!"),
@@ -49,9 +49,11 @@ public enum Kind {
             "Goal: Break as much grass as possible!",
             "",
             "Moooooooo!"),
-    MINECART_RACING("Minecart Racing", Material.MINECART, MiniGame.Style.RACE, 45, 1, MinecartRacing::new,
-            "Shoot wool of your color to speed up your cart.",
-            "First cart to the end of the tunnel wins."),
+    MINECART_RACING("Minecart Racing", Material.MINECART, MiniGame.Style.RACE, 150, 1, MinecartRacing::new,
+            "Goal: Race to the finish line!",
+            "",
+            "Tip: Shoot your colored blocks above to get a",
+            "boost!"),
     PIG_FISHING("Pig Fishing", Material.FISHING_ROD, MiniGame.Style.SCORE, 75, 1, PigFishing::new,
             "Use your fishing pole to get pigs in your",
             "trap!"),
@@ -115,10 +117,7 @@ public enum Kind {
 
     /** Played on a saved map from the partymaps folder instead of an arena built in code. */
     public boolean usesMap() {
-        return switch (this) {
-            case FIRE_LEAPERS, MINECART_RACING -> false;
-            default -> true;
-        };
+        return true;
     }
 
     /** Copies of the map needed: Jigsaw and Pig Fishing have eight stations each. */

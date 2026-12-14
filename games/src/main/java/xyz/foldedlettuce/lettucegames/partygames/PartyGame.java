@@ -142,7 +142,7 @@ public class PartyGame {
     }
 
     /** Pads a line so it sits in the middle of chat. */
-    private static String centered(String s) {
+    static String centered(String s) {
         int width = 0;
         boolean bold = false, code = false;
         for (char c : s.toCharArray()) {
@@ -237,8 +237,13 @@ public class PartyGame {
                 title = "§e§l" + current.kind().display + " starts in §c§l" + left + " §e§lsecond" + (left == 1 ? "!" : "s!");
                 progress = Math.max(0, Math.min(1, (INTRO - phaseTicks) / (double) INTRO));
             } else if (current != null && phase == Phase.PLAY && current.seconds() > 0) {
-                int value = current.barValue(Math.max(0, timeLeft));
-                title = "§6§l" + current.barLabel() + (value < 0 ? "" : ": §c§l" + value);
+                String own = current.barTitle(id, Math.max(0, timeLeft));
+                if (own == null) {
+                    int value = current.barValue(Math.max(0, timeLeft));
+                    title = "§6§l" + current.barLabel() + (value < 0 ? "" : ": §c§l" + value);
+                } else if (!own.isEmpty()) {
+                    title = own;
+                }
                 progress = Math.max(0, Math.min(1, timeLeft / (double) roundTime));
             }
             BossBar bar = bars.computeIfAbsent(id, k -> Bukkit.createBossBar("", BarColor.PINK, BarStyle.SOLID));

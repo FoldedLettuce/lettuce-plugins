@@ -311,14 +311,18 @@ repeats until every one has had a turn). The top 3 of each get 3, 2 and 1 stars 
 wins. Minigame Length (Short/Normal/Long) scales every time limit. Code is in the `partygames` package: one class per
 minigame, `PartyGame` runs the match, `PartyGamesManager` handles events and commands.
 
-Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Fire Leapers and Minecart Racing
-build their own arena in it. Every other minigame pastes a saved map from `plugins/LettuceGames/partymaps/`
-(`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
+Each game gets a fresh void world (`lg_pg_<id>`, deleted afterwards). Every minigame pastes a saved map from
+`plugins/LettuceGames/partymaps/` (`<minigame id>.lgmap`, plus `results.lgmap` for the end leaderboard area). Map files are not in the repo or the jar. A minigame with no map is left out of games, and
 `/lg partygames maps` shows what's installed. The format is described in `ArenaMaps`.
 
-Rounds get a 10 second intro, a boss bar clock (Volcano, Frozen Floor, Anvil Spleef and Super Sheep have none) and a chat results block, with fireworks and cats
+Rounds get a 10 second intro, a boss bar clock (Volcano, Frozen Floor, Anvil Spleef, Super Sheep and Fire Leapers have none, Minecart Racing's shows your speed) and a chat results block, with fireworks and cats
 for the winner. Each player has their points or stars floating over their head. The game ends in the results area,
 or on a built podium without that map.
+
+Fire Leapers: jump boost IV on a two wide beam, a wall of smoke sweeps in from the east every 2.5 seconds at 3 blocks a
+second, and anyone on the ground when it reaches them has their legs melted. Last one standing wins. Minecart Racing:
+eight lanes, each its own color. Shooting any wool over the track knocks it out, your own color also multiplies your cart's
+speed by 1.3 (speed bleeds off slowly, 30 blocks a second at most). First to 412 blocks wins and the round ends.
 
 Controls worth knowing: Chicken Rings flies with A/D, jump to climb and sneak to dive. Super Sheep boosts while W is
 held (XP bar). Lawn Moower mows whatever the cow walks through. Pig Jousting pigs run where you look. Workshop is
